@@ -518,13 +518,21 @@ def run(args) -> None:
                                     deadline)
                 except Stop as stop:
                     raise Stop(f"ingesting {size}: {stop}") from stop
-                waited = time.monotonic()
-                (out / f"stored-{size}.json").write_text(json.dumps(summary), encoding="utf-8")
+                # A call that resumes a size stopped while indexing keeps the first call's storing figures, and
+                # indexing time is wall-clock time since storing ended, whatever ran or paused in between.
+                kept = out / f"stored-{size}.json"
+                if kept.exists():
+                    summary = {**json.loads(kept.read_text(encoding="utf-8")), "resumed_after_time_limit": True}
+                else:
+                    summary["stored_at"] = time.time()
+                    summary["status_after_storing"] = status(directory)
+                    kept.write_text(json.dumps(summary), encoding="utf-8")
                 try:
                     wait_for_embeddings(directory, timeout=max(60.0, deadline - time.monotonic()))
                 except RuntimeError as error:
                     raise Stop(f"ingesting {size} passed the time limit while indexing") from error
-                summary.update({"embed_seconds": round(time.monotonic() - waited, 1), "status": status(directory),
+                summary.update({"embed_seconds": round(time.time() - summary.pop("stored_at"), 1),
+                                "status": status(directory),
                                 "spooled_bytes": spooled(directory), "installation_bytes": directory_bytes(directory),
                                 "expected_messages": core + size + position * common.RUNS * common.WRITE_SAMPLES})
                 tag_ingest.write_text(json.dumps(summary, indent=2), encoding="utf-8")
@@ -570,7 +578,8 @@ def run(args) -> None:
                   "limit_hours": args.ingest_limit_hours, "status": status(directory),
                   "stored": {path.stem: int(path.read_text()) for path in out.glob("progress-*.txt")},
                   "installation_bytes": directory_bytes(directory)}
-        (rows / "stopped.json").write_text(json.dumps(detail, indent=2), encoding="utf-8")
+        (rows / f"stopped-{size}-{time.strftime('%Y%m%d-%H%M%S')}.json").write_text(json.dumps(detail, indent=2),
+                                                                                  encoding="utf-8")
         log("STOPPED:", detail)
         progress = out / f"progress-{size}.txt"
         have = previous + (int(progress.read_text()) if progress.exists() else 0)
@@ -660,8 +669,7 @@ def summarize(rows: Path) -> dict:
     sizes = sorted(int(path.stem.split("-")[1]) for path in rows.glob("ingest-*.json") if path.stem != "ingest-core")
     summary = {"environment": json.loads((rows / "environment.json").read_text(encoding="utf-8")),
                "core": json.loads((rows / "ingest-core.json").read_text(encoding="utf-8")), "sizes": {}}
-    if (rows / "stopped.json").exists():
-        summary["stopped"] = json.loads((rows / "stopped.json").read_text(encoding="utf-8"))
+    summary["stopped"] = [json.loads(path.read_text(encoding="utf-8")) for path in sorted(rows.glob("stopped-*.json"))]
     for size in sizes:
         block = {"ingest": json.loads((rows / f"ingest-{size}.json").read_text(encoding="utf-8"))}
         block.update(measured(rows, [f"{size}-r{number}" for number in range(1, common.RUNS + 1)

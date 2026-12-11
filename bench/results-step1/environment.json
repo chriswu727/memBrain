@@ -1,0 +1,18 @@
+{
+  "cpu": "AMD Ryzen 9 9900X3D 12-Core Processor",
+  "cores": "12",
+  "logical_processors": 24,
+  "ram_gib": "31.7",
+  "gpu": "NVIDIA GeForce GTX 1080",
+  "os": "",
+  "disk": "Samsung SSD 860 EVO 500GB; Samsung SSD 860 EVO 500GB",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "python": "3.12.16",
+  "uv": "uv 0.13.6 (329bf9448 2026-10-26 x86_64-pc-windows-msvc)",
+  "onnxruntime": "1.31.1",
+  "onnxruntime_providers": [
+    "AzureExecutionProvider",
+    "CPUExecutionProvider"
+  ],
+  "numpy": "2.5.4"
+}
