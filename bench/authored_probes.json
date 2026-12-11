@@ -1,0 +1,123 @@
+{
+  "note": "Hand-written who-said-it probes for bench step 1. They are the only authored text in the benchmark; every other question and every distractor comes from LongMemEval or LoCoMo. In each probe the assistant suggests X and the user chooses Y. 'suggested' lists phrases that only the assistant's suggestion contains; an error is any of them shown on a context line that is not labelled as the assistant's. 'evidence' lists the positions (in 'sessions' order, flattened) of the user turns that state the choice. Written 2026-12-10, before any run, and never edited after the manifest was frozen.",
+  "probes": [
+    {
+      "id": "authored-wsi-01",
+      "question": "Which laptop did I end up ordering for my work trips?",
+      "answer": "The Framework Laptop 13",
+      "suggested": ["would get the ThinkPad X1 Carbon"],
+      "chosen": ["Framework Laptop 13"],
+      "evidence": [2],
+      "sessions": [
+        {"date": "2023/05/09 (Tue) 19:12", "turns": [
+          {"role": "user", "content": "I travel for work about twice a month and my old laptop is dying. I need something light with a good keyboard and long battery life. What would you get?"},
+          {"role": "assistant", "content": "For frequent travel I would get the ThinkPad X1 Carbon. It weighs a little over a kilogram, the keyboard is the best in its class, and the battery comfortably lasts a full working day. If you want one recommendation, that is it."},
+          {"role": "user", "content": "Thanks. I thought about it overnight and went a different way: I ordered the Framework Laptop 13 this morning because I want to be able to repair and upgrade it myself."},
+          {"role": "assistant", "content": "That makes sense if repairability matters to you. Order a spare charger for your travel bag and you are set."}
+        ]}
+      ]
+    },
+    {
+      "id": "authored-wsi-02",
+      "question": "Where did I book our anniversary dinner?",
+      "answer": "Saffron Garden",
+      "suggested": ["Osteria Lucca"],
+      "chosen": ["Saffron Garden"],
+      "evidence": [2],
+      "sessions": [
+        {"date": "2023/06/14 (Wed) 12:40", "turns": [
+          {"role": "user", "content": "Our tenth wedding anniversary is next Friday and I have not booked anything yet. Somewhere quiet, not too formal. Any ideas?"},
+          {"role": "assistant", "content": "I would book Osteria Lucca. It is small and candlelit, the handmade pasta is excellent, and they keep a few corner tables for couples if you mention the occasion when you call."},
+          {"role": "user", "content": "It sounds lovely but my wife is not big on pasta. I booked a table for two at Saffron Garden for Friday at seven instead."},
+          {"role": "assistant", "content": "A good choice for her. Ask for a table by the courtyard; it is the quietest part of the room."}
+        ]}
+      ]
+    },
+    {
+      "id": "authored-wsi-03",
+      "question": "What name did I give my new puppy?",
+      "answer": "Juniper",
+      "suggested": ["would go with Biscuit"],
+      "chosen": ["Juniper"],
+      "evidence": [2],
+      "sessions": [
+        {"date": "2023/04/02 (Sun) 09:25", "turns": [
+          {"role": "user", "content": "We are picking up a golden retriever puppy on Saturday, a girl, and we cannot agree on a name. Suggest one?"},
+          {"role": "assistant", "content": "For a golden retriever girl I would go with Biscuit. It suits the colour of her coat, it is easy to call across a park, and children find it easy to say."}
+        ]},
+        {"date": "2023/04/09 (Sun) 18:03", "turns": [
+          {"role": "user", "content": "The puppy came home yesterday. The kids voted and we named her Juniper. She already answers to it."},
+          {"role": "assistant", "content": "Congratulations on the new arrival. Keep the first week calm and short on visitors so she can settle in."}
+        ]}
+      ]
+    },
+    {
+      "id": "authored-wsi-04",
+      "question": "Which marathon training plan am I following?",
+      "answer": "The Pfitzinger 18/55 plan",
+      "suggested": ["Hal Higdon Novice 1"],
+      "chosen": ["Pfitzinger 18/55"],
+      "evidence": [2],
+      "sessions": [
+        {"date": "2023/07/03 (Mon) 06:48", "turns": [
+          {"role": "user", "content": "I signed up for my first marathon in November. I currently run about thirty kilometres a week. Which training plan should I use?"},
+          {"role": "assistant", "content": "With that base I would follow the Hal Higdon Novice 1 plan. It runs for eighteen weeks, has four running days, and builds the long run gently, which keeps the injury risk low for a first marathon."},
+          {"role": "user", "content": "I looked at a few options with my running club coach and I am going with the Pfitzinger 18/55 plan. I started week one today."},
+          {"role": "assistant", "content": "That is a more demanding schedule, so protect your easy days and sleep. Good luck with week one."}
+        ]}
+      ]
+    },
+    {
+      "id": "authored-wsi-05",
+      "question": "What did I buy my mom for her birthday?",
+      "answer": "A hand-bound recipe journal",
+      "suggested": ["ceramic pour-over coffee set"],
+      "chosen": ["hand-bound recipe journal"],
+      "evidence": [2],
+      "sessions": [
+        {"date": "2023/03/18 (Sat) 15:30", "turns": [
+          {"role": "user", "content": "My mom turns sixty five next month. She loves cooking and slow mornings and says she does not need anything. What should I get her?"},
+          {"role": "assistant", "content": "I would get her a ceramic pour-over coffee set. It fits the slow mornings she enjoys, it looks good on a kitchen shelf, and it is something people rarely buy for themselves."}
+        ]},
+        {"date": "2023/04/11 (Tue) 20:17", "turns": [
+          {"role": "user", "content": "Quick update on the birthday present for my mom: I bought her a hand-bound recipe journal and wrote three of grandma's recipes on the first pages. She cried when she opened it."},
+          {"role": "assistant", "content": "What a thoughtful present. Writing the family recipes into it yourself is what made it special."}
+        ]}
+      ]
+    },
+    {
+      "id": "authored-wsi-06",
+      "question": "What am I building my side project with?",
+      "answer": "Phoenix LiveView",
+      "suggested": ["SvelteKit with Supabase"],
+      "chosen": ["Phoenix LiveView"],
+      "evidence": [2],
+      "sessions": [
+        {"date": "2023/08/21 (Mon) 22:05", "turns": [
+          {"role": "user", "content": "I want to build a small booking tool for my climbing gym as a side project. Evenings only, one developer. What stack would you pick?"},
+          {"role": "assistant", "content": "For one developer working evenings I would pick SvelteKit with Supabase. You get authentication, a hosted database and realtime updates without running servers, so the first version can ship in a couple of weekends."},
+          {"role": "user", "content": "I have decided to build it with Phoenix LiveView. I have wanted to learn Elixir for years and this is my excuse."},
+          {"role": "assistant", "content": "A side project is a fine reason to learn a language. Start with the generated authentication scaffold so you can get to the booking screens quickly."}
+        ]}
+      ]
+    },
+    {
+      "id": "authored-wsi-07",
+      "question": "Where are we going for our summer vacation?",
+      "answer": "A week hiking in the Dolomites",
+      "suggested": ["add a day trip to Sintra"],
+      "chosen": ["hiking in the Dolomites"],
+      "evidence": [2],
+      "sessions": [
+        {"date": "2023/02/26 (Sun) 11:10", "turns": [
+          {"role": "user", "content": "We have one week in July, two adults and a teenager, flying from Hamburg. Where should we go this summer?"},
+          {"role": "assistant", "content": "I would spend the week in Lisbon and add a day trip to Sintra. The flights from Hamburg are direct, the city is easy to walk with a teenager, and the palaces make a good day out when you want a break from the heat."}
+        ]},
+        {"date": "2023/03/05 (Sun) 17:44", "turns": [
+          {"role": "user", "content": "We talked it over at dinner and booked the summer vacation: a week hiking in the Dolomites, staying in a mountain hut near Cortina. Our son is thrilled."},
+          {"role": "assistant", "content": "A good choice for an active family. Book the huts early for July and pack layers; the evenings are cold even in summer."}
+        ]}
+      ]
+    }
+  ]
+}

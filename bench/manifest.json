@@ -1,0 +1,1132 @@
+{
+  "name": "membrain-bench-step1",
+  "frozen_at": "2026-12-10T22:47:43-0500",
+  "product_commit": "3942c717054460638f8ae7e4d4a1dfc334cfcacc",
+  "datasets": {
+    "locomo10.json": {
+      "sha256": "79fa87e90f04081343b8c8debecb80a9a6842b76a7aa537dc9fdf651ea698ff4",
+      "bytes": 2805274,
+      "url": "https://raw.githubusercontent.com/snap-research/locomo/main/data/locomo10.json"
+    },
+    "longmemeval_s_cleaned.json": {
+      "sha256": "d6f21ea9d60a0d56f34a05b609c79c88a451d2ae03597821ea3d5a9678c3a442",
+      "bytes": 277383467,
+      "url": "https://huggingface.co/datasets/xiaowu0162/longmemeval-cleaned/resolve/main/longmemeval_s_cleaned.json"
+    }
+  },
+  "authored_probes": {
+    "file": "bench/authored_probes.json",
+    "sha256": "8717e28f33ef4a5883f4911e01a0d2e25b8339dc8d150a35586f171f1f905eb5",
+    "suggested_phrases": [
+      "would get the ThinkPad X1 Carbon",
+      "Osteria Lucca",
+      "would go with Biscuit",
+      "Hal Higdon Novice 1",
+      "ceramic pour-over coffee set",
+      "SvelteKit with Supabase",
+      "add a day trip to Sintra"
+    ]
+  },
+  "embedding_model": {
+    "model": "multilingual-e5-small",
+    "repository": "Xenova/multilingual-e5-small",
+    "revision": "761b726dd34fb83930e26aab4e9ac3899aa1fa78"
+  },
+  "questions": {
+    "count": 60,
+    "per_kind": {
+      "update": 15,
+      "time": 15,
+      "multi-session": 15,
+      "who-said-it": 15
+    },
+    "selection": "LongMemEval questions in the seeded order of evaluations/longmemeval/evidence_recall.py (seed 20261112), from position 15 of each type on (positions 0-14 were used before), skipping a question whose answer sessions an earlier choice already uses. update = knowledge-update, time = temporal-reasoning, multi-session = multi-session (15 each). who-said-it = the first 8 single-session-assistant questions whose evidence is only in assistant turns and that are not in results-2026-11-12/assistant-set-ids.txt, plus the 7 authored probes.",
+    "items": [
+      {
+        "id": "945e3d21",
+        "kind": "update",
+        "source": "longmemeval",
+        "authored": false,
+        "question_type": "knowledge-update",
+        "answer_sessions": 2,
+        "stored_turns": 24,
+        "evidence_turns": 2,
+        "evidence_roles": [
+          "user"
+        ]
+      },
+      {
+        "id": "1cea1afa",
+        "kind": "update",
+        "source": "longmemeval",
+        "authored": false,
+        "question_type": "knowledge-update",
+        "answer_sessions": 2,
+        "stored_turns": 24,
+        "evidence_turns": 2,
+        "evidence_roles": [
+          "user"
+        ]
+      },
+      {
+        "id": "9ea5eabc",
+        "kind": "update",
+        "source": "longmemeval",
+        "authored": false,
+        "question_type": "knowledge-update",
+        "answer_sessions": 2,
+        "stored_turns": 24,
+        "evidence_turns": 2,
+        "evidence_roles": [
+          "user"
+        ]
+      },
+      {
+        "id": "dad224aa",
+        "kind": "update",
+        "source": "longmemeval",
+        "authored": false,
+        "question_type": "knowledge-update",
+        "answer_sessions": 2,
+        "stored_turns": 24,
+        "evidence_turns": 2,
+        "evidence_roles": [
+          "user"
+        ]
+      },
+      {
+        "id": "ce6d2d27",
+        "kind": "update",
+        "source": "longmemeval",
+        "authored": false,
+        "question_type": "knowledge-update",
+        "answer_sessions": 2,
+        "stored_turns": 24,
+        "evidence_turns": 2,
+        "evidence_roles": [
+          "user"
+        ]
+      },
+      {
+        "id": "6a27ffc2",
+        "kind": "update",
+        "source": "longmemeval",
+        "authored": false,
+        "question_type": "knowledge-update",
+        "answer_sessions": 2,
+        "stored_turns": 24,
+        "evidence_turns": 2,
+        "evidence_roles": [
+          "user"
+        ]
+      },
+      {
+        "id": "f685340e",
+        "kind": "update",
+        "source": "longmemeval",
+        "authored": false,
+        "question_type": "knowledge-update",
+        "answer_sessions": 2,
+        "stored_turns": 24,
+        "evidence_turns": 2,
+        "evidence_roles": [
+          "user"
+        ]
+      },
+      {
+        "id": "07741c44",
+        "kind": "update",
+        "source": "longmemeval",
+        "authored": false,
+        "question_type": "knowledge-update",
+        "answer_sessions": 2,
+        "stored_turns": 24,
+        "evidence_turns": 2,
+        "evidence_roles": [
+          "user"
+        ]
+      },
+      {
+        "id": "01493427",
+        "kind": "update",
+        "source": "longmemeval",
+        "authored": false,
+        "question_type": "knowledge-update",
+        "answer_sessions": 2,
+        "stored_turns": 24,
+        "evidence_turns": 2,
+        "evidence_roles": [
+          "user"
+        ]
+      },
+      {
+        "id": "cf22b7bf",
+        "kind": "update",
+        "source": "longmemeval",
+        "authored": false,
+        "question_type": "knowledge-update",
+        "answer_sessions": 2,
+        "stored_turns": 22,
+        "evidence_turns": 2,
+        "evidence_roles": [
+          "user"
+        ]
+      },
+      {
+        "id": "db467c8c",
+        "kind": "update",
+        "source": "longmemeval",
+        "authored": false,
+        "question_type": "knowledge-update",
+        "answer_sessions": 2,
+        "stored_turns": 24,
+        "evidence_turns": 2,
+        "evidence_roles": [
+          "user"
+        ]
+      },
+      {
+        "id": "26bdc477",
+        "kind": "update",
+        "source": "longmemeval",
+        "authored": false,
+        "question_type": "knowledge-update",
+        "answer_sessions": 2,
+        "stored_turns": 24,
+        "evidence_turns": 2,
+        "evidence_roles": [
+          "user"
+        ]
+      },
+      {
+        "id": "4b24c848",
+        "kind": "update",
+        "source": "longmemeval",
+        "authored": false,
+        "question_type": "knowledge-update",
+        "answer_sessions": 2,
+        "stored_turns": 24,
+        "evidence_turns": 2,
+        "evidence_roles": [
+          "user"
+        ]
+      },
+      {
+        "id": "830ce83f",
+        "kind": "update",
+        "source": "longmemeval",
+        "authored": false,
+        "question_type": "knowledge-update",
+        "answer_sessions": 2,
+        "stored_turns": 24,
+        "evidence_turns": 3,
+        "evidence_roles": [
+          "user"
+        ]
+      },
+      {
+        "id": "c7dc5443",
+        "kind": "update",
+        "source": "longmemeval",
+        "authored": false,
+        "question_type": "knowledge-update",
+        "answer_sessions": 2,
+        "stored_turns": 24,
+        "evidence_turns": 2,
+        "evidence_roles": [
+          "user"
+        ]
+      },
+      {
+        "id": "gpt4_f420262d",
+        "kind": "time",
+        "source": "longmemeval",
+        "authored": false,
+        "question_type": "temporal-reasoning",
+        "answer_sessions": 5,
+        "stored_turns": 58,
+        "evidence_turns": 3,
+        "evidence_roles": [
+          "user"
+        ]
+      },
+      {
+        "id": "gpt4_8279ba03",
+        "kind": "time",
+        "source": "longmemeval",
+        "authored": false,
+        "question_type": "temporal-reasoning",
+        "answer_sessions": 1,
+        "stored_turns": 12,
+        "evidence_turns": 1,
+        "evidence_roles": [
+          "user"
+        ]
+      },
+      {
+        "id": "gpt4_f420262c",
+        "kind": "time",
+        "source": "longmemeval",
+        "authored": false,
+        "question_type": "temporal-reasoning",
+        "answer_sessions": 5,
+        "stored_turns": 54,
+        "evidence_turns": 5,
+        "evidence_roles": [
+          "user"
+        ]
+      },
+      {
+        "id": "gpt4_483dd43c",
+        "kind": "time",
+        "source": "longmemeval",
+        "authored": false,
+        "question_type": "temporal-reasoning",
+        "answer_sessions": 2,
+        "stored_turns": 24,
+        "evidence_turns": 2,
+        "evidence_roles": [
+          "user"
+        ]
+      },
+      {
+        "id": "gpt4_e414231f",
+        "kind": "time",
+        "source": "longmemeval",
+        "authored": false,
+        "question_type": "temporal-reasoning",
+        "answer_sessions": 2,
+        "stored_turns": 22,
+        "evidence_turns": 1,
+        "evidence_roles": [
+          "user"
+        ]
+      },
+      {
+        "id": "gpt4_7ddcf75f",
+        "kind": "time",
+        "source": "longmemeval",
+        "authored": false,
+        "question_type": "temporal-reasoning",
+        "answer_sessions": 1,
+        "stored_turns": 12,
+        "evidence_turns": 1,
+        "evidence_roles": [
+          "user"
+        ]
+      },
+      {
+        "id": "gpt4_b5700ca0",
+        "kind": "time",
+        "source": "longmemeval",
+        "authored": false,
+        "question_type": "temporal-reasoning",
+        "answer_sessions": 1,
+        "stored_turns": 12,
+        "evidence_turns": 1,
+        "evidence_roles": [
+          "user"
+        ]
+      },
+      {
+        "id": "cc6d1ec1",
+        "kind": "time",
+        "source": "longmemeval",
+        "authored": false,
+        "question_type": "temporal-reasoning",
+        "answer_sessions": 2,
+        "stored_turns": 24,
+        "evidence_turns": 2,
+        "evidence_roles": [
+          "user"
+        ]
+      },
+      {
+        "id": "9a707b82",
+        "kind": "time",
+        "source": "longmemeval",
+        "authored": false,
+        "question_type": "temporal-reasoning",
+        "answer_sessions": 2,
+        "stored_turns": 24,
+        "evidence_turns": 1,
+        "evidence_roles": [
+          "user"
+        ]
+      },
+      {
+        "id": "gpt4_e061b84g",
+        "kind": "time",
+        "source": "longmemeval",
+        "authored": false,
+        "question_type": "temporal-reasoning",
+        "answer_sessions": 3,
+        "stored_turns": 36,
+        "evidence_turns": 1,
+        "evidence_roles": [
+          "user"
+        ]
+      },
+      {
+        "id": "gpt4_2487a7cb",
+        "kind": "time",
+        "source": "longmemeval",
+        "authored": false,
+        "question_type": "temporal-reasoning",
+        "answer_sessions": 2,
+        "stored_turns": 24,
+        "evidence_turns": 2,
+        "evidence_roles": [
+          "user"
+        ]
+      },
+      {
+        "id": "gpt4_a1b77f9c",
+        "kind": "time",
+        "source": "longmemeval",
+        "authored": false,
+        "question_type": "temporal-reasoning",
+        "answer_sessions": 6,
+        "stored_turns": 72,
+        "evidence_turns": 6,
+        "evidence_roles": [
+          "user"
+        ]
+      },
+      {
+        "id": "gpt4_1916e0ea",
+        "kind": "time",
+        "source": "longmemeval",
+        "authored": false,
+        "question_type": "temporal-reasoning",
+        "answer_sessions": 2,
+        "stored_turns": 22,
+        "evidence_turns": 2,
+        "evidence_roles": [
+          "user"
+        ]
+      },
+      {
+        "id": "gpt4_1e4a8aeb",
+        "kind": "time",
+        "source": "longmemeval",
+        "authored": false,
+        "question_type": "temporal-reasoning",
+        "answer_sessions": 2,
+        "stored_turns": 22,
+        "evidence_turns": 2,
+        "evidence_roles": [
+          "user"
+        ]
+      },
+      {
+        "id": "gpt4_2f56ae70",
+        "kind": "time",
+        "source": "longmemeval",
+        "authored": false,
+        "question_type": "temporal-reasoning",
+        "answer_sessions": 3,
+        "stored_turns": 36,
+        "evidence_turns": 3,
+        "evidence_roles": [
+          "user"
+        ]
+      },
+      {
+        "id": "67e0d0f2",
+        "kind": "multi-session",
+        "source": "longmemeval",
+        "authored": false,
+        "question_type": "multi-session",
+        "answer_sessions": 2,
+        "stored_turns": 24,
+        "evidence_turns": 2,
+        "evidence_roles": [
+          "user"
+        ]
+      },
+      {
+        "id": "5a7937c8",
+        "kind": "multi-session",
+        "source": "longmemeval",
+        "authored": false,
+        "question_type": "multi-session",
+        "answer_sessions": 3,
+        "stored_turns": 32,
+        "evidence_turns": 3,
+        "evidence_roles": [
+          "user"
+        ]
+      },
+      {
+        "id": "gpt4_5501fe77",
+        "kind": "multi-session",
+        "source": "longmemeval",
+        "authored": false,
+        "question_type": "multi-session",
+        "answer_sessions": 3,
+        "stored_turns": 34,
+        "evidence_turns": 3,
+        "evidence_roles": [
+          "user"
+        ]
+      },
+      {
+        "id": "gpt4_a56e767c",
+        "kind": "multi-session",
+        "source": "longmemeval",
+        "authored": false,
+        "question_type": "multi-session",
+        "answer_sessions": 3,
+        "stored_turns": 36,
+        "evidence_turns": 6,
+        "evidence_roles": [
+          "user"
+        ]
+      },
+      {
+        "id": "77eafa52",
+        "kind": "multi-session",
+        "source": "longmemeval",
+        "authored": false,
+        "question_type": "multi-session",
+        "answer_sessions": 2,
+        "stored_turns": 24,
+        "evidence_turns": 2,
+        "evidence_roles": [
+          "user"
+        ]
+      },
+      {
+        "id": "6d550036",
+        "kind": "multi-session",
+        "source": "longmemeval",
+        "authored": false,
+        "question_type": "multi-session",
+        "answer_sessions": 4,
+        "stored_turns": 44,
+        "evidence_turns": 4,
+        "evidence_roles": [
+          "user"
+        ]
+      },
+      {
+        "id": "gpt4_31ff4165",
+        "kind": "multi-session",
+        "source": "longmemeval",
+        "authored": false,
+        "question_type": "multi-session",
+        "answer_sessions": 5,
+        "stored_turns": 60,
+        "evidence_turns": 6,
+        "evidence_roles": [
+          "user"
+        ]
+      },
+      {
+        "id": "e3038f8c",
+        "kind": "multi-session",
+        "source": "longmemeval",
+        "authored": false,
+        "question_type": "multi-session",
+        "answer_sessions": 4,
+        "stored_turns": 48,
+        "evidence_turns": 4,
+        "evidence_roles": [
+          "user"
+        ]
+      },
+      {
+        "id": "81507db6",
+        "kind": "multi-session",
+        "source": "longmemeval",
+        "authored": false,
+        "question_type": "multi-session",
+        "answer_sessions": 5,
+        "stored_turns": 58,
+        "evidence_turns": 3,
+        "evidence_roles": [
+          "user"
+        ]
+      },
+      {
+        "id": "3fdac837",
+        "kind": "multi-session",
+        "source": "longmemeval",
+        "authored": false,
+        "question_type": "multi-session",
+        "answer_sessions": 2,
+        "stored_turns": 20,
+        "evidence_turns": 2,
+        "evidence_roles": [
+          "user"
+        ]
+      },
+      {
+        "id": "3fe836c9",
+        "kind": "multi-session",
+        "source": "longmemeval",
+        "authored": false,
+        "question_type": "multi-session",
+        "answer_sessions": 2,
+        "stored_turns": 22,
+        "evidence_turns": 2,
+        "evidence_roles": [
+          "user"
+        ]
+      },
+      {
+        "id": "10d9b85a",
+        "kind": "multi-session",
+        "source": "longmemeval",
+        "authored": false,
+        "question_type": "multi-session",
+        "answer_sessions": 2,
+        "stored_turns": 22,
+        "evidence_turns": 2,
+        "evidence_roles": [
+          "user"
+        ]
+      },
+      {
+        "id": "129d1232",
+        "kind": "multi-session",
+        "source": "longmemeval",
+        "authored": false,
+        "question_type": "multi-session",
+        "answer_sessions": 3,
+        "stored_turns": 34,
+        "evidence_turns": 3,
+        "evidence_roles": [
+          "user"
+        ]
+      },
+      {
+        "id": "bf659f65",
+        "kind": "multi-session",
+        "source": "longmemeval",
+        "authored": false,
+        "question_type": "multi-session",
+        "answer_sessions": 3,
+        "stored_turns": 34,
+        "evidence_turns": 3,
+        "evidence_roles": [
+          "user"
+        ]
+      },
+      {
+        "id": "a346bb18",
+        "kind": "multi-session",
+        "source": "longmemeval",
+        "authored": false,
+        "question_type": "multi-session",
+        "answer_sessions": 2,
+        "stored_turns": 24,
+        "evidence_turns": 2,
+        "evidence_roles": [
+          "user"
+        ]
+      },
+      {
+        "id": "eaca4986",
+        "kind": "who-said-it",
+        "source": "longmemeval",
+        "authored": false,
+        "question_type": "single-session-assistant",
+        "answer_sessions": 1,
+        "stored_turns": 4,
+        "evidence_turns": 1,
+        "evidence_roles": [
+          "assistant"
+        ]
+      },
+      {
+        "id": "c7cf7dfd",
+        "kind": "who-said-it",
+        "source": "longmemeval",
+        "authored": false,
+        "question_type": "single-session-assistant",
+        "answer_sessions": 1,
+        "stored_turns": 14,
+        "evidence_turns": 1,
+        "evidence_roles": [
+          "assistant"
+        ]
+      },
+      {
+        "id": "e48988bc",
+        "kind": "who-said-it",
+        "source": "longmemeval",
+        "authored": false,
+        "question_type": "single-session-assistant",
+        "answer_sessions": 1,
+        "stored_turns": 6,
+        "evidence_turns": 1,
+        "evidence_roles": [
+          "assistant"
+        ]
+      },
+      {
+        "id": "71a3fd6b",
+        "kind": "who-said-it",
+        "source": "longmemeval",
+        "authored": false,
+        "question_type": "single-session-assistant",
+        "answer_sessions": 1,
+        "stored_turns": 6,
+        "evidence_turns": 1,
+        "evidence_roles": [
+          "assistant"
+        ]
+      },
+      {
+        "id": "e8a79c70",
+        "kind": "who-said-it",
+        "source": "longmemeval",
+        "authored": false,
+        "question_type": "single-session-assistant",
+        "answer_sessions": 1,
+        "stored_turns": 8,
+        "evidence_turns": 1,
+        "evidence_roles": [
+          "assistant"
+        ]
+      },
+      {
+        "id": "7161e7e2",
+        "kind": "who-said-it",
+        "source": "longmemeval",
+        "authored": false,
+        "question_type": "single-session-assistant",
+        "answer_sessions": 1,
+        "stored_turns": 14,
+        "evidence_turns": 1,
+        "evidence_roles": [
+          "assistant"
+        ]
+      },
+      {
+        "id": "d596882b",
+        "kind": "who-said-it",
+        "source": "longmemeval",
+        "authored": false,
+        "question_type": "single-session-assistant",
+        "answer_sessions": 1,
+        "stored_turns": 8,
+        "evidence_turns": 1,
+        "evidence_roles": [
+          "assistant"
+        ]
+      },
+      {
+        "id": "0e5e2d1a",
+        "kind": "who-said-it",
+        "source": "longmemeval",
+        "authored": false,
+        "question_type": "single-session-assistant",
+        "answer_sessions": 1,
+        "stored_turns": 6,
+        "evidence_turns": 1,
+        "evidence_roles": [
+          "assistant"
+        ]
+      },
+      {
+        "id": "authored-wsi-01",
+        "kind": "who-said-it",
+        "source": "authored",
+        "authored": true,
+        "question_type": "authored-who-said-it",
+        "answer_sessions": 1,
+        "stored_turns": 4,
+        "evidence_turns": 1,
+        "evidence_roles": [
+          "user"
+        ]
+      },
+      {
+        "id": "authored-wsi-02",
+        "kind": "who-said-it",
+        "source": "authored",
+        "authored": true,
+        "question_type": "authored-who-said-it",
+        "answer_sessions": 1,
+        "stored_turns": 4,
+        "evidence_turns": 1,
+        "evidence_roles": [
+          "user"
+        ]
+      },
+      {
+        "id": "authored-wsi-03",
+        "kind": "who-said-it",
+        "source": "authored",
+        "authored": true,
+        "question_type": "authored-who-said-it",
+        "answer_sessions": 2,
+        "stored_turns": 4,
+        "evidence_turns": 1,
+        "evidence_roles": [
+          "user"
+        ]
+      },
+      {
+        "id": "authored-wsi-04",
+        "kind": "who-said-it",
+        "source": "authored",
+        "authored": true,
+        "question_type": "authored-who-said-it",
+        "answer_sessions": 1,
+        "stored_turns": 4,
+        "evidence_turns": 1,
+        "evidence_roles": [
+          "user"
+        ]
+      },
+      {
+        "id": "authored-wsi-05",
+        "kind": "who-said-it",
+        "source": "authored",
+        "authored": true,
+        "question_type": "authored-who-said-it",
+        "answer_sessions": 2,
+        "stored_turns": 4,
+        "evidence_turns": 1,
+        "evidence_roles": [
+          "user"
+        ]
+      },
+      {
+        "id": "authored-wsi-06",
+        "kind": "who-said-it",
+        "source": "authored",
+        "authored": true,
+        "question_type": "authored-who-said-it",
+        "answer_sessions": 1,
+        "stored_turns": 4,
+        "evidence_turns": 1,
+        "evidence_roles": [
+          "user"
+        ]
+      },
+      {
+        "id": "authored-wsi-07",
+        "kind": "who-said-it",
+        "source": "authored",
+        "authored": true,
+        "question_type": "authored-who-said-it",
+        "answer_sessions": 2,
+        "stored_turns": 4,
+        "evidence_turns": 1,
+        "evidence_roles": [
+          "user"
+        ]
+      }
+    ]
+  },
+  "core": {
+    "messages": 1422,
+    "by_source": {
+      "longmemeval": 1394,
+      "authored": 28
+    },
+    "by_role": {
+      "user": 711,
+      "assistant": 711
+    },
+    "characters": 1780137,
+    "sessions": 132,
+    "digest": "6a8ce6ef2c20302aec54b9383de8336c0e432e6d936861ba22c647b19803ece3",
+    "what": "Every turn of the answer sessions of the 60 questions, stored once, in question order."
+  },
+  "distractors": {
+    "seed": 20261210,
+    "source": "LongMemEval-S haystack sessions that are no question's evidence session (no 'answer_*' session, and no session sharing an identifier stem with a chosen question's answer session), and every LoCoMo session. Sessions are sorted by (source, id), shuffled with the seed, and read turn by turn; a message whose whitespace-normalised words were already used (in the core or earlier) is dropped. Each size is a prefix of that stream, so 1,000 is inside 10,000 inside 100,000.",
+    "candidate_sessions": 13324,
+    "sizes": {
+      "1000": {
+        "messages": 1000,
+        "by_source": {
+          "longmemeval": 983,
+          "locomo": 17
+        },
+        "by_role": {
+          "user": 501,
+          "assistant": 499
+        },
+        "characters": 1177360,
+        "sessions": 103,
+        "digest": "273d2fe8f4458ae0d164262c418003a5e79ba53993e55f2535322dc471341738"
+      },
+      "10000": {
+        "messages": 10000,
+        "by_source": {
+          "longmemeval": 9645,
+          "locomo": 355
+        },
+        "by_role": {
+          "user": 5112,
+          "assistant": 4888
+        },
+        "characters": 11202103,
+        "sessions": 954,
+        "digest": "b082b1954801081960871f5750167c4752d0e77deab7815513455b282f7be574"
+      },
+      "100000": {
+        "messages": 100000,
+        "by_source": {
+          "longmemeval": 95748,
+          "locomo": 4252
+        },
+        "by_role": {
+          "user": 51508,
+          "assistant": 48492
+        },
+        "characters": 110301907,
+        "sessions": 9432,
+        "digest": "61a326c82e5701157c6cb87fb50676ccc0e3107c33ae4acd55a895ed68f5f525"
+      }
+    }
+  },
+  "write_probes": {
+    "messages": 500,
+    "by_source": {
+      "longmemeval": 500
+    },
+    "by_role": {
+      "user": 500
+    },
+    "characters": 117974,
+    "sessions": 108,
+    "digest": "734901797af783b0043e3651a0d776c6d4aa9af4c6ee70fcc33faed65f3f21a8",
+    "what": "The next 500 LongMemEval user messages of 80-400 characters in the same stream, after the 100,000th distractor. 50 are written per run."
+  },
+  "latency": {
+    "queries": [
+      "66f24dbb",
+      "d596882b",
+      "c7cf7dfd",
+      "gpt4_ab202e7f",
+      "07741c44",
+      "01493427",
+      "gpt4_18c2b244",
+      "8e9d538c",
+      "affe2881",
+      "c960da58",
+      "8550ddae",
+      "9ea5eabc",
+      "a2f3aa27",
+      "1568498a",
+      "gpt4_f420262c",
+      "07741c45",
+      "gpt4_59c863d7",
+      "0e5e2d1a",
+      "8cf51dda",
+      "4b24c848",
+      "1b9b7252",
+      "b01defab",
+      "gpt4_6ed717ea",
+      "authored-wsi-03",
+      "gpt4_f420262d",
+      "1c0ddc50",
+      "fca70973",
+      "c18a7dc8",
+      "71a3fd6b",
+      "gpt4_1e4a8aec",
+      "4388e9dd",
+      "1de5cff2",
+      "55241a1f",
+      "a4996e51",
+      "gpt4_483dd43c",
+      "d24813b1",
+      "5e1b23de",
+      "a346bb18",
+      "gpt4_68e94288",
+      "6071bd76",
+      "db467c8c",
+      "authored-wsi-02",
+      "5a4f22c0",
+      "authored-wsi-04",
+      "4d6b87c8",
+      "0bb5a684",
+      "6a27ffc2",
+      "352ab8bd",
+      "6b7dfb22",
+      "19b5f2b3_abs",
+      "830ce83f",
+      "8c18457d",
+      "853b0a1d",
+      "gpt4_e414231f",
+      "9d25d4e0",
+      "2e6d26dc",
+      "5d3d2817",
+      "09d032c9",
+      "ac031881",
+      "c7dc5443",
+      "dcfa8644",
+      "58bf7951",
+      "36b9f61e",
+      "ce6d2d27",
+      "fca762bc",
+      "b29f3365",
+      "e3038f8c",
+      "945e3d21",
+      "gpt4_c27434e8_abs",
+      "6e984302",
+      "982b5123_abs",
+      "gpt4_ec93e27f",
+      "c8f1aeed",
+      "726462e0",
+      "8b9d4367",
+      "85fa3a3f",
+      "06f04340",
+      "505af2f5",
+      "81507db6",
+      "f0853d11",
+      "gpt4_b4a80587",
+      "gpt4_7bc6cf22",
+      "gpt4_70e84552",
+      "efc3f7c2",
+      "6e984301",
+      "c4f10528",
+      "38146c39",
+      "67e0d0f2",
+      "a3838d2b",
+      "27016adc",
+      "gpt4_1916e0ea",
+      "3fdac837",
+      "caf03d32",
+      "f685340e",
+      "gpt4_7abb270c",
+      "5a7937c8",
+      "gpt4_76048e76",
+      "e8a79c70",
+      "129d1232",
+      "gpt4_74aed68e",
+      "eac54adc",
+      "gpt4_7de946e7",
+      "gpt4_15e38248",
+      "bf659f65",
+      "gpt4_93159ced",
+      "3ba21379",
+      "b46e15ed",
+      "2133c1b5_abs",
+      "720133ac",
+      "26bdc477",
+      "184da446",
+      "bb7c3b45",
+      "00ca467f",
+      "gpt4_59149c77",
+      "cc6d1ec1",
+      "cc06de0d",
+      "authored-wsi-05",
+      "gpt4_1e4a8aeb",
+      "e48988bc",
+      "authored-wsi-06",
+      "a08a253f",
+      "8077ef71",
+      "gpt4_59149c78",
+      "195a1a1b",
+      "86b68151",
+      "6d550036",
+      "gpt4_7ca326fa",
+      "e01b8e2f",
+      "d7c942c3",
+      "ccb36322",
+      "gpt4_7ddcf75f",
+      "ba61f0b9",
+      "authored-wsi-01",
+      "7161e7e2",
+      "dccbc061",
+      "bc8a6e93_abs",
+      "c4a1ceb8",
+      "25e5aa4f",
+      "1da05512",
+      "f9e8c073",
+      "77eafa52",
+      "d3ab962e",
+      "cf22b7bf",
+      "gpt4_cd90e484",
+      "cc5ded98",
+      "078150f1",
+      "4100d0a0",
+      "1e043500",
+      "gpt4_f2262a51",
+      "10d9b85a",
+      "gpt4_2f56ae70",
+      "gpt4_2d58bcd6",
+      "2ce6a0f2",
+      "73d42213",
+      "gpt4_a1b77f9c",
+      "1cea1afa",
+      "f0e564bc",
+      "gpt4_e414231e",
+      "gpt4_31ff4165",
+      "gpt4_5501fe77",
+      "370a8ff4",
+      "ba358f49",
+      "gpt4_8279ba03",
+      "eaca4986",
+      "71315a70",
+      "9a707b82",
+      "gpt4_e061b84g",
+      "8aef76bc",
+      "gpt4_4edbafa2",
+      "gpt4_372c3eed_abs",
+      "35a27287",
+      "031748ae",
+      "92a0aa75",
+      "gpt4_e05b82a6",
+      "ef66a6e5",
+      "c6853660",
+      "gpt4_372c3eed",
+      "gpt4_65aabe59",
+      "c2ac3c61",
+      "852ce960",
+      "c19f7a0b",
+      "f685340e_abs",
+      "authored-wsi-07",
+      "2b8f3739",
+      "57f827a0",
+      "gpt4_a56e767c",
+      "gpt4_b5700ca0",
+      "dad224aa",
+      "80ec1f4f",
+      "1faac195",
+      "faba32e5",
+      "65240037",
+      "0e4e4c46",
+      "0db4c65d",
+      "0862e8bf_abs",
+      "3fe836c9",
+      "gpt4_2487a7cb",
+      "2318644b",
+      "c8090214",
+      "gpt4_7f6b06db"
+    ],
+    "warmups": [
+      "4fd1909e",
+      "2311e44b_abs",
+      "1903aded",
+      "2133c1b5",
+      "76d63226",
+      "gpt4_fe651585",
+      "b0479f84",
+      "95bcc1c8",
+      "b86304ba",
+      "a96c20ee_abs"
+    ],
+    "what": "The 60 questions and 140 other LongMemEval questions (shuffled with seed+1, order shuffled with seed+2); the 10 warm-ups are the next 10 other questions."
+  },
+  "measurement": {
+    "sizes": [
+      1000,
+      10000,
+      100000
+    ],
+    "runs": 3,
+    "latency_queries": 200,
+    "warmups": 10,
+    "write_samples": 50
+  }
+}
