@@ -46,8 +46,8 @@ class Stop(Exception):
 
 def _powershell(command: str) -> str:
     try:
-        return subprocess.run(["powershell", "-NoProfile", "-Command", command], capture_output=True, text=True,
-                              timeout=60).stdout.strip()
+        return subprocess.run(["powershell", "-NoProfile", "-Command", command], capture_output=True, encoding="oem",
+                              errors="replace", timeout=60).stdout.strip()
     except Exception:
         return ""
 
@@ -58,7 +58,7 @@ def environment() -> dict:
 
     def tool(*command):
         try:
-            return subprocess.run(command, capture_output=True, text=True, timeout=30).stdout.strip()
+            return subprocess.run(command, capture_output=True, encoding="oem", errors="replace", timeout=30).stdout.strip()
         except Exception:
             return ""
 
@@ -669,6 +669,8 @@ def summarize(rows: Path) -> dict:
     sizes = sorted(int(path.stem.split("-")[1]) for path in rows.glob("ingest-*.json") if path.stem != "ingest-core")
     summary = {"environment": json.loads((rows / "environment.json").read_text(encoding="utf-8")),
                "core": json.loads((rows / "ingest-core.json").read_text(encoding="utf-8")), "sizes": {}}
+    summary["stored"] = {path.stem.removeprefix("stored-"): json.loads(path.read_text(encoding="utf-8"))
+                         for path in sorted(rows.parent.glob("stored-*.json"))}
     summary["stopped"] = [json.loads(path.read_text(encoding="utf-8")) for path in sorted(rows.glob("stopped-*.json"))]
     for size in sizes:
         block = {"ingest": json.loads((rows / f"ingest-{size}.json").read_text(encoding="utf-8"))}
@@ -702,7 +704,9 @@ def report(args) -> None:
     summary = summarize(rows)
     target = Path(args.results).resolve() if args.results else common.BENCH / "results-step1"
     target.mkdir(parents=True, exist_ok=True)
-    for path in sorted(rows.glob("*.json*")):
+    for stale in target.glob("*.json*"):  # Only what an earlier report copied here.
+        stale.unlink()
+    for path in sorted([*rows.glob("*.json*"), *rows.parent.glob("stored-*.json")]):
         shutil.copyfile(path, target / path.name)
     (target / "summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8",
                                          newline="\n")
