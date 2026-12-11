@@ -459,8 +459,8 @@ def write_pass(directory: Path, probes: list[dict], path: Path, tag: str) -> Non
                     context = host.recall_context(client, query, current_conversation=f"write-check-{tag}") or ""
                     if shown(context, probe):
                         found = time.perf_counter()
-                indexed = None
-                while indexed is None and time.perf_counter() - started < SEARCHABLE_TIMEOUT:
+                indexed, patience = None, time.perf_counter() + SEARCHABLE_TIMEOUT
+                while indexed is None and time.perf_counter() < patience:
                     state = client.memory_status()
                     if state.get("pending_jobs") == 0 and state.get("index_lag", 0) == 0:
                         indexed = time.perf_counter()
@@ -498,6 +498,7 @@ def run(args) -> None:
     runs = 1 if args.pilot else common.RUNS
     probes = plan["write_probes"][-common.WRITE_SAMPLES:] * 9 if args.pilot else plan["write_probes"]
     core = len(plan["core"])
+    size = previous = 0
     try:
         open_brain(directory, cache)
         if not (rows / "ingest-core.json").exists():
@@ -508,7 +509,6 @@ def run(args) -> None:
                             "spooled_bytes": spooled(directory)})
             (rows / "ingest-core.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
             log("core", summary)
-        previous = 0
         for position, size in enumerate(sizes):
             tag_ingest = rows / f"ingest-{size}.json"
             if not tag_ingest.exists():
@@ -572,6 +572,25 @@ def run(args) -> None:
                   "installation_bytes": directory_bytes(directory)}
         (rows / "stopped.json").write_text(json.dumps(detail, indent=2), encoding="utf-8")
         log("STOPPED:", detail)
+        progress = out / f"progress-{size}.txt"
+        have = previous + (int(progress.read_text()) if progress.exists() else 0)
+        if not args.pilot and not args.ingest_only and have > previous:
+            # What recall does on the store as it stands, indexing still running: one pass, reported apart.
+            tag = f"{have}-partial"
+            vectors = baseline_vectors(out / "baseline", cut[:core + have], provider)
+            index = Baseline(cut[:core + have], vectors, provider)
+            restart(directory)
+            warm_up(directory, plan, index, tag)
+            before = status(directory)
+            evidence_pass(directory, plan, index, everything[:core + have], Corpus(everything[:core + have]),
+                          rows / f"evidence-{tag}.jsonl", out / "contexts" / tag, tag)
+            middle = status(directory)
+            latency_pass(directory, plan, index, rows / f"latency-{tag}.jsonl", tag)
+            (rows / f"partial-{tag}.json").write_text(json.dumps(
+                {"tag": tag, "distractors_stored": have, "target_size": size, "status_before": before,
+                 "status_after_evidence": middle, "status_after_latency": status(directory)}, indent=2),
+                encoding="utf-8")
+            log("partial measured", tag)
     finally:
         try:
             desktop.stop(directory)
@@ -591,66 +610,69 @@ def spread(values: list[float]) -> dict:
     return {"mean": round(statistics.fmean(values), 4), "min": round(min(values), 4), "max": round(max(values), 4)}
 
 
+def measured(rows: Path, tags: list[str]) -> dict:
+    """Recall, who-said-it counts, context sizes and latency over the runs named by ``tags``."""
+    groups = [(kind, lambda row, kind=kind: row["kind"] == kind) for kind in common.KINDS]
+    groups += [("who-said-it (dataset)", lambda row: row["kind"] == "who-said-it" and not row["authored"]),
+               ("who-said-it (authored)", lambda row: row["kind"] == "who-said-it" and row["authored"]),
+               ("all", lambda row: True)]
+    evidence = {tag: rows_of(rows / f"evidence-{tag}.jsonl") for tag in tags}
+    block = {"runs": tags, "recall": {}, "who_said_it": {}, "latency": {}}
+    if not tags:
+        return block
+    for name, keep in groups:
+        entry = {"questions": sum(keep(row) for row in evidence[tags[0]])}
+        for arm in ("M_block", "R_block", "M", "R", "T", "M_or_T"):
+            complete, share = [], []
+            for tag in tags:
+                items = [row for row in evidence[tag] if keep(row)]
+                complete.append(sum(len(row[arm]) == len(row["evidence"]) for row in items) / len(items))
+                share.append(statistics.fmean(len(row[arm]) / len(row["evidence"]) for row in items))
+            entry[arm] = {"all_evidence": spread(complete), "evidence_share": spread(share)}
+        block["recall"][name] = entry
+    for name, keep in groups[3:]:
+        block["who_said_it"][name] = {}
+        for arm in ("M", "T"):
+            per_run = []
+            for tag in tags:
+                items = [row for row in evidence[tag] if keep(row)]
+                per_run.append({
+                    "questions_with_assistant_words_unlabelled": sum(
+                        bool(row[f"who_{arm}"]["pieces"] or row[f"who_{arm}"]["suggested_as_user"]) for row in items),
+                    "suggestion_shown_as_user": sum(bool(row[f"who_{arm}"]["suggested_as_user"]) for row in items),
+                    "suggestion_shown_at_all": sum(bool(row[f"who_{arm}"]["suggested_shown"]) for row in items),
+                    "stored_assistant_lines_under_another_label": sum(len(row[f"wrong_labels_{arm}"]) for row in items)})
+            block["who_said_it"][name][arm] = per_run
+    block["context_characters"] = spread([statistics.fmean(row["characters"] for row in evidence[tag]) for tag in tags])
+    block["recall_block_characters"] = spread([statistics.fmean(row["recall_characters"] for row in evidence[tag])
+                                               for tag in tags])
+    for field in ("prompt_ms", "recall_ms", "session_ms", "baseline_ms"):
+        per_run = [[row[field] for row in rows_of(rows / f"latency-{tag}.jsonl")] for tag in tags]
+        per_run = [values for values in per_run if len(values) == common.LATENCY_QUERIES]
+        if per_run:
+            block["latency"][field] = {"p50": spread([percentile(values, .5) for values in per_run]),
+                                       "p95": spread([percentile(values, .95) for values in per_run]),
+                                       "max": spread([max(values) for values in per_run]), "runs": len(per_run)}
+    return block
+
+
 def summarize(rows: Path) -> dict:
     sizes = sorted(int(path.stem.split("-")[1]) for path in rows.glob("ingest-*.json") if path.stem != "ingest-core")
     summary = {"environment": json.loads((rows / "environment.json").read_text(encoding="utf-8")),
                "core": json.loads((rows / "ingest-core.json").read_text(encoding="utf-8")), "sizes": {}}
     if (rows / "stopped.json").exists():
         summary["stopped"] = json.loads((rows / "stopped.json").read_text(encoding="utf-8"))
-    groups = [(kind, lambda row, kind=kind: row["kind"] == kind) for kind in common.KINDS]
-    groups += [("who-said-it (dataset)", lambda row: row["kind"] == "who-said-it" and not row["authored"]),
-               ("who-said-it (authored)", lambda row: row["kind"] == "who-said-it" and row["authored"]),
-               ("all", lambda row: True)]
     for size in sizes:
         block = {"ingest": json.loads((rows / f"ingest-{size}.json").read_text(encoding="utf-8"))}
-        runs = [number for number in range(1, common.RUNS + 1) if (rows / f"done-{size}-r{number}").exists()]
-        block["runs"] = runs
-        evidence = {number: rows_of(rows / f"evidence-{size}-r{number}.jsonl") for number in runs}
-        recall = {}
-        for name, keep in groups:
-            recall[name] = {"questions": sum(keep(row) for row in evidence[runs[0]])} if runs else {}
-            for arm in ("M_block", "R_block", "M", "R", "T", "M_or_T"):
-                complete, share = [], []
-                for number in runs:
-                    items = [row for row in evidence[number] if keep(row)]
-                    complete.append(sum(len(row[arm]) == len(row["evidence"]) for row in items) / len(items))
-                    share.append(statistics.fmean(len(row[arm]) / len(row["evidence"]) for row in items))
-                if runs:
-                    recall[name][arm] = {"all_evidence": spread(complete), "evidence_share": spread(share)}
-        block["recall"] = recall
-        who = {}
-        for name, keep in groups[3:]:
-            who[name] = {}
-            for arm in ("M", "T"):
-                per_run = []
-                for number in runs:
-                    items = [row for row in evidence[number] if keep(row)]
-                    per_run.append({
-                        "questions_with_assistant_words_unlabelled": sum(
-                            bool(row[f"who_{arm}"]["pieces"] or row[f"who_{arm}"]["suggested_as_user"]) for row in items),
-                        "suggestion_shown_as_user": sum(bool(row[f"who_{arm}"]["suggested_as_user"]) for row in items),
-                        "suggestion_shown_at_all": sum(bool(row[f"who_{arm}"]["suggested_shown"]) for row in items),
-                        "stored_assistant_lines_under_another_label": sum(len(row[f"wrong_labels_{arm}"]) for row in items)})
-                who[name][arm] = per_run
-        block["who_said_it"] = who
-        block["context_characters"] = spread([statistics.fmean(row["characters"] for row in evidence[number])
-                                              for number in runs]) if runs else {}
-        block["recall_block_characters"] = spread([statistics.fmean(row["recall_characters"] for row in evidence[number])
-                                                   for number in runs]) if runs else {}
-        latency = {}
-        for field in ("prompt_ms", "recall_ms", "session_ms", "baseline_ms"):
-            per_run = [[row[field] for row in rows_of(rows / f"latency-{size}-r{number}.jsonl")] for number in runs]
-            per_run = [values for values in per_run if len(values) == common.LATENCY_QUERIES]
-            if per_run:
-                latency[field] = {"p50": spread([percentile(values, .5) for values in per_run]),
-                                  "p95": spread([percentile(values, .95) for values in per_run]),
-                                  "max": spread([max(values) for values in per_run]), "runs": len(per_run)}
-        block["latency"] = latency
+        block.update(measured(rows, [f"{size}-r{number}" for number in range(1, common.RUNS + 1)
+                                     if (rows / f"done-{size}-r{number}").exists()]))
         written = [rows_of(rows / f"write-{size}-r{number}.jsonl") for number in range(1, common.RUNS + 1)
                    if (rows / f"written-{size}-r{number}").exists()]
         writes = {"runs": len(written)}
         for field in ("searchable_ms", "indexed_ms", "deliver_ms"):
-            usable = [[row[field] for row in items if row[field] is not None] for items in written]
+            # A message never shown (or never indexed) within the timeout counts as the timeout, not as absent.
+            usable = [[SEARCHABLE_TIMEOUT * 1000 if row[field] is None else row[field] for row in items]
+                      for items in written]
             if written and all(usable):
                 writes[field] = {"p50": spread([percentile(values, .5) for values in usable]),
                                  "p95": spread([percentile(values, .95) for values in usable]),
@@ -659,6 +681,11 @@ def summarize(rows: Path) -> dict:
         writes["refused"] = sum(not row["accepted"] for items in written for row in items)
         block["write"] = writes
         summary["sizes"][str(size)] = block
+    # A size whose indexing did not finish in time: measured once as it stood, never mixed with the clean sizes.
+    summary["partial"] = {}
+    for path in sorted(rows.glob("partial-*.json")):
+        state = json.loads(path.read_text(encoding="utf-8"))
+        summary["partial"][path.stem.removeprefix("partial-")] = {**state, **measured(rows, [state["tag"]])}
     return summary
 
 
@@ -699,6 +726,15 @@ def report(args) -> None:
                      f"{time_cell(latency, 'baseline_ms', 'p50')} / {time_cell(latency, 'baseline_ms', 'p95')} | "
                      f"{time_cell(write, 'searchable_ms', 'p50')} | {time_cell(write, 'searchable_ms', 'p95')} | "
                      f"{time_cell(write, 'indexed_ms', 'p95')} |")
+    for name, block in summary["partial"].items():
+        latency = block["latency"]
+        pending = block["status_before"]["embedding_pending"], block["status_after_latency"]["embedding_pending"]
+        lines += ["", f"Not clean: {block['distractors_stored']:,} distractors stored, indexing unfinished "
+                      f"({pending[0]:,} embedding jobs pending before the pass, {pending[1]:,} after); one pass.", ""]
+        lines += [f"- {kind}: memBrain {block['recall'][kind]['M_block']['all_evidence']['mean']:.1%}, baseline "
+                  f"{block['recall'][kind]['R_block']['all_evidence']['mean']:.1%}" for kind in names]
+        lines += [f"- {field}: p50 {latency[field]['p50']['mean']:.0f} ms, p95 {latency[field]['p95']['mean']:.0f} ms"
+                  for field in ("prompt_ms", "recall_ms", "baseline_ms") if field in latency]
     (target / "tables.md").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
     print("\n".join(lines))
 
