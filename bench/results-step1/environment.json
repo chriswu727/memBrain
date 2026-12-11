@@ -4,7 +4,7 @@
   "logical_processors": 24,
   "ram_gib": "31.7",
   "gpu": "NVIDIA GeForce GTX 1080",
-  "os": "",
+  "os": "Microsoft Windows 11 专业版 10.0.26300",
   "disk": "Samsung SSD 860 EVO 500GB; Samsung SSD 860 EVO 500GB",
   "platform": "Windows-11-10.0.26300-SP0",
   "python": "3.12.16",

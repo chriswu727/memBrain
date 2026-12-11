@@ -21,7 +21,10 @@ uv run --frozen python bench/run_step1.py --out RUN_DIR --report         # rows 
 
 `RUN_DIR` holds a throwaway installation with its own database; delete it afterwards. The run stops by itself when
 storing and indexing one size takes more than `--ingest-limit-hours` (4) or the disk has less than 2 GiB free, and
-keeps what it measured.
+keeps what it measured. When it stops for time, it takes one extra pass on the store as it stands and reports it
+apart as "not clean" (`partial-*`). Calling it again with a longer limit resumes the same size; the indexing time
+recorded is then the whole time since storing ended. On the PC of step 1, 10,000 distractors needed 6.4 hours of
+indexing and 100,000 was not reached, so expect the default call to stop at 10,000.
 
 ## What is frozen
 
@@ -60,8 +63,11 @@ warm-up queries first.
   its own words shows it, asked again and again without pause; and the time until the service reports nothing
   left to index for it.
 
-`results-step1/` holds the rows of every run, `summary.json` and the environment (CPU, RAM, GPU, Windows, Python,
-uv).
+The hook is slower than the recall request because every hook call opens a client, and opening a client
+re-validates the installation's bundled database files; both are reported.
+
+`results-step1/` holds the rows of every run, `summary.json`, `tables.md`, every stop record (`stopped-*`) and the
+environment (CPU, RAM, GPU, Windows, Python, uv).
 
 ## Files
 

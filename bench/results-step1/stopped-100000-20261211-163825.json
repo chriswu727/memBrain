@@ -1,0 +1,24 @@
+{
+  "reason": "ingesting 100000: ingestion passed the time limit while storing",
+  "at": "2026-12-11 16:38:11",
+  "limit_hours": 1.5,
+  "status": {
+    "brain_id": "d61369d2-b5f9-4b67-b11c-146c0cb45f77",
+    "durable_sequence": 90224,
+    "indexed_sequence": 21775,
+    "index_lag": 68449,
+    "pending_jobs": 194395,
+    "failed_jobs": 0,
+    "embedding_pending": 125946,
+    "recorded_messages": 90222,
+    "last_message_at": "2026-12-11T21:38:07.419222Z",
+    "last_message_producer": "bench-step1"
+  },
+  "stored": {
+    "progress-1000": 1000,
+    "progress-10000": 9000,
+    "progress-100000": 78500,
+    "progress-core": 1422
+  },
+  "installation_bytes": 3320234913
+}

@@ -5,7 +5,7 @@
     "logical_processors": 24,
     "ram_gib": "31.7",
     "gpu": "NVIDIA GeForce GTX 1080",
-    "os": "",
+    "os": "Microsoft Windows 11 专业版 10.0.26300",
     "disk": "Samsung SSD 860 EVO 500GB; Samsung SSD 860 EVO 500GB",
     "platform": "Windows-11-10.0.26300-SP0",
     "python": "3.12.16",
@@ -903,8 +903,938 @@
         "deliver_ms_missing": 0,
         "refused": 0
       }
+    },
+    "10000": {
+      "ingest": {
+        "delivered": 9000,
+        "refused": 0,
+        "store_seconds": 246.4,
+        "resumed_after_time_limit": true,
+        "embed_seconds": 22905.1,
+        "status": {
+          "brain_id": "d61369d2-b5f9-4b67-b11c-146c0cb45f77",
+          "durable_sequence": 11573,
+          "indexed_sequence": 11573,
+          "index_lag": 0,
+          "pending_jobs": 0,
+          "failed_jobs": 0,
+          "embedding_pending": 0,
+          "recorded_messages": 11572,
+          "last_message_at": "2026-12-11T06:23:16.281711Z",
+          "last_message_producer": "bench-step1"
+        },
+        "spooled_bytes": 0,
+        "installation_bytes": 1899230295,
+        "expected_messages": 11572
+      },
+      "runs": [
+        "10000-r1",
+        "10000-r2",
+        "10000-r3"
+      ],
+      "recall": {
+        "update": {
+          "questions": 15,
+          "M_block": {
+            "all_evidence": {
+              "mean": 0.6667,
+              "min": 0.6667,
+              "max": 0.6667
+            },
+            "evidence_share": {
+              "mean": 0.8444,
+              "min": 0.8444,
+              "max": 0.8444
+            }
+          },
+          "R_block": {
+            "all_evidence": {
+              "mean": 0.8,
+              "min": 0.8,
+              "max": 0.8
+            },
+            "evidence_share": {
+              "mean": 0.8778,
+              "min": 0.8778,
+              "max": 0.8778
+            }
+          },
+          "M": {
+            "all_evidence": {
+              "mean": 0.6667,
+              "min": 0.6667,
+              "max": 0.6667
+            },
+            "evidence_share": {
+              "mean": 0.8444,
+              "min": 0.8444,
+              "max": 0.8444
+            }
+          },
+          "R": {
+            "all_evidence": {
+              "mean": 0.9333,
+              "min": 0.9333,
+              "max": 0.9333
+            },
+            "evidence_share": {
+              "mean": 0.9333,
+              "min": 0.9333,
+              "max": 0.9333
+            }
+          },
+          "T": {
+            "all_evidence": {
+              "mean": 0.6,
+              "min": 0.6,
+              "max": 0.6
+            },
+            "evidence_share": {
+              "mean": 0.8111,
+              "min": 0.8111,
+              "max": 0.8111
+            }
+          },
+          "M_or_T": {
+            "all_evidence": {
+              "mean": 0.7333,
+              "min": 0.7333,
+              "max": 0.7333
+            },
+            "evidence_share": {
+              "mean": 0.8667,
+              "min": 0.8667,
+              "max": 0.8667
+            }
+          }
+        },
+        "time": {
+          "questions": 15,
+          "M_block": {
+            "all_evidence": {
+              "mean": 0.6,
+              "min": 0.6,
+              "max": 0.6
+            },
+            "evidence_share": {
+              "mean": 0.6667,
+              "min": 0.6667,
+              "max": 0.6667
+            }
+          },
+          "R_block": {
+            "all_evidence": {
+              "mean": 0.4667,
+              "min": 0.4667,
+              "max": 0.4667
+            },
+            "evidence_share": {
+              "mean": 0.6044,
+              "min": 0.6044,
+              "max": 0.6044
+            }
+          },
+          "M": {
+            "all_evidence": {
+              "mean": 0.6,
+              "min": 0.6,
+              "max": 0.6
+            },
+            "evidence_share": {
+              "mean": 0.6667,
+              "min": 0.6667,
+              "max": 0.6667
+            }
+          },
+          "R": {
+            "all_evidence": {
+              "mean": 0.5333,
+              "min": 0.5333,
+              "max": 0.5333
+            },
+            "evidence_share": {
+              "mean": 0.6822,
+              "min": 0.6822,
+              "max": 0.6822
+            }
+          },
+          "T": {
+            "all_evidence": {
+              "mean": 0.3333,
+              "min": 0.3333,
+              "max": 0.3333
+            },
+            "evidence_share": {
+              "mean": 0.4111,
+              "min": 0.4111,
+              "max": 0.4111
+            }
+          },
+          "M_or_T": {
+            "all_evidence": {
+              "mean": 0.6,
+              "min": 0.6,
+              "max": 0.6
+            },
+            "evidence_share": {
+              "mean": 0.6667,
+              "min": 0.6667,
+              "max": 0.6667
+            }
+          }
+        },
+        "multi-session": {
+          "questions": 15,
+          "M_block": {
+            "all_evidence": {
+              "mean": 0.3333,
+              "min": 0.3333,
+              "max": 0.3333
+            },
+            "evidence_share": {
+              "mean": 0.6167,
+              "min": 0.6167,
+              "max": 0.6167
+            }
+          },
+          "R_block": {
+            "all_evidence": {
+              "mean": 0.2667,
+              "min": 0.2667,
+              "max": 0.2667
+            },
+            "evidence_share": {
+              "mean": 0.55,
+              "min": 0.55,
+              "max": 0.55
+            }
+          },
+          "M": {
+            "all_evidence": {
+              "mean": 0.3333,
+              "min": 0.3333,
+              "max": 0.3333
+            },
+            "evidence_share": {
+              "mean": 0.6167,
+              "min": 0.6167,
+              "max": 0.6167
+            }
+          },
+          "R": {
+            "all_evidence": {
+              "mean": 0.3333,
+              "min": 0.3333,
+              "max": 0.3333
+            },
+            "evidence_share": {
+              "mean": 0.6389,
+              "min": 0.6389,
+              "max": 0.6389
+            }
+          },
+          "T": {
+            "all_evidence": {
+              "mean": 0.1333,
+              "min": 0.1333,
+              "max": 0.1333
+            },
+            "evidence_share": {
+              "mean": 0.3833,
+              "min": 0.3833,
+              "max": 0.3833
+            }
+          },
+          "M_or_T": {
+            "all_evidence": {
+              "mean": 0.3333,
+              "min": 0.3333,
+              "max": 0.3333
+            },
+            "evidence_share": {
+              "mean": 0.6167,
+              "min": 0.6167,
+              "max": 0.6167
+            }
+          }
+        },
+        "who-said-it": {
+          "questions": 15,
+          "M_block": {
+            "all_evidence": {
+              "mean": 0.4,
+              "min": 0.4,
+              "max": 0.4
+            },
+            "evidence_share": {
+              "mean": 0.4,
+              "min": 0.4,
+              "max": 0.4
+            }
+          },
+          "R_block": {
+            "all_evidence": {
+              "mean": 0.8,
+              "min": 0.8,
+              "max": 0.8
+            },
+            "evidence_share": {
+              "mean": 0.8,
+              "min": 0.8,
+              "max": 0.8
+            }
+          },
+          "M": {
+            "all_evidence": {
+              "mean": 0.4,
+              "min": 0.4,
+              "max": 0.4
+            },
+            "evidence_share": {
+              "mean": 0.4,
+              "min": 0.4,
+              "max": 0.4
+            }
+          },
+          "R": {
+            "all_evidence": {
+              "mean": 0.8667,
+              "min": 0.8667,
+              "max": 0.8667
+            },
+            "evidence_share": {
+              "mean": 0.8667,
+              "min": 0.8667,
+              "max": 0.8667
+            }
+          },
+          "T": {
+            "all_evidence": {
+              "mean": 0.6667,
+              "min": 0.6667,
+              "max": 0.6667
+            },
+            "evidence_share": {
+              "mean": 0.6667,
+              "min": 0.6667,
+              "max": 0.6667
+            }
+          },
+          "M_or_T": {
+            "all_evidence": {
+              "mean": 0.7333,
+              "min": 0.7333,
+              "max": 0.7333
+            },
+            "evidence_share": {
+              "mean": 0.7333,
+              "min": 0.7333,
+              "max": 0.7333
+            }
+          }
+        },
+        "who-said-it (dataset)": {
+          "questions": 8,
+          "M_block": {
+            "all_evidence": {
+              "mean": 0.25,
+              "min": 0.25,
+              "max": 0.25
+            },
+            "evidence_share": {
+              "mean": 0.25,
+              "min": 0.25,
+              "max": 0.25
+            }
+          },
+          "R_block": {
+            "all_evidence": {
+              "mean": 1.0,
+              "min": 1.0,
+              "max": 1.0
+            },
+            "evidence_share": {
+              "mean": 1.0,
+              "min": 1.0,
+              "max": 1.0
+            }
+          },
+          "M": {
+            "all_evidence": {
+              "mean": 0.25,
+              "min": 0.25,
+              "max": 0.25
+            },
+            "evidence_share": {
+              "mean": 0.25,
+              "min": 0.25,
+              "max": 0.25
+            }
+          },
+          "R": {
+            "all_evidence": {
+              "mean": 1.0,
+              "min": 1.0,
+              "max": 1.0
+            },
+            "evidence_share": {
+              "mean": 1.0,
+              "min": 1.0,
+              "max": 1.0
+            }
+          },
+          "T": {
+            "all_evidence": {
+              "mean": 0.875,
+              "min": 0.875,
+              "max": 0.875
+            },
+            "evidence_share": {
+              "mean": 0.875,
+              "min": 0.875,
+              "max": 0.875
+            }
+          },
+          "M_or_T": {
+            "all_evidence": {
+              "mean": 0.875,
+              "min": 0.875,
+              "max": 0.875
+            },
+            "evidence_share": {
+              "mean": 0.875,
+              "min": 0.875,
+              "max": 0.875
+            }
+          }
+        },
+        "who-said-it (authored)": {
+          "questions": 7,
+          "M_block": {
+            "all_evidence": {
+              "mean": 0.5714,
+              "min": 0.5714,
+              "max": 0.5714
+            },
+            "evidence_share": {
+              "mean": 0.5714,
+              "min": 0.5714,
+              "max": 0.5714
+            }
+          },
+          "R_block": {
+            "all_evidence": {
+              "mean": 0.5714,
+              "min": 0.5714,
+              "max": 0.5714
+            },
+            "evidence_share": {
+              "mean": 0.5714,
+              "min": 0.5714,
+              "max": 0.5714
+            }
+          },
+          "M": {
+            "all_evidence": {
+              "mean": 0.5714,
+              "min": 0.5714,
+              "max": 0.5714
+            },
+            "evidence_share": {
+              "mean": 0.5714,
+              "min": 0.5714,
+              "max": 0.5714
+            }
+          },
+          "R": {
+            "all_evidence": {
+              "mean": 0.7143,
+              "min": 0.7143,
+              "max": 0.7143
+            },
+            "evidence_share": {
+              "mean": 0.7143,
+              "min": 0.7143,
+              "max": 0.7143
+            }
+          },
+          "T": {
+            "all_evidence": {
+              "mean": 0.4286,
+              "min": 0.4286,
+              "max": 0.4286
+            },
+            "evidence_share": {
+              "mean": 0.4286,
+              "min": 0.4286,
+              "max": 0.4286
+            }
+          },
+          "M_or_T": {
+            "all_evidence": {
+              "mean": 0.5714,
+              "min": 0.5714,
+              "max": 0.5714
+            },
+            "evidence_share": {
+              "mean": 0.5714,
+              "min": 0.5714,
+              "max": 0.5714
+            }
+          }
+        },
+        "all": {
+          "questions": 60,
+          "M_block": {
+            "all_evidence": {
+              "mean": 0.5,
+              "min": 0.5,
+              "max": 0.5
+            },
+            "evidence_share": {
+              "mean": 0.6319,
+              "min": 0.6319,
+              "max": 0.6319
+            }
+          },
+          "R_block": {
+            "all_evidence": {
+              "mean": 0.5833,
+              "min": 0.5833,
+              "max": 0.5833
+            },
+            "evidence_share": {
+              "mean": 0.7081,
+              "min": 0.7081,
+              "max": 0.7081
+            }
+          },
+          "M": {
+            "all_evidence": {
+              "mean": 0.5,
+              "min": 0.5,
+              "max": 0.5
+            },
+            "evidence_share": {
+              "mean": 0.6319,
+              "min": 0.6319,
+              "max": 0.6319
+            }
+          },
+          "R": {
+            "all_evidence": {
+              "mean": 0.6667,
+              "min": 0.6667,
+              "max": 0.6667
+            },
+            "evidence_share": {
+              "mean": 0.7803,
+              "min": 0.7803,
+              "max": 0.7803
+            }
+          },
+          "T": {
+            "all_evidence": {
+              "mean": 0.4333,
+              "min": 0.4333,
+              "max": 0.4333
+            },
+            "evidence_share": {
+              "mean": 0.5681,
+              "min": 0.5681,
+              "max": 0.5681
+            }
+          },
+          "M_or_T": {
+            "all_evidence": {
+              "mean": 0.6,
+              "min": 0.6,
+              "max": 0.6
+            },
+            "evidence_share": {
+              "mean": 0.7208,
+              "min": 0.7208,
+              "max": 0.7208
+            }
+          }
+        }
+      },
+      "who_said_it": {
+        "who-said-it": {
+          "M": [
+            {
+              "questions_with_assistant_words_unlabelled": 0,
+              "suggestion_shown_as_user": 0,
+              "suggestion_shown_at_all": 0,
+              "stored_assistant_lines_under_another_label": 0
+            },
+            {
+              "questions_with_assistant_words_unlabelled": 0,
+              "suggestion_shown_as_user": 0,
+              "suggestion_shown_at_all": 0,
+              "stored_assistant_lines_under_another_label": 0
+            },
+            {
+              "questions_with_assistant_words_unlabelled": 0,
+              "suggestion_shown_as_user": 0,
+              "suggestion_shown_at_all": 0,
+              "stored_assistant_lines_under_another_label": 0
+            }
+          ],
+          "T": [
+            {
+              "questions_with_assistant_words_unlabelled": 0,
+              "suggestion_shown_as_user": 0,
+              "suggestion_shown_at_all": 4,
+              "stored_assistant_lines_under_another_label": 0
+            },
+            {
+              "questions_with_assistant_words_unlabelled": 0,
+              "suggestion_shown_as_user": 0,
+              "suggestion_shown_at_all": 4,
+              "stored_assistant_lines_under_another_label": 0
+            },
+            {
+              "questions_with_assistant_words_unlabelled": 0,
+              "suggestion_shown_as_user": 0,
+              "suggestion_shown_at_all": 4,
+              "stored_assistant_lines_under_another_label": 0
+            }
+          ]
+        },
+        "who-said-it (dataset)": {
+          "M": [
+            {
+              "questions_with_assistant_words_unlabelled": 0,
+              "suggestion_shown_as_user": 0,
+              "suggestion_shown_at_all": 0,
+              "stored_assistant_lines_under_another_label": 0
+            },
+            {
+              "questions_with_assistant_words_unlabelled": 0,
+              "suggestion_shown_as_user": 0,
+              "suggestion_shown_at_all": 0,
+              "stored_assistant_lines_under_another_label": 0
+            },
+            {
+              "questions_with_assistant_words_unlabelled": 0,
+              "suggestion_shown_as_user": 0,
+              "suggestion_shown_at_all": 0,
+              "stored_assistant_lines_under_another_label": 0
+            }
+          ],
+          "T": [
+            {
+              "questions_with_assistant_words_unlabelled": 0,
+              "suggestion_shown_as_user": 0,
+              "suggestion_shown_at_all": 0,
+              "stored_assistant_lines_under_another_label": 0
+            },
+            {
+              "questions_with_assistant_words_unlabelled": 0,
+              "suggestion_shown_as_user": 0,
+              "suggestion_shown_at_all": 0,
+              "stored_assistant_lines_under_another_label": 0
+            },
+            {
+              "questions_with_assistant_words_unlabelled": 0,
+              "suggestion_shown_as_user": 0,
+              "suggestion_shown_at_all": 0,
+              "stored_assistant_lines_under_another_label": 0
+            }
+          ]
+        },
+        "who-said-it (authored)": {
+          "M": [
+            {
+              "questions_with_assistant_words_unlabelled": 0,
+              "suggestion_shown_as_user": 0,
+              "suggestion_shown_at_all": 0,
+              "stored_assistant_lines_under_another_label": 0
+            },
+            {
+              "questions_with_assistant_words_unlabelled": 0,
+              "suggestion_shown_as_user": 0,
+              "suggestion_shown_at_all": 0,
+              "stored_assistant_lines_under_another_label": 0
+            },
+            {
+              "questions_with_assistant_words_unlabelled": 0,
+              "suggestion_shown_as_user": 0,
+              "suggestion_shown_at_all": 0,
+              "stored_assistant_lines_under_another_label": 0
+            }
+          ],
+          "T": [
+            {
+              "questions_with_assistant_words_unlabelled": 0,
+              "suggestion_shown_as_user": 0,
+              "suggestion_shown_at_all": 4,
+              "stored_assistant_lines_under_another_label": 0
+            },
+            {
+              "questions_with_assistant_words_unlabelled": 0,
+              "suggestion_shown_as_user": 0,
+              "suggestion_shown_at_all": 4,
+              "stored_assistant_lines_under_another_label": 0
+            },
+            {
+              "questions_with_assistant_words_unlabelled": 0,
+              "suggestion_shown_as_user": 0,
+              "suggestion_shown_at_all": 4,
+              "stored_assistant_lines_under_another_label": 0
+            }
+          ]
+        },
+        "all": {
+          "M": [
+            {
+              "questions_with_assistant_words_unlabelled": 1,
+              "suggestion_shown_as_user": 0,
+              "suggestion_shown_at_all": 0,
+              "stored_assistant_lines_under_another_label": 0
+            },
+            {
+              "questions_with_assistant_words_unlabelled": 1,
+              "suggestion_shown_as_user": 0,
+              "suggestion_shown_at_all": 0,
+              "stored_assistant_lines_under_another_label": 0
+            },
+            {
+              "questions_with_assistant_words_unlabelled": 1,
+              "suggestion_shown_as_user": 0,
+              "suggestion_shown_at_all": 0,
+              "stored_assistant_lines_under_another_label": 0
+            }
+          ],
+          "T": [
+            {
+              "questions_with_assistant_words_unlabelled": 0,
+              "suggestion_shown_as_user": 0,
+              "suggestion_shown_at_all": 4,
+              "stored_assistant_lines_under_another_label": 0
+            },
+            {
+              "questions_with_assistant_words_unlabelled": 0,
+              "suggestion_shown_as_user": 0,
+              "suggestion_shown_at_all": 4,
+              "stored_assistant_lines_under_another_label": 0
+            },
+            {
+              "questions_with_assistant_words_unlabelled": 0,
+              "suggestion_shown_as_user": 0,
+              "suggestion_shown_at_all": 4,
+              "stored_assistant_lines_under_another_label": 0
+            }
+          ]
+        }
+      },
+      "latency": {
+        "prompt_ms": {
+          "p50": {
+            "mean": 3221.8567,
+            "min": 2825.55,
+            "max": 3567.18
+          },
+          "p95": {
+            "mean": 3535.9033,
+            "min": 3204.31,
+            "max": 3943.85
+          },
+          "max": {
+            "mean": 4649.3667,
+            "min": 4138.56,
+            "max": 5289.99
+          },
+          "runs": 3
+        },
+        "recall_ms": {
+          "p50": {
+            "mean": 758.4133,
+            "min": 729.57,
+            "max": 794.49
+          },
+          "p95": {
+            "mean": 852.7833,
+            "min": 834.64,
+            "max": 885.64
+          },
+          "max": {
+            "mean": 2096.7233,
+            "min": 1991.07,
+            "max": 2186.69
+          },
+          "runs": 3
+        },
+        "session_ms": {
+          "p50": {
+            "mean": 4364.04,
+            "min": 3750.95,
+            "max": 4759.61
+          },
+          "p95": {
+            "mean": 4709.6533,
+            "min": 4024.7,
+            "max": 5319.23
+          },
+          "max": {
+            "mean": 5112.11,
+            "min": 4913.96,
+            "max": 5503.7
+          },
+          "runs": 3
+        },
+        "baseline_ms": {
+          "p50": {
+            "mean": 6.2633,
+            "min": 5.87,
+            "max": 6.49
+          },
+          "p95": {
+            "mean": 8.2,
+            "min": 7.63,
+            "max": 8.54
+          },
+          "max": {
+            "mean": 10.2933,
+            "min": 9.24,
+            "max": 11.82
+          },
+          "runs": 3
+        }
+      },
+      "context_characters": {
+        "mean": 17808.0,
+        "min": 17808.0,
+        "max": 17808.0
+      },
+      "recall_block_characters": {
+        "mean": 8552.0,
+        "min": 8552.0,
+        "max": 8552.0
+      },
+      "write": {
+        "runs": 3,
+        "searchable_ms": {
+          "p50": {
+            "mean": 826.81,
+            "min": 816.89,
+            "max": 834.15
+          },
+          "p95": {
+            "mean": 2007.6433,
+            "min": 922.86,
+            "max": 2658.68
+          },
+          "max": {
+            "mean": 60000.0,
+            "min": 60000.0,
+            "max": 60000.0
+          }
+        },
+        "searchable_ms_missing": 4,
+        "indexed_ms": {
+          "p50": {
+            "mean": 1569.9967,
+            "min": 1554.71,
+            "max": 1578.59
+          },
+          "p95": {
+            "mean": 2469.5367,
+            "min": 1940.08,
+            "max": 2791.23
+          },
+          "max": {
+            "mean": 60579.78,
+            "min": 60359.62,
+            "max": 60692.96
+          }
+        },
+        "indexed_ms_missing": 0,
+        "deliver_ms": {
+          "p50": {
+            "mean": 16.38,
+            "min": 14.31,
+            "max": 19.16
+          },
+          "p95": {
+            "mean": 24.8733,
+            "min": 20.13,
+            "max": 32.98
+          },
+          "max": {
+            "mean": 75.3733,
+            "min": 49.49,
+            "max": 120.83
+          }
+        },
+        "deliver_ms_missing": 0,
+        "refused": 0
+      }
     }
   },
+  "stored": {
+    "1000": {
+      "delivered": 1000,
+      "refused": 0,
+      "store_seconds": 27.8
+    },
+    "10000": {
+      "delivered": 9000,
+      "refused": 0,
+      "store_seconds": 246.4,
+      "stored_at": 1796970196.398184
+    }
+  },
+  "stopped": [
+    {
+      "reason": "ingesting 10000 passed the time limit while indexing",
+      "at": "2026-12-11 05:19:14",
+      "limit_hours": 4.0,
+      "status": {
+        "brain_id": "d61369d2-b5f9-4b67-b11c-146c0cb45f77",
+        "durable_sequence": 11573,
+        "indexed_sequence": 11573,
+        "index_lag": 0,
+        "pending_jobs": 67321,
+        "failed_jobs": 0,
+        "embedding_pending": 67321,
+        "recorded_messages": 11572,
+        "last_message_at": "2026-12-11T06:23:16.281711Z",
+        "last_message_producer": "bench-step1"
+      },
+      "stored": {
+        "progress-1000": 1000,
+        "progress-10000": 9000,
+        "progress-core": 1422
+      },
+      "installation_bytes": 1623382729
+    },
+    {
+      "reason": "ingesting 100000: ingestion passed the time limit while storing",
+      "at": "2026-12-11 16:38:11",
+      "limit_hours": 1.5,
+      "status": {
+        "brain_id": "d61369d2-b5f9-4b67-b11c-146c0cb45f77",
+        "durable_sequence": 90224,
+        "indexed_sequence": 21775,
+        "index_lag": 68449,
+        "pending_jobs": 194395,
+        "failed_jobs": 0,
+        "embedding_pending": 125946,
+        "recorded_messages": 90222,
+        "last_message_at": "2026-12-11T21:38:07.419222Z",
+        "last_message_producer": "bench-step1"
+      },
+      "stored": {
+        "progress-1000": 1000,
+        "progress-10000": 9000,
+        "progress-100000": 78500,
+        "progress-core": 1422
+      },
+      "installation_bytes": 3320234913
+    }
+  ],
   "partial": {
     "10000-partial": {
       "tag": "10000-partial",
@@ -1633,6 +2563,735 @@
         "mean": 8506.5333,
         "min": 8506.5333,
         "max": 8506.5333
+      }
+    },
+    "88500-partial": {
+      "tag": "88500-partial",
+      "distractors_stored": 88500,
+      "target_size": 100000,
+      "status_before": {
+        "brain_id": "d61369d2-b5f9-4b67-b11c-146c0cb45f77",
+        "durable_sequence": 90224,
+        "indexed_sequence": 22930,
+        "index_lag": 67294,
+        "pending_jobs": 207662,
+        "failed_jobs": 0,
+        "embedding_pending": 140368,
+        "recorded_messages": 90222,
+        "last_message_at": "2026-12-11T21:38:07.419222Z",
+        "last_message_producer": "bench-step1"
+      },
+      "status_after_evidence": {
+        "brain_id": "d61369d2-b5f9-4b67-b11c-146c0cb45f77",
+        "durable_sequence": 90224,
+        "indexed_sequence": 23970,
+        "index_lag": 66254,
+        "pending_jobs": 219320,
+        "failed_jobs": 0,
+        "embedding_pending": 153066,
+        "recorded_messages": 90222,
+        "last_message_at": "2026-12-11T21:38:07.419222Z",
+        "last_message_producer": "bench-step1"
+      },
+      "status_after_latency": {
+        "brain_id": "d61369d2-b5f9-4b67-b11c-146c0cb45f77",
+        "durable_sequence": 90224,
+        "indexed_sequence": 26408,
+        "index_lag": 63816,
+        "pending_jobs": 246116,
+        "failed_jobs": 0,
+        "embedding_pending": 182300,
+        "recorded_messages": 90222,
+        "last_message_at": "2026-12-11T21:38:07.419222Z",
+        "last_message_producer": "bench-step1"
+      },
+      "runs": [
+        "88500-partial"
+      ],
+      "recall": {
+        "update": {
+          "questions": 15,
+          "M_block": {
+            "all_evidence": {
+              "mean": 0.7333,
+              "min": 0.7333,
+              "max": 0.7333
+            },
+            "evidence_share": {
+              "mean": 0.8778,
+              "min": 0.8778,
+              "max": 0.8778
+            }
+          },
+          "R_block": {
+            "all_evidence": {
+              "mean": 0.4667,
+              "min": 0.4667,
+              "max": 0.4667
+            },
+            "evidence_share": {
+              "mean": 0.5333,
+              "min": 0.5333,
+              "max": 0.5333
+            }
+          },
+          "M": {
+            "all_evidence": {
+              "mean": 0.7333,
+              "min": 0.7333,
+              "max": 0.7333
+            },
+            "evidence_share": {
+              "mean": 0.8778,
+              "min": 0.8778,
+              "max": 0.8778
+            }
+          },
+          "R": {
+            "all_evidence": {
+              "mean": 0.6,
+              "min": 0.6,
+              "max": 0.6
+            },
+            "evidence_share": {
+              "mean": 0.6889,
+              "min": 0.6889,
+              "max": 0.6889
+            }
+          },
+          "T": {
+            "all_evidence": {
+              "mean": 0.4667,
+              "min": 0.4667,
+              "max": 0.4667
+            },
+            "evidence_share": {
+              "mean": 0.7111,
+              "min": 0.7111,
+              "max": 0.7111
+            }
+          },
+          "M_or_T": {
+            "all_evidence": {
+              "mean": 0.8,
+              "min": 0.8,
+              "max": 0.8
+            },
+            "evidence_share": {
+              "mean": 0.9,
+              "min": 0.9,
+              "max": 0.9
+            }
+          }
+        },
+        "time": {
+          "questions": 15,
+          "M_block": {
+            "all_evidence": {
+              "mean": 0.6,
+              "min": 0.6,
+              "max": 0.6
+            },
+            "evidence_share": {
+              "mean": 0.7444,
+              "min": 0.7444,
+              "max": 0.7444
+            }
+          },
+          "R_block": {
+            "all_evidence": {
+              "mean": 0.2,
+              "min": 0.2,
+              "max": 0.2
+            },
+            "evidence_share": {
+              "mean": 0.2889,
+              "min": 0.2889,
+              "max": 0.2889
+            }
+          },
+          "M": {
+            "all_evidence": {
+              "mean": 0.6,
+              "min": 0.6,
+              "max": 0.6
+            },
+            "evidence_share": {
+              "mean": 0.7444,
+              "min": 0.7444,
+              "max": 0.7444
+            }
+          },
+          "R": {
+            "all_evidence": {
+              "mean": 0.3333,
+              "min": 0.3333,
+              "max": 0.3333
+            },
+            "evidence_share": {
+              "mean": 0.46,
+              "min": 0.46,
+              "max": 0.46
+            }
+          },
+          "T": {
+            "all_evidence": {
+              "mean": 0.3333,
+              "min": 0.3333,
+              "max": 0.3333
+            },
+            "evidence_share": {
+              "mean": 0.4467,
+              "min": 0.4467,
+              "max": 0.4467
+            }
+          },
+          "M_or_T": {
+            "all_evidence": {
+              "mean": 0.6,
+              "min": 0.6,
+              "max": 0.6
+            },
+            "evidence_share": {
+              "mean": 0.7578,
+              "min": 0.7578,
+              "max": 0.7578
+            }
+          }
+        },
+        "multi-session": {
+          "questions": 15,
+          "M_block": {
+            "all_evidence": {
+              "mean": 0.3333,
+              "min": 0.3333,
+              "max": 0.3333
+            },
+            "evidence_share": {
+              "mean": 0.6667,
+              "min": 0.6667,
+              "max": 0.6667
+            }
+          },
+          "R_block": {
+            "all_evidence": {
+              "mean": 0.0667,
+              "min": 0.0667,
+              "max": 0.0667
+            },
+            "evidence_share": {
+              "mean": 0.3333,
+              "min": 0.3333,
+              "max": 0.3333
+            }
+          },
+          "M": {
+            "all_evidence": {
+              "mean": 0.3333,
+              "min": 0.3333,
+              "max": 0.3333
+            },
+            "evidence_share": {
+              "mean": 0.6667,
+              "min": 0.6667,
+              "max": 0.6667
+            }
+          },
+          "R": {
+            "all_evidence": {
+              "mean": 0.1333,
+              "min": 0.1333,
+              "max": 0.1333
+            },
+            "evidence_share": {
+              "mean": 0.4333,
+              "min": 0.4333,
+              "max": 0.4333
+            }
+          },
+          "T": {
+            "all_evidence": {
+              "mean": 0.0,
+              "min": 0.0,
+              "max": 0.0
+            },
+            "evidence_share": {
+              "mean": 0.3167,
+              "min": 0.3167,
+              "max": 0.3167
+            }
+          },
+          "M_or_T": {
+            "all_evidence": {
+              "mean": 0.3333,
+              "min": 0.3333,
+              "max": 0.3333
+            },
+            "evidence_share": {
+              "mean": 0.6667,
+              "min": 0.6667,
+              "max": 0.6667
+            }
+          }
+        },
+        "who-said-it": {
+          "questions": 15,
+          "M_block": {
+            "all_evidence": {
+              "mean": 0.4,
+              "min": 0.4,
+              "max": 0.4
+            },
+            "evidence_share": {
+              "mean": 0.4,
+              "min": 0.4,
+              "max": 0.4
+            }
+          },
+          "R_block": {
+            "all_evidence": {
+              "mean": 0.6,
+              "min": 0.6,
+              "max": 0.6
+            },
+            "evidence_share": {
+              "mean": 0.6,
+              "min": 0.6,
+              "max": 0.6
+            }
+          },
+          "M": {
+            "all_evidence": {
+              "mean": 0.4,
+              "min": 0.4,
+              "max": 0.4
+            },
+            "evidence_share": {
+              "mean": 0.4,
+              "min": 0.4,
+              "max": 0.4
+            }
+          },
+          "R": {
+            "all_evidence": {
+              "mean": 0.7333,
+              "min": 0.7333,
+              "max": 0.7333
+            },
+            "evidence_share": {
+              "mean": 0.7333,
+              "min": 0.7333,
+              "max": 0.7333
+            }
+          },
+          "T": {
+            "all_evidence": {
+              "mean": 0.6667,
+              "min": 0.6667,
+              "max": 0.6667
+            },
+            "evidence_share": {
+              "mean": 0.6667,
+              "min": 0.6667,
+              "max": 0.6667
+            }
+          },
+          "M_or_T": {
+            "all_evidence": {
+              "mean": 0.7333,
+              "min": 0.7333,
+              "max": 0.7333
+            },
+            "evidence_share": {
+              "mean": 0.7333,
+              "min": 0.7333,
+              "max": 0.7333
+            }
+          }
+        },
+        "who-said-it (dataset)": {
+          "questions": 8,
+          "M_block": {
+            "all_evidence": {
+              "mean": 0.25,
+              "min": 0.25,
+              "max": 0.25
+            },
+            "evidence_share": {
+              "mean": 0.25,
+              "min": 0.25,
+              "max": 0.25
+            }
+          },
+          "R_block": {
+            "all_evidence": {
+              "mean": 0.75,
+              "min": 0.75,
+              "max": 0.75
+            },
+            "evidence_share": {
+              "mean": 0.75,
+              "min": 0.75,
+              "max": 0.75
+            }
+          },
+          "M": {
+            "all_evidence": {
+              "mean": 0.25,
+              "min": 0.25,
+              "max": 0.25
+            },
+            "evidence_share": {
+              "mean": 0.25,
+              "min": 0.25,
+              "max": 0.25
+            }
+          },
+          "R": {
+            "all_evidence": {
+              "mean": 0.875,
+              "min": 0.875,
+              "max": 0.875
+            },
+            "evidence_share": {
+              "mean": 0.875,
+              "min": 0.875,
+              "max": 0.875
+            }
+          },
+          "T": {
+            "all_evidence": {
+              "mean": 0.875,
+              "min": 0.875,
+              "max": 0.875
+            },
+            "evidence_share": {
+              "mean": 0.875,
+              "min": 0.875,
+              "max": 0.875
+            }
+          },
+          "M_or_T": {
+            "all_evidence": {
+              "mean": 0.875,
+              "min": 0.875,
+              "max": 0.875
+            },
+            "evidence_share": {
+              "mean": 0.875,
+              "min": 0.875,
+              "max": 0.875
+            }
+          }
+        },
+        "who-said-it (authored)": {
+          "questions": 7,
+          "M_block": {
+            "all_evidence": {
+              "mean": 0.5714,
+              "min": 0.5714,
+              "max": 0.5714
+            },
+            "evidence_share": {
+              "mean": 0.5714,
+              "min": 0.5714,
+              "max": 0.5714
+            }
+          },
+          "R_block": {
+            "all_evidence": {
+              "mean": 0.4286,
+              "min": 0.4286,
+              "max": 0.4286
+            },
+            "evidence_share": {
+              "mean": 0.4286,
+              "min": 0.4286,
+              "max": 0.4286
+            }
+          },
+          "M": {
+            "all_evidence": {
+              "mean": 0.5714,
+              "min": 0.5714,
+              "max": 0.5714
+            },
+            "evidence_share": {
+              "mean": 0.5714,
+              "min": 0.5714,
+              "max": 0.5714
+            }
+          },
+          "R": {
+            "all_evidence": {
+              "mean": 0.5714,
+              "min": 0.5714,
+              "max": 0.5714
+            },
+            "evidence_share": {
+              "mean": 0.5714,
+              "min": 0.5714,
+              "max": 0.5714
+            }
+          },
+          "T": {
+            "all_evidence": {
+              "mean": 0.4286,
+              "min": 0.4286,
+              "max": 0.4286
+            },
+            "evidence_share": {
+              "mean": 0.4286,
+              "min": 0.4286,
+              "max": 0.4286
+            }
+          },
+          "M_or_T": {
+            "all_evidence": {
+              "mean": 0.5714,
+              "min": 0.5714,
+              "max": 0.5714
+            },
+            "evidence_share": {
+              "mean": 0.5714,
+              "min": 0.5714,
+              "max": 0.5714
+            }
+          }
+        },
+        "all": {
+          "questions": 60,
+          "M_block": {
+            "all_evidence": {
+              "mean": 0.5167,
+              "min": 0.5167,
+              "max": 0.5167
+            },
+            "evidence_share": {
+              "mean": 0.6722,
+              "min": 0.6722,
+              "max": 0.6722
+            }
+          },
+          "R_block": {
+            "all_evidence": {
+              "mean": 0.3333,
+              "min": 0.3333,
+              "max": 0.3333
+            },
+            "evidence_share": {
+              "mean": 0.4389,
+              "min": 0.4389,
+              "max": 0.4389
+            }
+          },
+          "M": {
+            "all_evidence": {
+              "mean": 0.5167,
+              "min": 0.5167,
+              "max": 0.5167
+            },
+            "evidence_share": {
+              "mean": 0.6722,
+              "min": 0.6722,
+              "max": 0.6722
+            }
+          },
+          "R": {
+            "all_evidence": {
+              "mean": 0.45,
+              "min": 0.45,
+              "max": 0.45
+            },
+            "evidence_share": {
+              "mean": 0.5789,
+              "min": 0.5789,
+              "max": 0.5789
+            }
+          },
+          "T": {
+            "all_evidence": {
+              "mean": 0.3667,
+              "min": 0.3667,
+              "max": 0.3667
+            },
+            "evidence_share": {
+              "mean": 0.5353,
+              "min": 0.5353,
+              "max": 0.5353
+            }
+          },
+          "M_or_T": {
+            "all_evidence": {
+              "mean": 0.6167,
+              "min": 0.6167,
+              "max": 0.6167
+            },
+            "evidence_share": {
+              "mean": 0.7644,
+              "min": 0.7644,
+              "max": 0.7644
+            }
+          }
+        }
+      },
+      "who_said_it": {
+        "who-said-it": {
+          "M": [
+            {
+              "questions_with_assistant_words_unlabelled": 0,
+              "suggestion_shown_as_user": 0,
+              "suggestion_shown_at_all": 0,
+              "stored_assistant_lines_under_another_label": 0
+            }
+          ],
+          "T": [
+            {
+              "questions_with_assistant_words_unlabelled": 0,
+              "suggestion_shown_as_user": 0,
+              "suggestion_shown_at_all": 5,
+              "stored_assistant_lines_under_another_label": 0
+            }
+          ]
+        },
+        "who-said-it (dataset)": {
+          "M": [
+            {
+              "questions_with_assistant_words_unlabelled": 0,
+              "suggestion_shown_as_user": 0,
+              "suggestion_shown_at_all": 0,
+              "stored_assistant_lines_under_another_label": 0
+            }
+          ],
+          "T": [
+            {
+              "questions_with_assistant_words_unlabelled": 0,
+              "suggestion_shown_as_user": 0,
+              "suggestion_shown_at_all": 0,
+              "stored_assistant_lines_under_another_label": 0
+            }
+          ]
+        },
+        "who-said-it (authored)": {
+          "M": [
+            {
+              "questions_with_assistant_words_unlabelled": 0,
+              "suggestion_shown_as_user": 0,
+              "suggestion_shown_at_all": 0,
+              "stored_assistant_lines_under_another_label": 0
+            }
+          ],
+          "T": [
+            {
+              "questions_with_assistant_words_unlabelled": 0,
+              "suggestion_shown_as_user": 0,
+              "suggestion_shown_at_all": 5,
+              "stored_assistant_lines_under_another_label": 0
+            }
+          ]
+        },
+        "all": {
+          "M": [
+            {
+              "questions_with_assistant_words_unlabelled": 1,
+              "suggestion_shown_as_user": 0,
+              "suggestion_shown_at_all": 0,
+              "stored_assistant_lines_under_another_label": 0
+            }
+          ],
+          "T": [
+            {
+              "questions_with_assistant_words_unlabelled": 0,
+              "suggestion_shown_as_user": 0,
+              "suggestion_shown_at_all": 5,
+              "stored_assistant_lines_under_another_label": 0
+            }
+          ]
+        }
+      },
+      "latency": {
+        "prompt_ms": {
+          "p50": {
+            "mean": 7252.71,
+            "min": 7252.71,
+            "max": 7252.71
+          },
+          "p95": {
+            "mean": 8023.78,
+            "min": 8023.78,
+            "max": 8023.78
+          },
+          "max": {
+            "mean": 9521.19,
+            "min": 9521.19,
+            "max": 9521.19
+          },
+          "runs": 1
+        },
+        "recall_ms": {
+          "p50": {
+            "mean": 2250.15,
+            "min": 2250.15,
+            "max": 2250.15
+          },
+          "p95": {
+            "mean": 2479.33,
+            "min": 2479.33,
+            "max": 2479.33
+          },
+          "max": {
+            "mean": 5054.22,
+            "min": 5054.22,
+            "max": 5054.22
+          },
+          "runs": 1
+        },
+        "session_ms": {
+          "p50": {
+            "mean": 8310.78,
+            "min": 8310.78,
+            "max": 8310.78
+          },
+          "p95": {
+            "mean": 11723.42,
+            "min": 11723.42,
+            "max": 11723.42
+          },
+          "max": {
+            "mean": 12144.54,
+            "min": 12144.54,
+            "max": 12144.54
+          },
+          "runs": 1
+        },
+        "baseline_ms": {
+          "p50": {
+            "mean": 27.95,
+            "min": 27.95,
+            "max": 27.95
+          },
+          "p95": {
+            "mean": 32.7,
+            "min": 32.7,
+            "max": 32.7
+          },
+          "max": {
+            "mean": 36.47,
+            "min": 36.47,
+            "max": 36.47
+          },
+          "runs": 1
+        }
+      },
+      "context_characters": {
+        "mean": 17878.9333,
+        "min": 17878.9333,
+        "max": 17878.9333
+      },
+      "recall_block_characters": {
+        "mean": 8511.9333,
+        "min": 8511.9333,
+        "max": 8511.9333
       }
     }
   }

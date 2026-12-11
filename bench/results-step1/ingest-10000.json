@@ -1,0 +1,22 @@
+{
+  "delivered": 9000,
+  "refused": 0,
+  "store_seconds": 246.4,
+  "resumed_after_time_limit": true,
+  "embed_seconds": 22905.1,
+  "status": {
+    "brain_id": "d61369d2-b5f9-4b67-b11c-146c0cb45f77",
+    "durable_sequence": 11573,
+    "indexed_sequence": 11573,
+    "index_lag": 0,
+    "pending_jobs": 0,
+    "failed_jobs": 0,
+    "embedding_pending": 0,
+    "recorded_messages": 11572,
+    "last_message_at": "2026-12-11T06:23:16.281711Z",
+    "last_message_producer": "bench-step1"
+  },
+  "spooled_bytes": 0,
+  "installation_bytes": 1899230295,
+  "expected_messages": 11572
+}
