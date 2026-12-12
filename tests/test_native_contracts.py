@@ -81,6 +81,19 @@ def test_native_response_checks_reuse_only_schema_and_recheck_values(response):
     assert native_contracts._compiled.cache_info().currsize == 1
 
 
+def test_linked_sources_keep_native_validation_and_require_a_real_identifier(response):
+    current = contracts.validator("ActionResponse")
+    first, linked = response["result"]["items"][:2]
+    signal = {"method": "association", "score": 0.25, "meaning": "ranking_only_not_probability",
+              "model_or_index_version": "shared-user-terms-v1", "linked_from_memory_id": first["memory"]["memory_id"]}
+    linked["rank_signals"] = [signal]
+    assert native_contracts.accepts_response(current, response)
+    agrees(response)
+    signal["linked_from_memory_id"] = False
+    assert not native_contracts.accepts_response(current, response)
+    agrees(response)
+
+
 def test_concurrent_first_recalls_compile_the_schema_only_once(response, monkeypatch):
     native_contracts._compiled.cache_clear()
     original = jsonschema_rs.Draft202012Validator
