@@ -1546,8 +1546,7 @@
           "$ref": "#/$defs/Identifier"
         },
         "linked_from_memory_id": {
-          "$ref": "#/$defs/Identifier",
-          "description": "The direct hit in this result that led to this additional statement."
+          "$ref": "#/$defs/Identifier"
         }
       },
       "required": [
@@ -1557,7 +1556,7 @@
         "model_or_index_version"
       ],
       "additionalProperties": false,
-      "description": "Retrieval scores are ranking signals only. They must not be converted into truth probabilities or recall accuracy."
+      "description": "Retrieval scores are ranking signals only. They must not be converted into truth probabilities or recall accuracy. For an association, linked_from_memory_id identifies the direct hit that led to this additional statement."
     },
     "RecallItem": {
       "type": "object",
