@@ -1,0 +1,19 @@
+{
+  "delivered": 1422,
+  "refused": 0,
+  "store_seconds": 34.8,
+  "embed_seconds": 1527.0,
+  "status": {
+    "brain_id": "d61369d2-b5f9-4b67-b11c-146c0cb45f77",
+    "durable_sequence": 1423,
+    "indexed_sequence": 1423,
+    "index_lag": 0,
+    "pending_jobs": 0,
+    "failed_jobs": 0,
+    "embedding_pending": 0,
+    "recorded_messages": 1422,
+    "last_message_at": "2026-12-11T03:58:59.996026Z",
+    "last_message_producer": "bench-step1"
+  },
+  "spooled_bytes": 0
+}

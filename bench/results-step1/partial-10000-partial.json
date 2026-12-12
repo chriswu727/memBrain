@@ -1,0 +1,41 @@
+{
+  "tag": "10000-partial",
+  "distractors_stored": 10000,
+  "target_size": 10000,
+  "status_before": {
+    "brain_id": "d61369d2-b5f9-4b67-b11c-146c0cb45f77",
+    "durable_sequence": 11573,
+    "indexed_sequence": 11573,
+    "index_lag": 0,
+    "pending_jobs": 66361,
+    "failed_jobs": 0,
+    "embedding_pending": 66361,
+    "recorded_messages": 11572,
+    "last_message_at": "2026-12-11T06:23:16.281711Z",
+    "last_message_producer": "bench-step1"
+  },
+  "status_after_evidence": {
+    "brain_id": "d61369d2-b5f9-4b67-b11c-146c0cb45f77",
+    "durable_sequence": 11573,
+    "indexed_sequence": 11573,
+    "index_lag": 0,
+    "pending_jobs": 63193,
+    "failed_jobs": 0,
+    "embedding_pending": 63193,
+    "recorded_messages": 11572,
+    "last_message_at": "2026-12-11T06:23:16.281711Z",
+    "last_message_producer": "bench-step1"
+  },
+  "status_after_latency": {
+    "brain_id": "d61369d2-b5f9-4b67-b11c-146c0cb45f77",
+    "durable_sequence": 11573,
+    "indexed_sequence": 11573,
+    "index_lag": 0,
+    "pending_jobs": 54841,
+    "failed_jobs": 0,
+    "embedding_pending": 54841,
+    "recorded_messages": 11572,
+    "last_message_at": "2026-12-11T06:23:16.281711Z",
+    "last_message_producer": "bench-step1"
+  }
+}
