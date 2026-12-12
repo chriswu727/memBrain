@@ -5,6 +5,7 @@ from membrain.choices import Choice, choice, report, report_spans
 
 
 @pytest.mark.parametrize(("text", "purpose", "action", "value", "mode"), [
+    ("I used Ink to write letters.", "write letters", "used", "Ink", "use"),
     ("I use the fountain pen for my journal.", "journal", "use", "fountain pen", "use"),
     ("For backups, I switched from Elm to Pine.", "backups", "switched from Elm to", "Pine", "switch"),
     ("I stopped using Cloud for backups.", "backups", "stopped using", "Cloud", "stop"),

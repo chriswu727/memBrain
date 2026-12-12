@@ -36,7 +36,7 @@ _UNSAFE = re.compile(
     r"used|use|switched|stopped|trial|temporarily|again|same|said|remember|remembered|joke|formerly|previously|apparently)\b", re.I)
 
 
-def _english(body):
+def _english(body, *, keep_verb=False):
     original = body.replace("\u2019", "'")
     body = re.sub(rf"^{_DAY},? | {_DAY}$", "", original, flags=re.I)
     body = re.sub(r" again$", "", body, flags=re.I)
@@ -61,7 +61,8 @@ def _english(body):
             if len(parts) != 2:
                 return None
             value, topic = parts
-            topic = re.sub(r"^(?:make|prepare|write|record|track|do|take|cook|bake|create) ", "", topic, flags=re.I)
+            if not keep_verb:
+                topic = re.sub(r"^(?:make|prepare|write|record|track|do|take|cook|bake|create) ", "", topic, flags=re.I)
     else:
         return None
     value, topic, old = (_ARTICLE.sub("", part) for part in (value, topic, old))
@@ -128,13 +129,13 @@ def _chinese(body):
     return Choice(topic, value, mode, old), match["action"] if match.re is _CHINESE else None
 
 
-def _parse(text: str) -> tuple[Choice, str | None] | None:
+def _parse(text: str, *, keep_verb=False) -> tuple[Choice, str | None] | None:
     if not 1 <= len(text) <= 180 or "\n" in text or "\r" in text:
         return None
     body = " ".join(text.split())
     if body.endswith((".", "。")):
         body = body[:-1]
-    return _chinese(body) if re.search(r"[\u3400-\u9fff]", body) else _english(body)
+    return _chinese(body) if re.search(r"[\u3400-\u9fff]", body) else _english(body, keep_verb=keep_verb)
 
 
 def choice(text: str) -> Choice | None:
@@ -164,7 +165,7 @@ def report_spans(text: str, proposal: dict) -> dict | None:
 
 def report(text: str) -> dict | None:
     """Propose literal quotes, never a reconstructed phrase. The caller still checks the source and its scope."""
-    if not isinstance(text, str) or not (parsed := _parse(text)) or text != " ".join(text.split()):
+    if not isinstance(text, str) or not (parsed := _parse(text, keep_verb=True)) or text != " ".join(text.split()):
         return None
     selected, action = parsed
     # A choice, purchase or possession alone need not mean the user actually used it.

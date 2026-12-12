@@ -24,23 +24,36 @@ def _threshold(left, right):
     """
     if left.isascii() and right.isascii():
         a, b = left.split(), right.split()
-        if min(len(a), len(b)) < 2 or not all(w.isalpha() for w in a + b):
+        if not all(w.isalpha() for w in a + b) or (len(a) == len(b) == 1):
             return None
         slot, threshold = 1, MIN_WORD_SCORE
     elif all("\u3400" <= ch <= "\u9fff" for ch in left + right):
         a, b = list(left), list(right)
-        if min(len(a), len(b)) < 3:
+        if min(len(a), len(b)) < 2:
             return None
         slot, threshold = 2, MIN_HAN_SCORE
     else:
         return None
+    # Bag-of-words similarity is blind to direction (e.g. translating X into Y vs Y into X).
+    if Counter(a) == Counter(b):
+        return None
+    # Preserve the object of a shared action. A longer noun alone is not a restatement.
+    same_start = a[0] == b[0]
     while a and b and a[0] == b[0]:
         a.pop(0)
         b.pop(0)
+    if same_start and not set(a).intersection(b):
+        return None
     while a and b and a[-1] == b[-1]:
         a.pop()
         b.pop()
-    if not a or not b or max(len(a), len(b)) <= slot:
+    if not a or not b:
+        return None
+    if max(len(a), len(b)) <= slot:
+        # Two independent short expressions get a stricter threshold. Any shared
+        # prefix or suffix here makes the difference ambiguous.
+        if slot == 2 and len(left) == len(right) == 2 and not set(left).intersection(right):
+            return 0.95
         return None
     return threshold
 

@@ -47,6 +47,8 @@ def page(brain, ids, **limits):
     ("recording income", "recording expenses"), ("editing lecture notes", "writing lecture notes"),
     ("tracking expenses", "tracking work expenses"), ("记录家庭开支", "记录公司开支"),
     ("阅读法语课本", "编辑法语课本"), ("working on A1", "working on B2"),
+    ("translating English into Spanish", "translating Spanish into English"),
+    ("听有声书", "听音乐"), ("collecting old stamps", "collecting postcards"),
 ])
 def test_single_detail_changes_do_not_become_synonyms(left, right):
     assert experience_comparisons._threshold(left, right) is None
@@ -123,3 +125,10 @@ def test_model_failure_preserves_literal_history_and_raw_messages(brain):
     assert encoder.calls and "experience_comparisons" not in result
     assert result["experience_histories"][0]["state"] == "pattern"
     assert {item["event_id"] for item in result["items"]} == set(ids)
+
+
+@database
+def test_same_object_does_not_make_recording_and_editing_the_same_activity(brain):
+    ids = indexed(brain, ["I recorded interviews with Studio.", "I edited interviews with Studio."])
+    response = page(brain, ids)
+    assert "experience_histories" not in response and "experience_comparisons" not in response

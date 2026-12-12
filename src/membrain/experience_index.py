@@ -118,6 +118,16 @@ def _history(reports):
     regular = [(event, fields, value) for event, fields, value in ordered if fields["mode"] != "exception"]
     if len({event["scope"]["conversation_id"] for event, _, _ in regular}) < 2:
         return None
+    # In "I recorded X with Y" the object alone cannot distinguish recording from editing.
+    # Never infer repeated use when automatic reports disagree on the activity itself.
+    actions = set()
+    for event, fields, _ in regular:
+        if fields.get("automatic") and fields["mode"] == "use":
+            action = event["observed"]["content"]["text"][slice(*fields["action"])].casefold()
+            if action not in ("use", "used", "使用", "用"):
+                actions.add(action)
+    if len(actions) > 1:
+        return None
     start = max((i for i, (_, f, _) in enumerate(regular) if f["mode"] in ("switch", "stop")), default=0)
     period = regular[start:]
     count = len({event["scope"]["conversation_id"] for event, _, _ in period})
