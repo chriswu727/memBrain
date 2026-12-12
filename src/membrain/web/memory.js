@@ -53,14 +53,15 @@ function timeline(params) {
   return api(`/v1/brains/${encodeURIComponent(state.brain)}/timeline?${query}`);
 }
 
-async function scopeGeneration() {
-  const data = await api(`/v1/brains/${encodeURIComponent(state.brain)}/dashboard`);
-  return data.brain.scope_generation;
-}
-
-async function forget(kind, ids, mode, conversation) {
+async function forget(kind, ids, mode, conversation, snapshot) {
+  // Never refresh a precondition after the user has confirmed a specific set of dependents.
+  if (!Number.isSafeInteger(snapshot?.expected_scope_generation) ||
+      !Number.isSafeInteger(snapshot?.expected_durable_sequence)) {
+    throw new Error("Cannot verify the deletion preview. Refresh before deleting.");
+  }
   return action("forget", { idempotency_key: uid(), selector: { kind, ids }, mode,
-    expected_scope_generation: await scopeGeneration() }, conversation);
+    expected_scope_generation: snapshot.expected_scope_generation,
+    expected_durable_sequence: snapshot.expected_durable_sequence }, conversation);
 }
 
 const day = (value) => (value || "").slice(0, 10) || "undated";
@@ -282,8 +283,8 @@ function deleteQuestion(question, entries, many = false) {
 
 // A record as it is now, with what deleting it would erase as well; null once it is gone.
 async function erasureOf(id) {
-  const { items } = await timeline({ role: ["user", "assistant"], event_id: [id], erasure: true });
-  return items[0] || null;
+  const { items, erasure_snapshot } = await timeline({ role: ["user", "assistant"], event_id: [id], erasure: true });
+  return items[0] ? { ...items[0], erasure_snapshot } : null;
 }
 
 // The question for deleting a note (a shared moment and a promise are notes too): what it replaced goes with it.
@@ -300,7 +301,7 @@ async function deleteNote(id, done, question) {
   const fresh = await erasureOf(id);
   if (!fresh) { notify(GONE, true); return "gone"; }
   if (!confirm(noteQuestion(fresh.erased_with, question))) return null;
-  await forget("events", [id], "erase_content", NOTES);
+  await forget("events", [id], "erase_content", NOTES, fresh.erasure_snapshot);
   notify(done);
   return "deleted";
 }
@@ -311,7 +312,7 @@ async function deleteMessage(message) {
   const fresh = await erasureOf(message.event_id);
   if (!fresh) { notify(GONE, true); return [message.event_id]; }
   if (!confirm(deleteQuestion("Delete this message? Its content is erased everywhere it was used.", fresh.erased_with))) return null;
-  await forget("events", [message.event_id], "erase_content", message.conversation_id);
+  await forget("events", [message.event_id], "erase_content", message.conversation_id, fresh.erasure_snapshot);
   notify("Message deleted.");
   return [message.event_id, ...fresh.erased_with.map((entry) => entry.event_id)];
 }
@@ -423,8 +424,12 @@ function feelingItem(record) {
   if (ids.length) item.append(sourcesDetails(ids));
   else item.append(element("p", "Original message not linked.", "hint"));
   guard(remove, async () => {
+    const { brain } = await api(`/v1/brains/${encodeURIComponent(state.brain)}/dashboard`);
     if (!confirm("Delete this feeling? The note and its messages stay.")) return;
-    await forget("events", [record.id], "erase_content", AFFECT); notify("Feeling deleted."); await loadFeelings();
+    await forget("events", [record.id], "erase_content", AFFECT, {
+      expected_scope_generation: brain.scope_generation, expected_durable_sequence: brain.durable_sequence,
+    });
+    notify("Feeling deleted."); await loadFeelings();
   });
   return item;
 }
@@ -495,14 +500,16 @@ function conversationItem(conversation, messages) {
   const removeAll = element("button", "Delete this conversation", "link danger");
   guard(removeAll, async () => {
     // Every message of the conversation, read again, with what rests on each; what lies inside it is not listed.
-    const { items, complete } = await timeline({ role: ["user", "assistant"], conversation_id: conversation, erasure: true });
+    const { items, complete, erasure_snapshot } = await timeline({
+      role: ["user", "assistant"], conversation_id: conversation, erasure: true,
+    });
     const inside = new Set(items.map((message) => message.event_id));
     const entries = [...new Map(items.flatMap((message) => message.erased_with)
       .filter((entry) => !inside.has(entry.event_id)).map((entry) => [entry.event_id, entry])).values()];
     let question = deleteQuestion("Delete every message in this conversation?", entries, true);
     if (!complete) question = `${translate(question)}\n\n${translate("The conversation is too long to list everything here; what rests on its older messages is deleted too.")}`;
     if (!confirm(question)) return;
-    await forget("conversation", [conversation], "erase_content", conversation);
+    await forget("conversation", [conversation], "erase_content", conversation, erasure_snapshot);
     notify("Conversation deleted.");
     await loadConversations();
   });

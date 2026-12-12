@@ -36,6 +36,37 @@ def pending(harness, authority, identifier):
     )
 
 
+@pytest.mark.parametrize('registered', [False, True])
+def test_only_a_fresh_conversation_preview_can_erase_new_messages(harness, registered, request):
+    authority = request.getfixturevalue('recovery')[1] if registered else None
+    first = harness.observe('In the preview.')['accepted_event_ids'][0]
+
+    def preview():
+        return harness.service.timeline(harness.principal, harness.brain, conversation_id='chat',
+                                        erasure=True)['erasure_snapshot']
+
+    def erase(snapshot):
+        return harness.memory.forget(['chat'], kind='conversation', mode='erase_content', **snapshot)
+
+    old = preview()
+    second = harness.observe('Written after confirmation.')['accepted_event_ids'][0]
+    with pytest.raises(MemoryActionError) as conflict:
+        erase(old)
+    assert conflict.value.code == 'version_conflict'
+    assert all(not raw_event(harness, key)['deleted'] for key in (first, second))
+    if authority:
+        assert authority.registry.head()['sequence'] == 0
+
+    current = preview()
+    assert old['expected_scope_generation'] == current['expected_scope_generation']
+    assert old['expected_durable_sequence'] < current['expected_durable_sequence']
+    assert erase(current)['outcome'] == 'completed'
+    assert erase(current)['outcome'] == 'completed'
+    assert all(raw_event(harness, key)['deleted'] for key in (first, second))
+    if authority:
+        assert authority.registry.head()['sequence'] == 1
+
+
 def test_forget_is_authoritative_before_database_commit_and_replays_once(recovery, monkeypatch):
     harness, authority = recovery
     identifier = harness.observe('Erase this source.')['accepted_event_ids'][0]

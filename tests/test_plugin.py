@@ -81,8 +81,8 @@ def test_messages_are_spooled_when_the_service_is_not_ready(tmp_path, monkeypatc
     monkeypatch.setattr(host, "ready_client", lambda directory, user_id=None: None)
     monkeypatch.setattr(host, "start_in_background", started.append)
     notice = plugin.user_prompt({"session_id": "s1", "prompt_id": "p1", "prompt": "Remember Biscuit"}, tmp_path)
-    assert notice == ("memBrain is starting, so nothing can be recalled yet; new messages are queued for memory "
-                      "meanwhile.")
+    assert notice == ("memBrain is starting, so nothing can be recalled yet. Recording is unconfirmed. "
+                      "Messages may be queued for memory.")
     plugin.stop({"session_id": "s1", "prompt_id": "p1", "last_assistant_message": "Noted."}, tmp_path)
     records = [json.loads(line) for line in (tmp_path / "plugin" / "spool.jsonl").read_text().splitlines()]
     assert [record["role"] for record in records] == ["user", "assistant"]

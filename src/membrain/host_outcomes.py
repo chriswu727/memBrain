@@ -457,10 +457,12 @@ def recent(directory: Path, *, session: str | None = None, producer: str | None 
                                    if isinstance(item, dict) and item.get("key") not in turns
                                    and producer in (None, item.get("producer"))]
                      if isinstance(state.get("callbacks"), list) else []}
-        for key in dict.fromkeys(item.get("key") for item in unsettled["callbacks"]
+        # Receipts have millisecond precision. Seed the stable sort with the newest callback first
+        # when two exchanges share a timestamp. Keep each exchange's own history oldest first.
+        for key in dict.fromkeys(item.get("key") for item in reversed(unsettled["callbacks"])
                                  if isinstance(item.get("key"), str)):
             exchanges.append(_describe(path.stem, key, None, _callbacks(unsettled, key, owner, target), target, now))
-        for messages in _callbacks(unsettled, None, owner, target):
+        for messages in reversed(_callbacks(unsettled, None, owner, target)):
             exchanges.append(_describe(path.stem, None, None, [messages], target, now))
     exchanges = [item for item in exchanges if item["status"] in ("observed", "awaiting_completion")]
     exchanges.sort(key=lambda item: item.get("observed_at", item.get("staged_at", 0.0)), reverse=True)

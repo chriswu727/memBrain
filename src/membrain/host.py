@@ -308,7 +308,7 @@ def _recording_notice(is_paused: bool, tools: dict | None, *, session: str | Non
               "Otherwise keep it paused."
               if resume_tool else "Recording must be resumed using the host's memory controls "
               "before new messages can be remembered.")
-    return "Recording is currently paused: new messages are not being remembered. " + action
+    return "Recording is currently paused locally. New messages here are not being remembered. " + action
 
 
 NOTES_NOTICE = notes_notice()
@@ -2270,11 +2270,17 @@ def recall(client, query: str, cues: tuple[str, ...] = (), *, replies: bool = Fa
         return client.recall(query, budget=recall_budget(embeddings=0), **options)
 
 
-def recall_records(client, response: dict, limit: int = 20) -> dict:
-    """The original messages behind recalled records, with each message's event ID, which ``memory_forget`` takes."""
+def recall_records(client, response: dict, limit: int = 20, *, query: str = "", boundaries=None) -> dict:
+    """Original messages with IDs for memory_forget, subject to the same topic boundaries as ordinary recall."""
+    from .relationship import kept_out
+
+    if boundaries is None:
+        boundaries = _boundaries(client)
     result = response.get("result") or {}
     events = []
     for item in result.get("items", []):
+        if item.get("display_mode") == "do_not_surface":
+            continue
         memory = item.get("memory") or {}
         for ref in memory.get("evidence_refs") or ():
             if isinstance(ref, dict) and isinstance(ref.get("event_id"), str) and ref["event_id"] not in events:
@@ -2282,13 +2288,26 @@ def recall_records(client, response: dict, limit: int = 20) -> dict:
     events = events[:limit]
     found = {}
     if events:
-        timeline = client.timeline(roles=("user", "assistant"), event_ids=events, max_characters=20_000,
-                                   max_item_characters=LINE_CHARACTERS, limit=limit)
+        # Check the topic before shortening a message. A boundary may appear after the displayed excerpt.
+        timeline = client.timeline(roles=("user", "assistant"), event_ids=events, max_characters=200_000,
+                                   max_item_characters=20_000 if boundaries else LINE_CHARACTERS, limit=limit)
         found = {item["event_id"]: item for item in timeline.get("items", []) if isinstance(item.get("event_id"), str)}
-    records = [{"event_id": event, "conversation_id": found[event].get("conversation_id"),
-                "role": found[event].get("actor_role"), "recorded_at": local_date(found[event].get("recorded_at")),
-                "text": neutralize(" ".join((found[event].get("text") or "").split()))}
-               for event in events if event in found]
+    records = []
+    for event in events:
+        item = found.get(event)
+        if not item:
+            continue
+        text = item.get("text") or ""
+        # A clipped timeline item cannot establish whether the topic occurs later in the message.
+        if boundaries and len(text) == 20_000 and not timeline.get("complete", True):
+            continue
+        if kept_out(text, boundaries, query):
+            continue
+        if len(text) > LINE_CHARACTERS:
+            text = text[:LINE_CHARACTERS - 1] + "…"
+        records.append({"event_id": event, "conversation_id": item.get("conversation_id"),
+                        "role": item.get("actor_role"), "recorded_at": local_date(item.get("recorded_at")),
+                        "text": neutralize(" ".join(text.split()))})
     return {"records": records,
             "how_to_forget": "To forget records, call memory_forget with their event_id values as ids."}
 
@@ -2921,8 +2940,8 @@ def session_context(directory: Path, session: str, *, tools: dict | None = TOOL_
     resumed = ("Recording was paused for an earlier conversation only; that local pause has ended. "
                if end_conversation_pause(directory, session, real_life) else "")
     if not resumed and _paused_elsewhere(directory, session, real_life):
-        resumed = ("Recording is paused for another conversation only, which is still off the record; this "
-                   "conversation is recorded as usual. ")
+        resumed = ("Recording is paused for another conversation only. That local pause does not cover this "
+                   "conversation. ")
     # Host-side, so it is known while the service is starting too. A role-play's are its person's.
     off_record = off_record_dates(directory, real_life)
     client = ready_client(directory, user_id)
@@ -2930,12 +2949,13 @@ def session_context(directory: Path, session: str, *, tools: dict | None = TOOL_
     if client is None:
         start_in_background(directory)
         _mark_history(directory, session, False)
+        local_paused = paused(directory, user_id, session)
         return (resumed + "memBrain is starting or unavailable. Earlier memory has not been loaded; do not claim it is "
                 "active or that you remember earlier sessions. Continue helping normally. Memory will be "
                 "retried on the next message. Run membrain plugin setup to check the connection. "
                 + privacy_notice(tools) + " " + (" ".join(filter(None, (off_record_notice(off_record),
-                    host_recording.notice(policy, not_ready(directory)),
-                    _recording_notice(paused(directory, user_id, session), tools)))))).strip()
+                    host_recording.notice(policy, not_ready(directory), local_paused=local_paused),
+                    _recording_notice(local_paused, tools)))))).strip()
     else:
         with client:
             # A replay that cannot finish now keeps its records queued; it must not cost this session its context
@@ -2980,10 +3000,10 @@ def session_context(directory: Path, session: str, *, tools: dict | None = TOOL_
     _mark_history(directory, session, complete and history is not None, client.brain_id)
     if current is not None:
         _remember_context(directory, session, client.brain_id, current, options)
-    notice = resumed + _session_notice(complete and bool(history), tools, paused(directory, user_id, session),
-                                       roleplay, off_record)
-    notice += " " + host_recording.notice(policy)
-    if consolidation and not paused(directory, user_id, session):
+    local_paused = paused(directory, user_id, session)
+    notice = resumed + _session_notice(complete and bool(history), tools, local_paused, roleplay, off_record)
+    notice += " " + host_recording.notice(policy, local_paused=local_paused)
+    if consolidation and not local_paused:
         notice = notice.strip() + " " + consolidation
     if intro and current is not None:
         notice = notice.strip() + " " + intro
@@ -3043,9 +3063,10 @@ def prompt_context(directory: Path, session: str, prompt: str, *, turn_id: str |
         raise
     if client is None:
         start_in_background(directory)
-        return " ".join(filter(None, (host_recording.notice(policy, not_ready(directory)),
-                _recording_notice(paused(directory, user_id, session), tools, session=session),
-                unkept_notice(unkept)))) or None
+        local_paused = paused(directory, user_id, session)
+        notice = host_recording.notice(policy, not_ready(directory), local_paused=local_paused)
+        return " ".join(filter(None, (notice, _recording_notice(local_paused, tools, session=session),
+                                      unkept_notice(unkept)))) or None
     source = ""
     if include_source and capture and not paused(directory, user_id, session):
         source = ("<membrain-source>\nWhen saving a note based on the current user message, pass source_messages="
@@ -3121,9 +3142,10 @@ def prompt_context(directory: Path, session: str, prompt: str, *, turn_id: str |
                 _acknowledge(client, current)
         except Exception as error:
             log(directory, f"notes refresh failed: {type(error).__name__}")
-        recording = " ".join(filter(None, (host_recording.notice(policy),
-                    _recording_notice(paused(directory, user_id, session), tools, session=session),
-                    unkept_notice(unkept))))
+        local_paused = paused(directory, user_id, session)
+        recording = " ".join(filter(None, (host_recording.notice(policy, local_paused=local_paused),
+                                            _recording_notice(local_paused, tools, session=session),
+                                            unkept_notice(unkept))))
         prefix = "\n\n".join(part for part in (recording, source, refreshed) if part)
         try:
             flush(client, directory)

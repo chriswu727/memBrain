@@ -615,6 +615,7 @@ export type ForgetPayload = {
 };
   "mode": "suppress_recall" | "erase_content";
   "expected_scope_generation": number;
+  "expected_durable_sequence"?: number;
 };
 
 export type ExportPayload = {

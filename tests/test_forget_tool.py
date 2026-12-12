@@ -15,6 +15,7 @@ import re
 
 import httpx
 import pytest
+from mcp.shared.memory import create_connected_server_and_client_session
 
 from membrain import desktop, embedded_database, host, host_forget, plugin
 from membrain.client import MemoryActionError
@@ -103,6 +104,7 @@ def test_a_plugin_host_is_offered_the_simple_forget_tool_and_none_of_the_low_lev
     assert forget.description == host_forget.TOOL_DESCRIPTION and len(host_forget.TOOL_DESCRIPTION) == 465
     assert forget.inputSchema["properties"] == {"ids": host_forget.IDS_FIELD, "query": host_forget.QUERY_FIELD}
     assert not forget.inputSchema.get("required") and forget.annotations.destructiveHint
+    assert forget.inputSchema["additionalProperties"] is False
     # The description alone says what to pass and what goes with it: what the trial's host lacked.
     for words in ("notes block", "query", "nothing is erased", "asking the user first", "Tell the user"):
         assert words in forget.description
@@ -133,10 +135,6 @@ def test_the_review_reads_the_tools_a_plugin_host_is_offered_and_those_it_was_of
          "about what to forget)."),
     ({"ids": [], "query": "  "}, "Nothing was erased: pass ids (a note's id from the notes block, or a message's id) "
                                  "or query (a few words about what to forget)."),
-    # The arguments of the earlier low-level form are ignored, not refused: a host repeating them still gets through.
-    ({"kind": "memories", "mode": "erase_content", "expected_scope_generation": 0},
-     "Nothing was erased: pass ids (a note's id from the notes block, or a message's id) or query (a few words "
-     "about what to forget)."),
     ({"ids": ["a"], "query": "pnpm"}, "Nothing was erased: pass either ids or query, not both."),
     ({"ids": [str(number) for number in range(21)]}, "Nothing was erased: pass at most 20 ids in one call."),
     ({"ids": [7]}, "Nothing was erased: each id must be an id as the notes block or a search shows it."),
@@ -147,6 +145,101 @@ def test_a_call_the_tool_cannot_use_is_refused_with_a_sentence(tmp_path, argumen
     result = call(create_server(Configured(), directory=tmp_path), "memory_forget", arguments)
     assert result == {"outcome": "refused", "message": message}
     assert not HTTPISH.search(message)
+
+
+async def test_legacy_or_unknown_options_cannot_turn_into_an_unconditional_erasure(tmp_path):
+    class Unused(Configured):
+        reads = 0
+
+        def timeline(self, **options):
+            self.reads += 1
+            raise AssertionError("Legacy arguments must not reach the planner")
+
+    client = Unused()
+    async with create_connected_server_and_client_session(create_server(client, directory=tmp_path)) as session:
+        for extra in ({"kind": "events", "mode": "suppress_recall", "expected_scope_generation": 0},
+                      {"expected_scope_generation": 1}, {"conversation_id": "other"}, {"dry_run": True}):
+            result = await session.call_tool("memory_forget", {"ids": ["a"], **extra})
+            assert result.isError
+    assert client.reads == 0
+
+
+def test_id_recall_and_forget_search_honor_the_same_boundaries_before_shortening(tmp_path):
+    class Bounded(Configured):
+        def relationship_boundaries(self):
+            return {"boundaries": [{"id": "b", "topic": "divorce", "aliases": ["separation"]}]}
+
+        def recall(self, query, **options):
+            return {"outcome": "completed", "result": {"items": [
+                {"memory": {"evidence_refs": [{"event_id": "private"}, {"event_id": "public"},
+                                              {"event_id": "clipped"}]}}]}}
+
+        def timeline(self, **options):
+            if options.get("conversation_id") == NOTES_CONVERSATION:
+                return {"items": [{"event_id": "n", "text": "The dentist knew about the divorce."}]}
+            messages = {"private": "My dentist " + "helped " * 85 + "after my separation.",
+                        "public": "My dentist is nearby.",
+                        "clipped": "My dentist " + "helped " * 3000 + "after my separation."}
+            return {"complete": False, "items": [
+                {"event_id": key, "text": messages[key][:options["max_item_characters"]],
+                 "conversation_id": "chat", "actor_role": "user", "erased_with": []}
+                for key in options["event_ids"]]}
+
+    server = create_server(Bounded(), directory=tmp_path)
+    for query, raised in (("dentist", False), ("dentist divorce", True)):
+        records = call(server, "memory_recall", {"query": query, "with_ids": True})["records"]
+        assert {item["event_id"] for item in records} == ({"public", "private"} if raised else {"public"})
+        candidates = call(server, "memory_forget", {"query": query})["candidates"]
+        assert {item["id"] for item in candidates} == ({"public", "private", "n"} if raised else {"public"})
+
+
+def test_boundary_timeout_stops_id_recall_and_forget_search_before_reading_content(tmp_path):
+    class Unavailable(Configured):
+        def relationship_boundaries(self):
+            raise httpx.ReadTimeout("unavailable")
+
+        def recall(self, *args, **options):
+            pytest.fail("the search ran without its boundaries")
+
+    server = create_server(Unavailable(), directory=tmp_path)
+    assert "error" in call(server, "memory_recall", {"query": "dentist", "with_ids": True})
+    assert call(server, "memory_forget", {"query": "dentist"})["outcome"] == "error"
+
+
+@pytest.mark.parametrize("failure,outcome", [("deletion_in_progress", "pending"), ("version_conflict", "conflict"),
+                                             (422, "error"), (503, "unknown")])
+def test_a_guarded_erasure_never_retries_or_calls_a_pending_deletion_a_refusal(failure, outcome):
+    steps = []
+
+    class Interrupted(Configured):
+        def timeline(self, **options):
+            steps.append("plan")
+            assert options["erasure"]
+            return {"items": [{"event_id": "a", "conversation_id": "chat", "erased_with": []}],
+                    "erasure_snapshot": {"expected_scope_generation": 2, "expected_durable_sequence": 17}}
+
+        def forget(self, ids, **options):
+            steps.append("erase")
+            assert options["expected_scope_generation"] == 2 and options["expected_durable_sequence"] == 17
+            if isinstance(failure, int):
+                httpx.Response(failure, request=httpx.Request("POST", "http://memory.test/v1/actions")).raise_for_status()
+            raise MemoryActionError({"outcome": "failed", "error": {"code": failure}})
+
+    result = host_forget.forget(Interrupted(), ["a"])
+    assert result["outcome"] == outcome
+    assert steps == ["plan", "erase"]
+    if outcome in {"pending", "unknown"}:
+        assert "Nothing was erased" not in result["message"] and STOP in result["message"]
+
+
+def test_a_preview_without_a_durable_sequence_cannot_authorize_deletion():
+    class Legacy(Configured):
+        def timeline(self, **options):
+            return {"items": [{"event_id": "a", "conversation_id": "chat", "erased_with": []}],
+                    "erasure_snapshot": {"expected_scope_generation": 2}}
+
+    result = host_forget.forget(Legacy(), ["a"])
+    assert result["outcome"] == "error" and "older" in result["message"]
 
 
 def test_a_refusal_or_failure_of_the_service_reaches_the_host_as_a_sentence_without_an_http_status(tmp_path):
@@ -431,6 +524,31 @@ def test_a_message_that_also_supports_another_note_is_kept_and_named_until_the_u
                 f"Forgotten for good: the 2 notes of {day}; the message they came from, said on {day}; your reply to "
                 f"it. {STOP}")}
             assert "Miso" not in json.dumps(everything(client))
+    finally:
+        stopped(directory)
+
+
+@needs_service
+def test_a_note_added_after_the_plan_protects_its_shared_message(tmp_path, monkeypatch):
+    directory = tmp_path / "brain"
+    try:
+        host.start(directory)
+        with host.ready_client(directory) as client:
+            message = client.observe("I like dark mode and have a cat.", conversation_id="chat", branch_id="main",
+                                     source_event_key="m")["result"]["accepted_event_ids"][0]
+            dark = client.write_note("Likes dark mode.", source_event_ids=[message])["note_id"]
+            original = client.forget
+            added = []
+
+            def interleave(*args, **kwargs):
+                added.append(client.write_note("Has a cat.", source_event_ids=[message])["note_id"])
+                return original(*args, **kwargs)
+
+            monkeypatch.setattr(client, "forget", interleave)
+            result = call(create_server(client, directory=directory), "memory_forget", {"ids": [dark]})
+            assert result["outcome"] == "conflict"
+            assert len(added) == 1
+            assert {message, dark, added[0]} <= {item["event_id"] for item in everything(client)}
     finally:
         stopped(directory)
 

@@ -3,7 +3,7 @@ from __future__ import annotations
 from psycopg.types.json import Jsonb
 
 from .deletion_registry import DeletionRegistry, RegistryError
-from .erasure import apply_erasure, resolve_targets
+from .erasure import apply_erasure, check_erasure_snapshot, resolve_targets
 from .helpers import DomainError, digest
 
 
@@ -211,9 +211,7 @@ class RecoveryAuthority:
         fingerprint = digest(identity)
         intent = self.registry.find(key, fingerprint)
         if intent is None:
-            if brain['scope_generation'] != payload['expected_scope_generation']:
-                raise DomainError('version_conflict', 'Scope generation changed.',
-                                  current_revision=brain['scope_generation'])
+            check_erasure_snapshot(brain, payload)
             events, memories = resolve_targets(service, conn, principal, brain, payload['selector'])
             intent = self.registry.append(
                 key_digest=key, fingerprint=fingerprint, principal=principal, brain_id=brain['id'],

@@ -807,6 +807,7 @@ export class MemoryClient {
       ...payload,
       idempotency_key: payload.idempotency_key ?? await stableKey("forget", [
         payload.selector.kind, payload.selector.ids, payload.mode, payload.expected_scope_generation,
+        ...(payload.expected_durable_sequence === undefined ? [] : [payload.expected_durable_sequence]),
       ], this.#scope(options)),
     }, { conversationId, branchId, brainId, requestId });
   }
