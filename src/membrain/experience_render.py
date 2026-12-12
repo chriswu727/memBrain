@@ -7,7 +7,7 @@ _HINTS = {
     "stopped": "that use stopped, with no replacement assumed",
     "exception": "a one-off exception",
 }
-_NOTICE = "Tentative host interpretation of the cited reports only. Current choice unconfirmed."
+_NOTICE = "Tentative interpretation of the cited reports only. Current choice unconfirmed."
 
 
 def witness(original, shown, qualifier):
@@ -45,9 +45,10 @@ def _matches(ref, item):
 
 
 def _group(history, witnesses):
-    if not isinstance(history, dict) or not isinstance(history.get("state"), str):
+    if not isinstance(history, dict) or ("state" in history) == ("possible_state" in history):
         return None
-    hint = _HINTS.get(history["state"])
+    state = history.get("state", history.get("possible_state"))
+    hint = _HINTS.get(state) if isinstance(state, str) else None
     refs = history.get("sources")
     if not hint or not isinstance(refs, list) or not 2 <= len(refs) <= len(witnesses):
         return None
@@ -63,7 +64,9 @@ def _group(history, witnesses):
         conversations.add(item["conversation_id"])
         projects.add(tuple(item.get("workspaces", ())))
     count = history.get("conversations")  # Can cover just the period after a switch.
-    if len(conversations) < 2 or len(projects) != 1 or type(count) is not int or not 1 <= count <= len(conversations):
+    if len(conversations) < 2 or len(projects) != 1:
+        return None
+    if "state" in history and (type(count) is not int or not 1 <= count <= len(conversations)):
         return None
     return ids, hint
 
@@ -84,7 +87,8 @@ def annotate(histories, ordered, witnesses, spare):
         labels = ", ".join(f"E{i + 1}" + (f" ({ref['mode']})" if ref["mode"] != "use" else "")
                            for i, ref in zip(indices, history["sources"], strict=True))
         markers = {i: f"E{i + 1} · " for i in indices}
-        addition = ("" if notice else _NOTICE) + f" {labels} suggest {hint}."
+        condition = "If the purposes match, " if "possible_state" in history else ""
+        addition = ("" if notice else _NOTICE) + f" {condition}{labels} suggest {hint}."
         cost = len(addition) + sum(map(len, markers.values())) + (0 if notice else 1)
         if cost > spare:
             continue

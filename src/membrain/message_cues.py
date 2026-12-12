@@ -260,9 +260,12 @@ def pending(service, principal, brain_id, *, limit=20, max_characters=6000, item
     through = items[-1]["sequence"] if items else None
     review = {}
     if whole_conversations and items:
-        from .experience_index import review_token
+        from .experience_index import review_token, source_key
 
         review["experience_review"] = review_token(brain)
+        for item, row in zip(items, rows):
+            if item["text"] == row["text"] and item["event_id"] not in overruled:
+                item["experience_source"] = source_key(params, item["event_id"], item["sequence"])
     return {**review, "items": [item for item in items if item["event_id"] not in overruled],
             "through_sequence": through, "remaining": remaining, "recording_paused": False}
 

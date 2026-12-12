@@ -253,3 +253,30 @@ def test_consolidating_original_reports_shows_a_tentative_pattern_then_a_conflic
             desktop.stop(directory)
         except desktop.DesktopError:
             pass
+
+
+def test_the_stateful_host_can_trace_a_switch_with_only_category_cues(tmp_path):
+    directory = tmp_path / "brain"
+    first = "I used the blue notebook for field notes."
+    second = "I switched to a tablet for field notes."
+    try:
+        host.start(directory)
+        with host.ready_client(directory) as client:
+            server = create_server(client, directory=directory)
+            for i, statement in enumerate((first, second)):
+                _turn(directory, f"field-trip-{i}", statement, "Thanks.", str(i))
+            batch = _call(server, "memory_consolidate", {})
+            assert "experience_source" not in str(batch)
+            entries = [{"id": m["id"], "cues": ["user writing tools"]} for m in batch["messages"]]
+            saved = _call(server, "memory_consolidate", {"cues": entries})
+            assert saved["experiences_indexed"] == 2, saved
+            query = {"query": "field notes"}
+            context = _call(server, "memory_recall", query)["context"]
+            assert first in context and second in context and "a switch" in context, context
+            assert "Current choice unconfirmed" in context and "(switch)" in context
+            assert "a switch" not in str(_call(server, "memory_recall", {**query, "with_ids": True}))
+    finally:
+        try:
+            desktop.stop(directory)
+        except desktop.DesktopError:
+            pass

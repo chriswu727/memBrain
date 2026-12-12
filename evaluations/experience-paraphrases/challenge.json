@@ -1,0 +1,290 @@
+[
+  {
+    "id": "c01",
+    "expected": "pattern",
+    "turns": [
+      "I used Obsidian for my daily journal.",
+      "I use Obsidian for keeping a daily journal."
+    ]
+  },
+  {
+    "id": "c02",
+    "expected": "changed",
+    "turns": [
+      "我用蓝笔来给作业打分。",
+      "给作业评分，我改用红笔。"
+    ]
+  },
+  {
+    "id": "c03",
+    "expected": "uncertain",
+    "turns": [
+      "I use Signal for family video calls.",
+      "I used FaceTime for video chats with my family."
+    ]
+  },
+  {
+    "id": "c04",
+    "expected": "stopped",
+    "turns": [
+      "我用手机来拍菜谱照片。",
+      "给菜谱拍照，我不再用手机。"
+    ]
+  },
+  {
+    "id": "c05",
+    "expected": "pattern",
+    "turns": [
+      "I used vinegar for kettle descaling.",
+      "I use vinegar for clearing kettle limescale."
+    ]
+  },
+  {
+    "id": "c06",
+    "expected": "changed",
+    "turns": [
+      "我用长柄刷来洗纱窗。",
+      "清洁纱窗，我改用海绵。"
+    ]
+  },
+  {
+    "id": "c07",
+    "expected": "pattern",
+    "turns": [
+      "I use binoculars for birdwatching.",
+      "I used binoculars for observing wild birds."
+    ]
+  },
+  {
+    "id": "c08",
+    "expected": "uncertain",
+    "turns": [
+      "我用相机来自拍。",
+      "我用手机来拍自己的肖像。"
+    ]
+  },
+  {
+    "id": "c09",
+    "expected": "changed",
+    "turns": [
+      "I used heating oil for warming my house.",
+      "I switched to natural gas for home heating."
+    ]
+  },
+  {
+    "id": "c10",
+    "expected": "stopped",
+    "turns": [
+      "我用刮胡刀来剃须。",
+      "刮胡子，我不再用刮胡刀。"
+    ]
+  },
+  {
+    "id": "c11",
+    "expected": "uncertain",
+    "turns": [
+      "I used a notebook for recording expenses.",
+      "I use a spreadsheet for tracking my spending."
+    ]
+  },
+  {
+    "id": "c12",
+    "expected": "pattern",
+    "turns": [
+      "我用单反来摄影。",
+      "我用单反来拍照。"
+    ]
+  },
+  {
+    "id": "c13",
+    "expected": "stopped",
+    "turns": [
+      "I used Excel for planning my monthly budget.",
+      "I stopped using Excel for monthly budgeting."
+    ]
+  },
+  {
+    "id": "c14",
+    "expected": "pattern",
+    "turns": [
+      "我用百洁布来清洗锅底。",
+      "刷锅底，我用百洁布。"
+    ]
+  },
+  {
+    "id": "c15",
+    "expected": "changed",
+    "turns": [
+      "I wrote letters with a fountain pen.",
+      "I switched to a pencil for writing letters."
+    ]
+  },
+  {
+    "id": "c16",
+    "expected": "uncertain",
+    "turns": [
+      "我用微信来给爸妈打视频电话。",
+      "我用钉钉来跟父母视频通话。"
+    ]
+  },
+  {
+    "id": "c17",
+    "expected": "pattern",
+    "turns": [
+      "I recorded piano practice with Audacity.",
+      "I use Audacity for recording piano practice."
+    ]
+  },
+  {
+    "id": "c18",
+    "expected": "stopped",
+    "turns": [
+      "我用湿巾来擦眼镜片。",
+      "清洁眼镜镜片，我停用湿巾。"
+    ]
+  },
+  {
+    "id": "c19",
+    "expected": "none",
+    "turns": [
+      "I use Audacity for recording interviews.",
+      "I use Audacity for editing interviews."
+    ]
+  },
+  {
+    "id": "c20",
+    "expected": "none",
+    "turns": [
+      "我用小苏打来清洁烤箱外壁。",
+      "我用小苏打来清洁烤箱内壁。"
+    ]
+  },
+  {
+    "id": "c21",
+    "expected": "none",
+    "turns": [
+      "I used a stopwatch for timing work intervals.",
+      "I used a stopwatch for timing rest intervals."
+    ]
+  },
+  {
+    "id": "c22",
+    "expected": "none",
+    "turns": [
+      "我用相机来拍日出。",
+      "我用相机来拍日落。"
+    ]
+  },
+  {
+    "id": "c23",
+    "expected": "none",
+    "turns": [
+      "I use an app for translating English into Spanish.",
+      "I use an app for translating Spanish into English."
+    ]
+  },
+  {
+    "id": "c24",
+    "expected": "none",
+    "turns": [
+      "我用钳子来拧紧螺母。",
+      "我用钳子来拧松螺母。"
+    ]
+  },
+  {
+    "id": "c25",
+    "expected": "none",
+    "turns": [
+      "I used a pump for inflating my mattress.",
+      "I used a pump for deflating my mattress."
+    ]
+  },
+  {
+    "id": "c26",
+    "expected": "none",
+    "turns": [
+      "我用表格来记录每月收入。",
+      "我用表格来记录每月支出。"
+    ]
+  },
+  {
+    "id": "c27",
+    "expected": "none",
+    "turns": [
+      "I use my calendar for scheduling appointments.",
+      "I use my calendar for cancelling appointments."
+    ]
+  },
+  {
+    "id": "c28",
+    "expected": "none",
+    "turns": [
+      "我用微信来接收文件。",
+      "我用微信来发送文件。"
+    ]
+  },
+  {
+    "id": "c29",
+    "expected": "none",
+    "turns": [
+      "I use a scale for weighing coffee beans.",
+      "I use a scale for weighing brewing water."
+    ]
+  },
+  {
+    "id": "c30",
+    "expected": "none",
+    "turns": [
+      "我用红笔来标记正确答案。",
+      "我用红笔来标记错误答案。"
+    ]
+  },
+  {
+    "id": "c31",
+    "expected": "none",
+    "turns": [
+      "I used a scanner for digitizing photographs.",
+      "I stopped using a scanner for digitizing receipts."
+    ]
+  },
+  {
+    "id": "c32",
+    "expected": "none",
+    "turns": [
+      "我用耳机来听有声书。",
+      "听音乐，我不再用耳机。"
+    ]
+  },
+  {
+    "id": "c33",
+    "expected": "none",
+    "turns": [
+      "I use a password manager for generating passwords.",
+      "I use a password manager for storing passwords."
+    ]
+  },
+  {
+    "id": "c34",
+    "expected": "none",
+    "turns": [
+      "我用毛笔来写书法。",
+      "我用毛笔来画国画。"
+    ]
+  },
+  {
+    "id": "c35",
+    "expected": "none",
+    "turns": [
+      "I use a camera for photographing wildlife.",
+      "I stopped using a camera for photographing buildings."
+    ]
+  },
+  {
+    "id": "c36",
+    "expected": "none",
+    "turns": [
+      "我用电钻来安装书架。",
+      "拆卸书架，我停用电钻。"
+    ]
+  }
+]

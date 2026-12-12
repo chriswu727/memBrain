@@ -1,12 +1,11 @@
-"""Disposable, source-bound host interpretations of reports about the user's own choices.
+"""Disposable interpretations of the user's own choices, from literal reports or the host.
 
-The host supplies semantics. A literal span proves that the words occur in the message,
-not that the host assigned them the right role. Never promote these hints into facts.
+Literal spans verify the words, not their interpretation. Never promote these hints into facts.
 """
 from collections import defaultdict
 
 from . import cognition
-from .choices import choice
+from .choices import attributed_request, choice, report, report_spans
 from .helpers import digest
 from .note_lineage import overruled_messages
 from .privacy import CONTACT_MARK, NUMBER_MARK, PRIVATE_MARK, SECRET_MARK, scrub
@@ -17,6 +16,11 @@ MODES = ("use", "switch", "stop", "exception")
 MAX_REPORT = 600  # The unabridged default host handout.
 VERSION = 1
 RECENT_EVENTS = 128
+
+
+def source_key(params, event_id, sequence):
+    """Bind a cue-only handout to the original without retaining any text in the host."""
+    return digest([*params, event_id, sequence])
 
 
 def review_token(brain):
@@ -35,11 +39,11 @@ def _evidence(event, boundaries, proposal):
             or observed["producer_ref"] in ("membrain-memory-page", "archive-import")
             or scope["visibility"] != "private" or not scope.get("conversation_id")
             or scope["conversation_id"].startswith("membrain-") or not text or len(text) > MAX_REPORT
-            or text != " ".join(text.split()) or scrub(text) != text or is_command(text)
+            or text != " ".join(text.split()) or scrub(text) != text or is_command(text) or attributed_request(text)
             or any(mark in text for mark in (CONTACT_MARK, NUMBER_MARK, PRIVATE_MARK, SECRET_MARK))
             or kept_out(text, boundaries) or cognition._world(observed, text) != "real_world"):
         return None
-    spans = _spans(text, proposal)
+    spans = report_spans(text, proposal)
     if not spans:
         return None
     parts = cognition.evidence_segments(event)
@@ -53,26 +57,6 @@ def _evidence(event, boundaries, proposal):
     literal = choice(text)
     if literal and (literal.preference or literal.mode != proposal["mode"] or literal.value != proposal["value"]):
         return None
-    return spans
-
-
-def _spans(text, proposal):
-    """Unicode code point offsets in the original. Neither guess nor take a partial token."""
-    spans = {}
-    for name in FIELDS:
-        quote = proposal.get(name)
-        if not isinstance(quote, str) or not 1 <= len(quote) <= 60 or quote != quote.strip():
-            return None
-        start = text.find(quote)
-        stop = start + len(quote)
-        if start < 0 or text.find(quote, start + 1) >= 0 or not any(c.isalnum() for c in quote):
-            return None
-        if any(start < right and stop > left for left, right in spans.values()):
-            return None
-        for pos in (start, stop):
-            if 0 < pos < len(text) and all(c.isascii() and c.isalnum() for c in text[pos - 1:pos + 1]):
-                return None
-        spans[name] = [start, stop]
     return spans
 
 
@@ -110,13 +94,21 @@ def prepare(service, conn, principal, brain, by_sequence, keys, previous):
         proposal = by_sequence.get(event["sequence"])
         if not proposal or event["sequence"] <= previous:
             continue
-        if proposal.get("mode") not in MODES or any(
-                type(proposal.get(k)) is not int or proposal[k] != v for k, v in review_token(brain).items()):
+        if any(type(proposal.get(k)) is not int or proposal[k] != v for k, v in review_token(brain).items()):
+            continue
+        automatic = "source" in proposal
+        if automatic:
+            if (set(proposal) != {"source", *review_token(brain)}
+                    or proposal["source"] != source_key(params, event["event_id"], event["sequence"])):
+                continue
+            proposal = report(event["observed"]["content"].get("text"))
+        if not proposal or proposal.get("mode") not in MODES:
             continue
         spans = _evidence(event, boundaries, proposal)
         if spans:
             result[event["event_id"]] = {
-                "version": VERSION, "mode": proposal["mode"], "group": _key(event, proposal["purpose"]), **spans}
+                "version": VERSION, "mode": proposal["mode"], "group": _key(event, proposal["purpose"]), **spans,
+                **({"automatic": True} if automatic else {})}
     return result
 
 
@@ -125,6 +117,16 @@ def _history(reports):
     ordered = sorted(reports, key=lambda item: item[0]["sequence"])
     regular = [(event, fields, value) for event, fields, value in ordered if fields["mode"] != "exception"]
     if len({event["scope"]["conversation_id"] for event, _, _ in regular}) < 2:
+        return None
+    # In "I recorded X with Y" the object alone cannot distinguish recording from editing.
+    # Never infer repeated use when automatic reports disagree on the activity itself.
+    actions = set()
+    for event, fields, _ in regular:
+        if fields.get("automatic") and fields["mode"] == "use":
+            action = event["observed"]["content"]["text"][slice(*fields["action"])].casefold()
+            if action not in ("use", "used", "使用", "用"):
+                actions.add(action)
+    if len(actions) > 1:
         return None
     start = max((i for i, (_, f, _) in enumerate(regular) if f["mode"] in ("switch", "stop")), default=0)
     period = regular[start:]
@@ -143,7 +145,8 @@ def _history(reports):
         state = "pattern"
     return {"state": state, "conversations": count,
             "sources": [{**{k: event[k] for k in ("event_id", "revision", "sequence")},
-                         **{k: fields[k] for k in ("mode", *FIELDS)}} for event, fields, _ in ordered]}
+                         **{k: fields[k] for k in ("mode", *FIELDS)},
+                         **({"automatic": True} if fields.get("automatic") else {})} for event, fields, _ in ordered]}
 
 
 def _mentions(conn, params, brain, events):
@@ -175,43 +178,45 @@ def _mentions(conn, params, brain, events):
     return mentions
 
 
-def histories(service, conn, principal, brain, rows, note_overrides):
+def groups_for_read(service, conn, principal, brain, rows, note_overrides):
     """Compare only whole indexed groups visible in this exact source selection."""
     params = service._params(principal, brain["id"])
     events = {row["document"]["event_id"]: row["document"] for row in rows
               if row["document"]["observed"]["actor_role"] == "user"}
     if len(events) < 2:
-        return []
+        return {}, False
     indexed = conn.execute(
         "SELECT event_id,event_revision,experience FROM memory_message_cues "
         "WHERE tenant_id=%s AND owner_id=%s AND brain_id=%s AND experience IS NOT NULL "
         "AND event_id=ANY(%s::text[])", (*params, sorted(events))).fetchall()
     if len(indexed) < 2:
-        return []
+        return {}, False
     groups = defaultdict(list)
     for row in indexed:
         groups[row["experience"]["group"]].append(row)
-    candidates = [key for key in groups if len(groups[key]) > 1]
+    from .experience_comparisons import MAX_PURPOSES
+
+    compare = 2 <= len(groups) <= MAX_PURPOSES and service.embedding_provider is not None
+    candidates = [key for key in groups if compare or len(groups[key]) > 1]
     if not candidates:
-        return []
-    # One invisible alternative can reverse a pattern. A single extra row suffices to veto.
-    present = defaultdict(set)
-    for row in conn.execute(
-            "SELECT experience->>'group' AS key,event_id FROM memory_message_cues "
-            "WHERE tenant_id=%s AND owner_id=%s AND brain_id=%s AND experience IS NOT NULL "
-            "AND experience->>'group'=ANY(%s::text[]) LIMIT %s", (*params, candidates, len(events) + 1)):
-        present[row["key"]].add(row["event_id"])
-    if sum(map(len, present.values())) > len(events):
-        return []
+        return {}, False
+    # A partial group could omit a stop or switch. One indexed lookup per purpose
+    # suffices, even if a popular purpose has thousands of older reports.
+    missing = {row["key"] for row in conn.execute(
+        "SELECT key FROM unnest(%s::text[]) AS g(key) WHERE EXISTS ("
+        "SELECT 1 FROM memory_message_cues c WHERE c.tenant_id=%s AND c.owner_id=%s AND c.brain_id=%s "
+        "AND c.experience IS NOT NULL AND c.experience->>'group'=g.key AND NOT (c.event_id=ANY(%s::text[])))",
+        (candidates, *params, sorted(events)))}
     blocked = overruled_messages(service, conn, principal, brain, events, note_overrides=note_overrides)
     blocked.update(_protected(conn, params, events))
     boundaries = _boundary_view(_state(service, conn, principal, brain["id"]))
     mentions = _mentions(conn, params, brain, events)
     if mentions is None:
-        return []
-    result = []
+        return {}, False
+    result = {}
     for key in candidates:
-        if present[key] != {r["event_id"] for r in groups[key]} or present[key] & blocked:
+        ids = {r["event_id"] for r in groups[key]}
+        if key in missing or ids & blocked:
             continue
         reports = []
         for row in groups[key]:
@@ -221,14 +226,35 @@ def histories(service, conn, principal, brain, rows, note_overrides):
             text = event["observed"]["content"]["text"]
             quotes = {name: text[slice(*fields[name])] for name in FIELDS}
             spans = _evidence(event, boundaries, {**quotes, "mode": fields["mode"]})
+            if fields.get("automatic") and report(text) != {**quotes, "mode": fields["mode"]}:
+                break
             if _key(event, quotes["purpose"]) != key or spans != {k: fields[k] for k in FIELDS}:
                 break
             reports.append((event, fields, quotes["value"]))
         else:
             purpose = quotes["purpose"].casefold()
             if any(purpose in content for event_id, content in mentions[_scope(event)].items()
-                   if event_id not in present[key]):
+                   if event_id not in ids):
                 continue
-            if history := _history(reports):
-                result.append(history)
-    return sorted(result, key=lambda item: item["sources"][-1]["sequence"], reverse=True)
+            result[key] = _scope(event), purpose, reports
+    return result, compare and len(result) == len(groups)
+
+
+def describe(snapshot, provider):
+    """Run the optional local comparison outside the brain lock on the same complete response."""
+    from .experience_comparisons import pairs
+
+    groups, compare = snapshot
+    result = {}
+    histories = [history for _, _, reports in groups.values() if (history := _history(reports))]
+    if histories:
+        result["experience_histories"] = sorted(histories, key=lambda h: h["sources"][-1]["sequence"], reverse=True)
+    if compare:
+        comparisons = []
+        for a, b in pairs(provider, groups):
+            if history := _history(groups[a][2] + groups[b][2]):
+                comparisons.append({"possible_state": history["state"], "sources": history["sources"]})
+        if comparisons:
+            result["experience_comparisons"] = sorted(
+                comparisons, key=lambda h: h["sources"][-1]["sequence"], reverse=True)
+    return result
