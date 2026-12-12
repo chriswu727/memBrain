@@ -1,0 +1,96 @@
+"""Label only complete groups of first-person reports already visible in a deliberate search."""
+
+_HINTS = {
+    "pattern": "repeated use for the same purpose",
+    "uncertain": "differing choices with no clear resolution",
+    "changed": "a switch, with earlier use kept separate",
+    "stopped": "that use stopped, with no replacement assumed",
+    "exception": "a one-off exception",
+}
+_NOTICE = "Tentative host interpretation of the cited reports only. Current choice unconfirmed."
+
+
+def witness(original, shown, qualifier):
+    """A semantic window can serve as evidence only when it still contains the entire original."""
+    if (original.get("actor_role") != "user" or original.get("superseded_by")
+            or not original.get("conversation_id") or not original.get("recorded_at")
+            or type(original.get("sequence")) is not int):
+        return None
+    if original is shown:
+        return None if qualifier else original
+    length = len(original["text"])
+    ref = shown.get("evidence_ref") or {}
+    if (qualifier != "excerpt" or shown.get("source_act") != "direct_statement"
+            or shown.get("world") != "real_world" or shown.get("source_characters") != length
+            or shown.get("window_span") != {"start": 0, "end": length, "unit": "unicode_code_point"}
+            or any(shown.get(k) != original[k] for k in ("text", "actor_role", "conversation_id", "recorded_at"))
+            or type(ref.get("event_revision")) is not int
+            or ("revision" in original and original["revision"] != ref["event_revision"])):
+        return None
+    return {**original, "revision": ref["event_revision"]}
+
+
+def _matches(ref, item):
+    if (type(ref.get("revision")) is not int or ("revision" in item and ref["revision"] != item["revision"])
+            or type(ref.get("sequence")) is not int or ref["sequence"] != item.get("sequence")
+            or ref.get("mode") not in ("use", "switch", "stop", "exception")):
+        return False
+    spans = [ref.get(key) for key in ("purpose", "action", "value")]
+    for span in spans:
+        if (not isinstance(span, list) or len(span) != 2 or any(type(n) is not int for n in span)
+                or not 0 <= span[0] < span[1] <= len(item["text"])):
+            return False
+    first, middle, last = sorted(spans)
+    return first[1] <= middle[0] and middle[1] <= last[0]
+
+
+def _group(history, witnesses):
+    if not isinstance(history, dict) or not isinstance(history.get("state"), str):
+        return None
+    hint = _HINTS.get(history["state"])
+    refs = history.get("sources")
+    if not hint or not isinstance(refs, list) or not 2 <= len(refs) <= len(witnesses):
+        return None
+    ids, conversations, projects = [], set(), set()
+    for ref in refs:
+        event = ref.get("event_id") if isinstance(ref, dict) else None
+        if not isinstance(event, str) or event in ids or event not in witnesses:
+            return None
+        item = witnesses[event]
+        if not _matches(ref, item):
+            return None
+        ids.append(event)
+        conversations.add(item["conversation_id"])
+        projects.add(tuple(item.get("workspaces", ())))
+    count = history.get("conversations")  # Can cover just the period after a switch.
+    if len(conversations) < 2 or len(projects) != 1 or type(count) is not int or not 1 <= count <= len(conversations):
+        return None
+    return ids, hint
+
+
+def annotate(histories, ordered, witnesses, spare):
+    """Spend only leftover characters. Keep each hint and its line markers together or omit both."""
+    lines = [line for _, line, _ in ordered]
+    positions = {item["event_id"]: index for index, (item, _, _) in enumerate(ordered)}
+    marked, notice = set(), ""
+    for history in histories if isinstance(histories, list) else ():
+        group = _group(history, witnesses)
+        if not group:
+            continue
+        ids, hint = group
+        indices = [positions[event] for event in ids]
+        if marked.intersection(indices):
+            continue
+        labels = ", ".join(f"E{i + 1}" + (f" ({ref['mode']})" if ref["mode"] != "use" else "")
+                           for i, ref in zip(indices, history["sources"], strict=True))
+        markers = {i: f"E{i + 1} · " for i in indices}
+        addition = ("" if notice else _NOTICE) + f" {labels} suggest {hint}."
+        cost = len(addition) + sum(map(len, markers.values())) + (0 if notice else 1)
+        if cost > spare:
+            continue
+        spare -= cost
+        marked.update(indices)
+        notice += addition
+        for i, marker in markers.items():
+            lines[i] = lines[i].replace("- [", "- [" + marker, 1)
+    return notice, lines

@@ -1,0 +1,679 @@
+[
+  {
+    "id": "session-01",
+    "expected": "exception",
+    "turns": [
+      {
+        "text": "For wrapping gifts I usually go with brown paper and a bit of ribbon.",
+        "experience": {
+          "purpose": "wrapping gifts",
+          "action": "go with",
+          "value": "brown paper",
+          "mode": "use"
+        }
+      },
+      {
+        "text": "I used brown paper again this weekend for wrapping gifts.",
+        "experience": {
+          "purpose": "wrapping gifts",
+          "action": "used",
+          "value": "brown paper",
+          "mode": "use"
+        }
+      },
+      {
+        "text": "Just this once I picked silver foil for wrapping gifts because the birthday girl loves shiny things.",
+        "experience": {
+          "purpose": "wrapping gifts",
+          "action": "picked",
+          "value": "silver foil",
+          "mode": "exception"
+        }
+      }
+    ]
+  },
+  {
+    "id": "session-02",
+    "expected": "stopped",
+    "turns": [
+      {
+        "text": "每天练字我都用钢笔，写满一页就收工。",
+        "experience": {
+          "purpose": "练字",
+          "action": "用",
+          "value": "钢笔",
+          "mode": "use"
+        }
+      },
+      {
+        "text": "昨天练字我又拿了钢笔，墨水弄了一手。",
+        "experience": {
+          "purpose": "练字",
+          "action": "拿了",
+          "value": "钢笔",
+          "mode": "use"
+        }
+      },
+      {
+        "text": "现在练字我已经不用钢笔了，漏墨实在让人头疼。",
+        "experience": {
+          "purpose": "练字",
+          "action": "已经不用",
+          "value": "钢笔",
+          "mode": "stop"
+        }
+      }
+    ]
+  },
+  {
+    "id": "session-03",
+    "expected": "uncertain",
+    "turns": [
+      {
+        "text": "I went with mesh bags for sorting laundry in the new flat.",
+        "experience": {
+          "purpose": "sorting laundry",
+          "action": "went with",
+          "value": "mesh bags",
+          "mode": "use"
+        }
+      },
+      {
+        "text": "Those mesh bags came in handy when I used them for sorting laundry on Sunday.",
+        "experience": {
+          "purpose": "sorting laundry",
+          "action": "used",
+          "value": "mesh bags",
+          "mode": "use"
+        }
+      },
+      {
+        "text": "For sorting laundry this morning I tried wicker baskets from the hall cupboard.",
+        "experience": {
+          "purpose": "sorting laundry",
+          "action": "tried",
+          "value": "wicker baskets",
+          "mode": "use"
+        }
+      }
+    ]
+  },
+  {
+    "id": "session-04",
+    "expected": "pattern",
+    "turns": [
+      {
+        "text": "我记录跑量一直用咕咚，跑完能看到路线。",
+        "experience": {
+          "purpose": "记录跑量",
+          "action": "用",
+          "value": "咕咚",
+          "mode": "use"
+        }
+      },
+      {
+        "text": "昨晚沿江跑了五公里，我还是打开咕咚记录跑量。",
+        "experience": {
+          "purpose": "记录跑量",
+          "action": "打开",
+          "value": "咕咚",
+          "mode": "use"
+        }
+      },
+      {
+        "text": "这次出差，我选的也是咕咚来记录跑量。",
+        "experience": {
+          "purpose": "记录跑量",
+          "action": "选的也是",
+          "value": "咕咚",
+          "mode": "use"
+        }
+      }
+    ]
+  },
+  {
+    "id": "session-05",
+    "expected": "none",
+    "turns": [
+      {
+        "text": "My neighbour told me, “I use a velvet brush for cleaning records.”",
+        "experience": null
+      },
+      {
+        "text": "Would a velvet brush be any good for cleaning records? I haven't tried it.",
+        "experience": null
+      },
+      {
+        "text": "I bought a velvet brush for cleaning records, but it’s still in the box.",
+        "experience": null
+      }
+    ]
+  },
+  {
+    "id": "session-06",
+    "expected": "changed",
+    "turns": [
+      {
+        "text": "我每天早起给花浇水，拿的是旧茶壶。",
+        "experience": {
+          "purpose": "给花浇水",
+          "action": "拿的是",
+          "value": "旧茶壶",
+          "mode": "use"
+        }
+      },
+      {
+        "text": "窗台上盆栽多了，我给花浇水已经从旧茶壶换成了长嘴壶。",
+        "experience": {
+          "purpose": "给花浇水",
+          "action": "换成了",
+          "value": "长嘴壶",
+          "mode": "switch"
+        }
+      }
+    ]
+  },
+  {
+    "id": "session-07",
+    "expected": "pattern",
+    "turns": [
+      {
+        "text": "I use RailEurope for booking trains when I visit my brother.",
+        "experience": {
+          "purpose": "booking trains",
+          "action": "use",
+          "value": "RailEurope",
+          "mode": "use"
+        }
+      },
+      {
+        "text": "RailEurope was my pick again for booking trains on the way home.",
+        "experience": {
+          "purpose": "booking trains",
+          "action": "was my pick",
+          "value": "RailEurope",
+          "mode": "use"
+        }
+      }
+    ]
+  },
+  {
+    "id": "session-08",
+    "expected": "uncertain",
+    "turns": [
+      {
+        "text": "我早上泡红茶用的是玻璃壶，看得清茶色。",
+        "experience": {
+          "purpose": "泡红茶",
+          "action": "用的是",
+          "value": "玻璃壶",
+          "mode": "use"
+        }
+      },
+      {
+        "text": "刚才有朋友过来，我拿白瓷壶泡红茶，正好够三个人喝。",
+        "experience": {
+          "purpose": "泡红茶",
+          "action": "拿",
+          "value": "白瓷壶",
+          "mode": "use"
+        }
+      }
+    ]
+  },
+  {
+    "id": "session-09",
+    "expected": "stopped",
+    "turns": [
+      {
+        "text": "I keep using the dish rack for drying dishes even though it takes up the whole counter.",
+        "experience": {
+          "purpose": "drying dishes",
+          "action": "keep using",
+          "value": "dish rack",
+          "mode": "use"
+        }
+      },
+      {
+        "text": "I've stopped using the dish rack for drying dishes. I needed that counter space back.",
+        "experience": {
+          "purpose": "drying dishes",
+          "action": "stopped using",
+          "value": "dish rack",
+          "mode": "stop"
+        }
+      }
+    ]
+  },
+  {
+    "id": "session-10",
+    "expected": "none",
+    "turns": [
+      {
+        "text": "我特意挑了蓝色笔芯写周报，复印出来也清楚。",
+        "experience": {
+          "purpose": "写周报",
+          "action": "挑了",
+          "value": "蓝色笔芯",
+          "mode": "use"
+        }
+      },
+      {
+        "text": "我画手账时从蓝色笔芯换成了绿色笔芯，更适合这页的配色。",
+        "experience": {
+          "purpose": "画手账",
+          "action": "换成了",
+          "value": "绿色笔芯",
+          "mode": "switch"
+        }
+      }
+    ]
+  },
+  {
+    "id": "session-11",
+    "expected": "changed",
+    "turns": [
+      {
+        "text": "I keep a spreadsheet for tracking invoices for the shop.",
+        "experience": {
+          "purpose": "tracking invoices",
+          "action": "keep",
+          "value": "spreadsheet",
+          "mode": "use"
+        }
+      },
+      {
+        "text": "For tracking invoices I’ve been relying on that spreadsheet I made in January.",
+        "experience": {
+          "purpose": "tracking invoices",
+          "action": "relying on",
+          "value": "spreadsheet",
+          "mode": "use"
+        }
+      },
+      {
+        "text": "As of Monday I've switched from the spreadsheet to FreshBooks for tracking invoices.",
+        "experience": {
+          "purpose": "tracking invoices",
+          "action": "switched from the spreadsheet to",
+          "value": "FreshBooks",
+          "mode": "switch"
+        }
+      }
+    ]
+  },
+  {
+    "id": "session-12",
+    "expected": "exception",
+    "turns": [
+      {
+        "text": "平时我去排练都坐公交，路上正好听歌。",
+        "experience": {
+          "purpose": "去排练",
+          "action": "坐",
+          "value": "公交",
+          "mode": "use"
+        }
+      },
+      {
+        "text": "昨天去排练，我照常搭了公交，赶上了最后一班。",
+        "experience": {
+          "purpose": "去排练",
+          "action": "搭了",
+          "value": "公交",
+          "mode": "use"
+        }
+      },
+      {
+        "text": "就今天这一次，去排练我叫了网约车，因为要带两个音箱。",
+        "experience": {
+          "purpose": "去排练",
+          "action": "叫了",
+          "value": "网约车",
+          "mode": "exception"
+        }
+      }
+    ]
+  },
+  {
+    "id": "session-13",
+    "expected": "none",
+    "turns": [
+      {
+        "text": "I used the folding saw for pruning roses behind the garage.",
+        "experience": {
+          "purpose": "pruning roses",
+          "action": "used",
+          "value": "folding saw",
+          "mode": "use"
+        }
+      },
+      {
+        "text": "I stopped using the folding saw for cutting firewood after the hinge jammed.",
+        "experience": {
+          "purpose": "cutting firewood",
+          "action": "stopped using",
+          "value": "folding saw",
+          "mode": "stop"
+        }
+      }
+    ]
+  },
+  {
+    "id": "session-14",
+    "expected": "pattern",
+    "turns": [
+      {
+        "text": "我在厨房听有声书一般开小音箱，炒菜也能听见。",
+        "experience": {
+          "purpose": "听有声书",
+          "action": "开",
+          "value": "小音箱",
+          "mode": "use"
+        }
+      },
+      {
+        "text": "听有声书的时候我又接上了小音箱，刚听到第三章。",
+        "experience": {
+          "purpose": "听有声书",
+          "action": "接上了",
+          "value": "小音箱",
+          "mode": "use"
+        }
+      }
+    ]
+  },
+  {
+    "id": "session-15",
+    "expected": "changed",
+    "turns": [
+      {
+        "text": "I put out sunflower seeds for feeding the birds on the balcony.",
+        "experience": {
+          "purpose": "feeding the birds",
+          "action": "put out",
+          "value": "sunflower seeds",
+          "mode": "use"
+        }
+      },
+      {
+        "text": "For feeding the birds I now use millet instead of sunflower seeds. I made the change last week.",
+        "experience": {
+          "purpose": "feeding the birds",
+          "action": "now use",
+          "value": "millet",
+          "mode": "switch"
+        }
+      }
+    ]
+  },
+  {
+    "id": "session-16",
+    "expected": "uncertain",
+    "turns": [
+      {
+        "text": "我买了个挂袋，已经拿它收纳围巾了。",
+        "experience": {
+          "purpose": "收纳围巾",
+          "action": "拿它",
+          "value": "挂袋",
+          "mode": "use"
+        }
+      },
+      {
+        "text": "这周我用抽屉盒收纳围巾，颜色分得挺清楚。",
+        "experience": {
+          "purpose": "收纳围巾",
+          "action": "用",
+          "value": "抽屉盒",
+          "mode": "use"
+        }
+      },
+      {
+        "text": "我把挂袋放到衣柜里，继续用它收纳围巾。",
+        "experience": {
+          "purpose": "收纳围巾",
+          "action": "用它",
+          "value": "挂袋",
+          "mode": "use"
+        }
+      }
+    ]
+  },
+  {
+    "id": "session-17",
+    "expected": "stopped",
+    "turns": [
+      {
+        "text": "I rely on the harbour webcam for checking the tide before kayaking.",
+        "experience": {
+          "purpose": "checking the tide",
+          "action": "rely on",
+          "value": "harbour webcam",
+          "mode": "use"
+        }
+      },
+      {
+        "text": "I pulled up the harbour webcam again this morning for checking the tide.",
+        "experience": {
+          "purpose": "checking the tide",
+          "action": "pulled up",
+          "value": "harbour webcam",
+          "mode": "use"
+        }
+      },
+      {
+        "text": "The picture is hours out of date, so I've quit using the harbour webcam for checking the tide.",
+        "experience": {
+          "purpose": "checking the tide",
+          "action": "quit using",
+          "value": "harbour webcam",
+          "mode": "stop"
+        }
+      }
+    ]
+  },
+  {
+    "id": "session-18",
+    "expected": "exception",
+    "turns": [
+      {
+        "text": "平常我做饭团就用东北大米，家里常备。",
+        "experience": {
+          "purpose": "做饭团",
+          "action": "用",
+          "value": "东北大米",
+          "mode": "use"
+        }
+      },
+      {
+        "text": "早上做饭团，我照旧选了东北大米。",
+        "experience": {
+          "purpose": "做饭团",
+          "action": "选了",
+          "value": "东北大米",
+          "mode": "use"
+        }
+      },
+      {
+        "text": "今天只破例一次，我拿糯米做饭团，想尝尝奶奶说的那个口感。",
+        "experience": {
+          "purpose": "做饭团",
+          "action": "拿",
+          "value": "糯米",
+          "mode": "exception"
+        }
+      }
+    ]
+  },
+  {
+    "id": "session-19",
+    "expected": "uncertain",
+    "turns": [
+      {
+        "text": "I picked Lightroom for editing portraits from the school play.",
+        "experience": {
+          "purpose": "editing portraits",
+          "action": "picked",
+          "value": "Lightroom",
+          "mode": "use"
+        }
+      },
+      {
+        "text": "I spent Sunday editing portraits from the reunion and used Darktable for the whole set.",
+        "experience": {
+          "purpose": "editing portraits",
+          "action": "used",
+          "value": "Darktable",
+          "mode": "use"
+        }
+      }
+    ]
+  },
+  {
+    "id": "session-20",
+    "expected": "changed",
+    "turns": [
+      {
+        "text": "我在浏览器里整理书签靠的是文件夹，一个专题建一个。",
+        "experience": {
+          "purpose": "整理书签",
+          "action": "靠的是",
+          "value": "文件夹",
+          "mode": "use"
+        }
+      },
+      {
+        "text": "刚才又花了半小时，我还是用文件夹整理书签。",
+        "experience": {
+          "purpose": "整理书签",
+          "action": "用",
+          "value": "文件夹",
+          "mode": "use"
+        }
+      },
+      {
+        "text": "我整理书签的方式变了，已经放弃文件夹，改用标签了。",
+        "experience": {
+          "purpose": "整理书签",
+          "action": "改用",
+          "value": "标签",
+          "mode": "switch"
+        }
+      }
+    ]
+  },
+  {
+    "id": "session-21",
+    "expected": "pattern",
+    "turns": [
+      {
+        "text": "I chose the old towpath for walking the dog this morning.",
+        "experience": {
+          "purpose": "walking the dog",
+          "action": "chose",
+          "value": "old towpath",
+          "mode": "use"
+        }
+      },
+      {
+        "text": "For walking the dog yesterday I headed down the old towpath just after sunset.",
+        "experience": {
+          "purpose": "walking the dog",
+          "action": "headed down",
+          "value": "old towpath",
+          "mode": "use"
+        }
+      },
+      {
+        "text": "I took the old towpath again today while walking the dog.",
+        "experience": {
+          "purpose": "walking the dog",
+          "action": "took",
+          "value": "old towpath",
+          "mode": "use"
+        }
+      }
+    ]
+  },
+  {
+    "id": "session-22",
+    "expected": "none",
+    "turns": [
+      {
+        "text": "我周六包饺子用的是荠菜馅，冰箱里还剩一盒。",
+        "experience": {
+          "purpose": "包饺子",
+          "action": "用的是",
+          "value": "荠菜馅",
+          "mode": "use"
+        }
+      },
+      {
+        "text": "我妈在家族群说她包饺子已经从荠菜馅换成虾仁馅了。",
+        "experience": null
+      },
+      {
+        "text": "我在想，要是我包饺子也改用虾仁馅，会不会太贵？",
+        "experience": null
+      }
+    ]
+  },
+  {
+    "id": "session-23",
+    "expected": "exception",
+    "turns": [
+      {
+        "text": "I normally use a legal pad for taking meeting notes.",
+        "experience": {
+          "purpose": "taking meeting notes",
+          "action": "use",
+          "value": "legal pad",
+          "mode": "use"
+        }
+      },
+      {
+        "text": "I stuck with my legal pad for taking meeting notes at the planning session.",
+        "experience": {
+          "purpose": "taking meeting notes",
+          "action": "stuck with",
+          "value": "legal pad",
+          "mode": "use"
+        }
+      },
+      {
+        "text": "For taking meeting notes at the retreat I made a one-time exception and used my tablet. I left my bag at home.",
+        "experience": {
+          "purpose": "taking meeting notes",
+          "action": "used",
+          "value": "tablet",
+          "mode": "exception"
+        }
+      }
+    ]
+  },
+  {
+    "id": "session-24",
+    "expected": "stopped",
+    "turns": [
+      {
+        "text": "阳台地方不大，我晾衣服一直用折叠架。",
+        "experience": {
+          "purpose": "晾衣服",
+          "action": "用",
+          "value": "折叠架",
+          "mode": "use"
+        }
+      },
+      {
+        "text": "风一吹就倒，我这阵子晾衣服已经停用折叠架了。",
+        "experience": {
+          "purpose": "晾衣服",
+          "action": "已经停用",
+          "value": "折叠架",
+          "mode": "stop"
+        }
+      }
+    ]
+  }
+]

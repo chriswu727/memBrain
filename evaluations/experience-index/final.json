@@ -1,0 +1,677 @@
+{
+  "input_sha256": "481e02ba64914fa66f924d8a768217687887b22b99a313b57b8caa3f75486d30",
+  "build": "9c15213a65ed539bbe992d5be062f0e9bc5750238461ce539c503fbc9d9cbda5",
+  "warm_reads_per_case": 10,
+  "summary": {
+    "control": {
+      "correct": 4,
+      "cases": 24,
+      "verified_sources": 0,
+      "write_ms": {
+        "n": 24,
+        "median": 21.741259499999998,
+        "p95": 22.837502
+      },
+      "first_ms": {
+        "n": 24,
+        "median": 11.981775500000001,
+        "p95": 12.881726
+      },
+      "warm_ms": {
+        "n": 240,
+        "median": 11.823781,
+        "p95": 12.774058
+      }
+    },
+    "treatment": {
+      "correct": 24,
+      "cases": 24,
+      "verified_sources": 52,
+      "write_ms": {
+        "n": 24,
+        "median": 24.2969025,
+        "p95": 25.612565
+      },
+      "first_ms": {
+        "n": 24,
+        "median": 14.217654,
+        "p95": 15.318823
+      },
+      "warm_ms": {
+        "n": 240,
+        "median": 14.371344,
+        "p95": 15.346484
+      }
+    },
+    "existing_notes": {
+      "state_matches": 4,
+      "unexpected_hints": 0
+    },
+    "omit_last": {
+      "state_matches": 4,
+      "unexpected_hints": 0
+    },
+    "omit_and_miss_last": {
+      "state_matches": 4,
+      "unexpected_hints": 0
+    }
+  },
+  "cases": [
+    {
+      "case": 1,
+      "expected": "exception",
+      "messages": 3,
+      "control": {
+        "state": "none",
+        "correct": false,
+        "error": [
+          "state_mismatch"
+        ],
+        "verified_sources": 0,
+        "write_ms": 22.569342,
+        "first_ms": 12.881726
+      },
+      "treatment": {
+        "state": "exception",
+        "correct": true,
+        "error": [],
+        "verified_sources": 3,
+        "write_ms": 56.140021,
+        "first_ms": 14.588289
+      },
+      "existing_notes": "none",
+      "omit_last": "none",
+      "omit_and_miss_last": "none"
+    },
+    {
+      "case": 2,
+      "expected": "stopped",
+      "messages": 3,
+      "treatment": {
+        "state": "stopped",
+        "correct": true,
+        "error": [],
+        "verified_sources": 3,
+        "write_ms": 24.233677,
+        "first_ms": 15.032363
+      },
+      "control": {
+        "state": "none",
+        "correct": false,
+        "error": [
+          "state_mismatch"
+        ],
+        "verified_sources": 0,
+        "write_ms": 22.481823,
+        "first_ms": 12.559293
+      },
+      "existing_notes": "none",
+      "omit_last": "none",
+      "omit_and_miss_last": "none"
+    },
+    {
+      "case": 3,
+      "expected": "uncertain",
+      "messages": 3,
+      "control": {
+        "state": "none",
+        "correct": false,
+        "error": [
+          "state_mismatch"
+        ],
+        "verified_sources": 0,
+        "write_ms": 22.04836,
+        "first_ms": 12.368313
+      },
+      "treatment": {
+        "state": "uncertain",
+        "correct": true,
+        "error": [],
+        "verified_sources": 3,
+        "write_ms": 24.292371,
+        "first_ms": 14.202342
+      },
+      "existing_notes": "none",
+      "omit_last": "none",
+      "omit_and_miss_last": "none"
+    },
+    {
+      "case": 4,
+      "expected": "pattern",
+      "messages": 3,
+      "treatment": {
+        "state": "pattern",
+        "correct": true,
+        "error": [],
+        "verified_sources": 3,
+        "write_ms": 25.315263,
+        "first_ms": 14.822136
+      },
+      "control": {
+        "state": "none",
+        "correct": false,
+        "error": [
+          "state_mismatch"
+        ],
+        "verified_sources": 0,
+        "write_ms": 21.267453,
+        "first_ms": 11.975417
+      },
+      "existing_notes": "none",
+      "omit_last": "none",
+      "omit_and_miss_last": "none"
+    },
+    {
+      "case": 5,
+      "expected": "none",
+      "messages": 3,
+      "control": {
+        "state": "none",
+        "correct": true,
+        "error": [],
+        "verified_sources": 0,
+        "write_ms": 21.610327,
+        "first_ms": 11.513426
+      },
+      "treatment": {
+        "state": "none",
+        "correct": true,
+        "error": [],
+        "verified_sources": 0,
+        "write_ms": 22.009674,
+        "first_ms": 11.086647
+      },
+      "existing_notes": "none",
+      "omit_last": "none",
+      "omit_and_miss_last": "none"
+    },
+    {
+      "case": 6,
+      "expected": "changed",
+      "messages": 2,
+      "treatment": {
+        "state": "changed",
+        "correct": true,
+        "error": [],
+        "verified_sources": 2,
+        "write_ms": 24.510831,
+        "first_ms": 14.146882
+      },
+      "control": {
+        "state": "none",
+        "correct": false,
+        "error": [
+          "state_mismatch"
+        ],
+        "verified_sources": 0,
+        "write_ms": 21.020156,
+        "first_ms": 11.623742
+      },
+      "existing_notes": "none",
+      "omit_last": "none",
+      "omit_and_miss_last": "none"
+    },
+    {
+      "case": 7,
+      "expected": "pattern",
+      "messages": 2,
+      "control": {
+        "state": "none",
+        "correct": false,
+        "error": [
+          "state_mismatch"
+        ],
+        "verified_sources": 0,
+        "write_ms": 22.837502,
+        "first_ms": 12.915198
+      },
+      "treatment": {
+        "state": "pattern",
+        "correct": true,
+        "error": [],
+        "verified_sources": 2,
+        "write_ms": 25.315205,
+        "first_ms": 15.318823
+      },
+      "existing_notes": "none",
+      "omit_last": "none",
+      "omit_and_miss_last": "none"
+    },
+    {
+      "case": 8,
+      "expected": "uncertain",
+      "messages": 2,
+      "treatment": {
+        "state": "uncertain",
+        "correct": true,
+        "error": [],
+        "verified_sources": 2,
+        "write_ms": 25.612565,
+        "first_ms": 13.941185
+      },
+      "control": {
+        "state": "none",
+        "correct": false,
+        "error": [
+          "state_mismatch"
+        ],
+        "verified_sources": 0,
+        "write_ms": 22.099542,
+        "first_ms": 12.378237
+      },
+      "existing_notes": "none",
+      "omit_last": "none",
+      "omit_and_miss_last": "none"
+    },
+    {
+      "case": 9,
+      "expected": "stopped",
+      "messages": 2,
+      "control": {
+        "state": "none",
+        "correct": false,
+        "error": [
+          "state_mismatch"
+        ],
+        "verified_sources": 0,
+        "write_ms": 22.188365,
+        "first_ms": 12.306739
+      },
+      "treatment": {
+        "state": "stopped",
+        "correct": true,
+        "error": [],
+        "verified_sources": 2,
+        "write_ms": 25.491973,
+        "first_ms": 15.027336
+      },
+      "existing_notes": "none",
+      "omit_last": "none",
+      "omit_and_miss_last": "none"
+    },
+    {
+      "case": 10,
+      "expected": "none",
+      "messages": 2,
+      "treatment": {
+        "state": "none",
+        "correct": true,
+        "error": [],
+        "verified_sources": 0,
+        "write_ms": 23.207034,
+        "first_ms": 11.432701
+      },
+      "control": {
+        "state": "none",
+        "correct": true,
+        "error": [],
+        "verified_sources": 0,
+        "write_ms": 20.61201,
+        "first_ms": 11.643929
+      },
+      "existing_notes": "none",
+      "omit_last": "none",
+      "omit_and_miss_last": "none"
+    },
+    {
+      "case": 11,
+      "expected": "changed",
+      "messages": 3,
+      "control": {
+        "state": "none",
+        "correct": false,
+        "error": [
+          "state_mismatch"
+        ],
+        "verified_sources": 0,
+        "write_ms": 21.989759,
+        "first_ms": 11.885473
+      },
+      "treatment": {
+        "state": "changed",
+        "correct": true,
+        "error": [],
+        "verified_sources": 3,
+        "write_ms": 24.301434,
+        "first_ms": 14.232966
+      },
+      "existing_notes": "none",
+      "omit_last": "none",
+      "omit_and_miss_last": "none"
+    },
+    {
+      "case": 12,
+      "expected": "exception",
+      "messages": 3,
+      "treatment": {
+        "state": "exception",
+        "correct": true,
+        "error": [],
+        "verified_sources": 3,
+        "write_ms": 23.140379,
+        "first_ms": 13.789851
+      },
+      "control": {
+        "state": "none",
+        "correct": false,
+        "error": [
+          "state_mismatch"
+        ],
+        "verified_sources": 0,
+        "write_ms": 22.108344,
+        "first_ms": 11.359434
+      },
+      "existing_notes": "none",
+      "omit_last": "none",
+      "omit_and_miss_last": "none"
+    },
+    {
+      "case": 13,
+      "expected": "none",
+      "messages": 2,
+      "control": {
+        "state": "none",
+        "correct": true,
+        "error": [],
+        "verified_sources": 0,
+        "write_ms": 21.344401,
+        "first_ms": 12.23967
+      },
+      "treatment": {
+        "state": "none",
+        "correct": true,
+        "error": [],
+        "verified_sources": 0,
+        "write_ms": 23.143267,
+        "first_ms": 11.76558
+      },
+      "existing_notes": "none",
+      "omit_last": "none",
+      "omit_and_miss_last": "none"
+    },
+    {
+      "case": 14,
+      "expected": "pattern",
+      "messages": 2,
+      "treatment": {
+        "state": "pattern",
+        "correct": true,
+        "error": [],
+        "verified_sources": 2,
+        "write_ms": 24.422006,
+        "first_ms": 16.678123
+      },
+      "control": {
+        "state": "none",
+        "correct": false,
+        "error": [
+          "state_mismatch"
+        ],
+        "verified_sources": 0,
+        "write_ms": 22.453372,
+        "first_ms": 12.341327
+      },
+      "existing_notes": "none",
+      "omit_last": "none",
+      "omit_and_miss_last": "none"
+    },
+    {
+      "case": 15,
+      "expected": "changed",
+      "messages": 2,
+      "control": {
+        "state": "none",
+        "correct": false,
+        "error": [
+          "state_mismatch"
+        ],
+        "verified_sources": 0,
+        "write_ms": 21.083807,
+        "first_ms": 11.760544
+      },
+      "treatment": {
+        "state": "changed",
+        "correct": true,
+        "error": [],
+        "verified_sources": 2,
+        "write_ms": 25.190545,
+        "first_ms": 14.106997
+      },
+      "existing_notes": "none",
+      "omit_last": "none",
+      "omit_and_miss_last": "none"
+    },
+    {
+      "case": 16,
+      "expected": "uncertain",
+      "messages": 3,
+      "treatment": {
+        "state": "uncertain",
+        "correct": true,
+        "error": [],
+        "verified_sources": 3,
+        "write_ms": 24.79815,
+        "first_ms": 14.096702
+      },
+      "control": {
+        "state": "none",
+        "correct": false,
+        "error": [
+          "state_mismatch"
+        ],
+        "verified_sources": 0,
+        "write_ms": 22.110127,
+        "first_ms": 11.974995
+      },
+      "existing_notes": "none",
+      "omit_last": "none",
+      "omit_and_miss_last": "none"
+    },
+    {
+      "case": 17,
+      "expected": "stopped",
+      "messages": 3,
+      "control": {
+        "state": "none",
+        "correct": false,
+        "error": [
+          "state_mismatch"
+        ],
+        "verified_sources": 0,
+        "write_ms": 20.519726,
+        "first_ms": 10.943441
+      },
+      "treatment": {
+        "state": "stopped",
+        "correct": true,
+        "error": [],
+        "verified_sources": 3,
+        "write_ms": 21.789641,
+        "first_ms": 13.137919
+      },
+      "existing_notes": "none",
+      "omit_last": "none",
+      "omit_and_miss_last": "none"
+    },
+    {
+      "case": 18,
+      "expected": "exception",
+      "messages": 3,
+      "treatment": {
+        "state": "exception",
+        "correct": true,
+        "error": [],
+        "verified_sources": 3,
+        "write_ms": 23.770137,
+        "first_ms": 13.068197
+      },
+      "control": {
+        "state": "none",
+        "correct": false,
+        "error": [
+          "state_mismatch"
+        ],
+        "verified_sources": 0,
+        "write_ms": 17.331638,
+        "first_ms": 10.414034
+      },
+      "existing_notes": "none",
+      "omit_last": "none",
+      "omit_and_miss_last": "none"
+    },
+    {
+      "case": 19,
+      "expected": "uncertain",
+      "messages": 2,
+      "control": {
+        "state": "none",
+        "correct": false,
+        "error": [
+          "state_mismatch"
+        ],
+        "verified_sources": 0,
+        "write_ms": 21.773644,
+        "first_ms": 11.41786
+      },
+      "treatment": {
+        "state": "uncertain",
+        "correct": true,
+        "error": [],
+        "verified_sources": 2,
+        "write_ms": 24.553657,
+        "first_ms": 14.672949
+      },
+      "existing_notes": "none",
+      "omit_last": "none",
+      "omit_and_miss_last": "none"
+    },
+    {
+      "case": 20,
+      "expected": "changed",
+      "messages": 3,
+      "treatment": {
+        "state": "changed",
+        "correct": true,
+        "error": [],
+        "verified_sources": 3,
+        "write_ms": 23.440519,
+        "first_ms": 14.922909
+      },
+      "control": {
+        "state": "none",
+        "correct": false,
+        "error": [
+          "state_mismatch"
+        ],
+        "verified_sources": 0,
+        "write_ms": 21.708875,
+        "first_ms": 11.988134
+      },
+      "existing_notes": "none",
+      "omit_last": "none",
+      "omit_and_miss_last": "none"
+    },
+    {
+      "case": 21,
+      "expected": "pattern",
+      "messages": 3,
+      "control": {
+        "state": "none",
+        "correct": false,
+        "error": [
+          "state_mismatch"
+        ],
+        "verified_sources": 0,
+        "write_ms": 23.351569,
+        "first_ms": 12.146205
+      },
+      "treatment": {
+        "state": "pattern",
+        "correct": true,
+        "error": [],
+        "verified_sources": 3,
+        "write_ms": 24.170382,
+        "first_ms": 14.654709
+      },
+      "existing_notes": "none",
+      "omit_last": "none",
+      "omit_and_miss_last": "none"
+    },
+    {
+      "case": 22,
+      "expected": "none",
+      "messages": 3,
+      "treatment": {
+        "state": "none",
+        "correct": true,
+        "error": [],
+        "verified_sources": 0,
+        "write_ms": 23.718019,
+        "first_ms": 11.909098
+      },
+      "control": {
+        "state": "none",
+        "correct": true,
+        "error": [],
+        "verified_sources": 0,
+        "write_ms": 21.486894,
+        "first_ms": 12.02804
+      },
+      "existing_notes": "none",
+      "omit_last": "none",
+      "omit_and_miss_last": "none"
+    },
+    {
+      "case": 23,
+      "expected": "exception",
+      "messages": 3,
+      "control": {
+        "state": "none",
+        "correct": false,
+        "error": [
+          "state_mismatch"
+        ],
+        "verified_sources": 0,
+        "write_ms": 21.206955,
+        "first_ms": 12.874386
+      },
+      "treatment": {
+        "state": "exception",
+        "correct": true,
+        "error": [],
+        "verified_sources": 3,
+        "write_ms": 24.730405,
+        "first_ms": 14.730969
+      },
+      "existing_notes": "none",
+      "omit_last": "none",
+      "omit_and_miss_last": "none"
+    },
+    {
+      "case": 24,
+      "expected": "stopped",
+      "messages": 2,
+      "treatment": {
+        "state": "stopped",
+        "correct": true,
+        "error": [],
+        "verified_sources": 2,
+        "write_ms": 23.721989,
+        "first_ms": 14.453387
+      },
+      "control": {
+        "state": "none",
+        "correct": false,
+        "error": [
+          "state_mismatch"
+        ],
+        "verified_sources": 0,
+        "write_ms": 21.131562,
+        "first_ms": 11.383271
+      },
+      "existing_notes": "none",
+      "omit_last": "none",
+      "omit_and_miss_last": "none"
+    }
+  ]
+}
