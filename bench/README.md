@@ -15,16 +15,64 @@ indexes and measures each size, resuming where an earlier call stopped. The same
 ```sh
 uv sync --frozen
 uv run --frozen python bench/build_manifest.py --data DATA_DIR --check   # the datasets give the frozen plan
-uv run --frozen python bench/run_step1.py --data DATA_DIR --out RUN_DIR  # RUN_DIR outside the repository
-uv run --frozen python bench/run_step1.py --out RUN_DIR --report         # rows -> bench/results-step1/
+uv run --frozen python bench/run_step1.py --data DATA_DIR --out RUN_DIR --results NEW_DIR  # RUN_DIR outside the repository
+uv run --frozen python bench/run_step1.py --out RUN_DIR --report --results NEW_DIR_2       # rows -> a new directory
 ```
 
 `RUN_DIR` holds a throwaway installation with its own database; delete it afterwards. The run stops by itself when
 storing and indexing one size takes more than `--ingest-limit-hours` (4) or the disk has less than 2 GiB free, and
 keeps what it measured. When it stops for time, it takes one extra pass on the store as it stands and reports it
-apart as "not clean" (`partial-*`). Calling it again with a longer limit resumes the same size; the indexing time
-recorded is then the whole time since storing ended. On the PC of step 1, 10,000 distractors needed 6.4 hours of
-indexing and 100,000 was not reached, so expect the default call to stop at 10,000.
+apart as "not clean" (`partial-*`); when it stops for disk space it takes no extra pass and writes nothing more.
+Calling it again with a longer limit resumes the same size. On the PC of step 1, 10,000 distractors needed 6.4
+hours of indexing and 100,000 was not reached, so expect the default call on that commit to stop at 10,000.
+
+A later commit is measured with the same frozen plan by naming it, with a run directory and a results directory
+of its own:
+
+```sh
+uv run --frozen python bench/run_step1.py --data DATA_DIR --out RUN_DIR_2 --product-commit SHA --results bench/results-step2
+```
+
+## What protects the results
+
+- **One run directory, one run.** `RUN_DIR/run.json` records the product commit, the manifest, the mode (full or
+  pilot), the runner's procedure number and an id of its own. A call that differs in any of the first four is
+  refused, as is a directory that holds anything but a downloaded model and no `run.json`: rows and "done"
+  markers are resumed by name, so they must never be picked up under another label.
+- **The installation only grows.** `RUN_DIR/sizes.json` keeps the sizes the directory is grown through; a later
+  call may continue the list but not change it. A size that was stored but not measured before a larger one was
+  stored (an `--ingest-only` call does that) is refused rather than measured on the larger store.
+- **An extra pass is never continued.** Each stop of an unfinished size gets rows of its own (`-partial`,
+  `-partial-2`, ...), so one moment's rows are never paired with a later moment's status.
+- **Separate directories.** `--data`, `--out` and `--results` may not be the same directory or lie inside one
+  another, and `--results` may not be `bench/` or the repository.
+- **A report never replaces or removes anything.** `--results` has no default and must name a directory that
+  does not exist or is empty; a directory that holds files is refused and left as it is, whichever run wrote
+  them. The report is written into a fresh directory beside the target and renamed to it only when every file
+  exists, so a report that fails leaves nothing half-written and loses no earlier result. Reporting again means
+  naming another directory; `run.ps1` does so with a timestamp. `report-files.json` in each results directory
+  records the run it came from and the files written. `bench/results-step1` holds step 1's committed results and
+  is never written by the runner.
+
+## Procedure 2: what changed after step 1, and what that means for comparisons
+
+Step 1's rows (`results-step1/`) were measured with procedure 1 and are kept as they are. Procedure 2 differs in
+four ways; compare a procedure 2 run with step 1 with these in mind.
+
+- **The baseline searches the write probes too.** Each size's write passes store 150 real messages. Procedure 1
+  left them out of the baseline's index, so at 10,000 the baseline searched 150 fewer messages than memBrain
+  (300 fewer at 100,000); the 1,000 size was not affected. Procedure 2 adds the probes the installation holds to
+  the baseline. Step 1's 10,000 baseline figures therefore had a slightly easier task than memBrain's.
+- **The recall tool is also measured as the tool server calls it.** Arm `T` (kept) asks for recall with the
+  assistant's replies but not as a deliberate search and without notes. The plugin's tool makes a deliberate
+  search (relevance only, no preference for recent messages) and shows matching notes; the new arms `T_tool` and
+  `T_tool_replies` make exactly that call, without and with `my_replies`. Step 1 has no figures for them.
+- **Indexing time says whether it is clean.** `embed_seconds` is wall-clock time since storing ended. When a size
+  was stopped and resumed, it includes the time the run was down and the extra recall pass taken on the unfinished
+  store (step 1's 10,000: 6.4 hours, resumed once, so not a clean figure). Procedure 2 also records
+  `index_calls`, `index_wait_seconds` (time spent only waiting for indexing), `recall_passes_while_indexing` and
+  `index_time_clean`, and `tables.md` shows them.
+- **A storing that was resumed is marked** (`storing_resumed_from`): its `store_seconds` cover the last call only.
 
 ## What is frozen
 

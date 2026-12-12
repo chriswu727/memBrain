@@ -24,5 +24,8 @@ uv sync --frozen
 if ($LASTEXITCODE) { throw "uv sync failed" }
 uv run --frozen python bench/build_manifest.py --data $data --check
 if ($LASTEXITCODE) { throw "the datasets or the plan differ from bench/manifest.json" }
-uv run --frozen python bench/run_step1.py --data $data --out $RunDir
+# The run itself goes beside the datasets, never around them: the runner refuses overlapping directories.
+# Each call reports into a new directory: a report never replaces an earlier one.
+$results = Join-Path $RunDir ("results-" + (Get-Date -Format "yyyyMMdd-HHmmss"))
+uv run --frozen python bench/run_step1.py --data $data --out (Join-Path $RunDir "run") --results $results
 if ($LASTEXITCODE) { throw "the run failed" }
