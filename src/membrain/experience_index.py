@@ -5,7 +5,7 @@ Literal spans verify the words, not their interpretation. Never promote these hi
 from collections import defaultdict
 
 from . import cognition
-from .choices import choice, report, report_spans
+from .choices import attributed_request, choice, report, report_spans
 from .helpers import digest
 from .note_lineage import overruled_messages
 from .privacy import CONTACT_MARK, NUMBER_MARK, PRIVATE_MARK, SECRET_MARK, scrub
@@ -39,7 +39,7 @@ def _evidence(event, boundaries, proposal):
             or observed["producer_ref"] in ("membrain-memory-page", "archive-import")
             or scope["visibility"] != "private" or not scope.get("conversation_id")
             or scope["conversation_id"].startswith("membrain-") or not text or len(text) > MAX_REPORT
-            or text != " ".join(text.split()) or scrub(text) != text or is_command(text)
+            or text != " ".join(text.split()) or scrub(text) != text or is_command(text) or attributed_request(text)
             or any(mark in text for mark in (CONTACT_MARK, NUMBER_MARK, PRIVATE_MARK, SECRET_MARK))
             or kept_out(text, boundaries) or cognition._world(observed, text) != "real_world"):
         return None

@@ -163,11 +163,23 @@ def report_spans(text: str, proposal: dict) -> dict | None:
     return spans
 
 
+# A speaker before the pronoun can be giving advice or reporting a request.
+# The literal reader for old sourced notes has its own compatibility contract.
+_ATTRIBUTION = re.compile(r"(?:建议|推荐|要求|劝|让|叫|提醒|询问|问|请|告诉|指示|希望|鼓励|命令|教|允许|催|逼)[，, ]?我")
+_WHEN = re.compile(r"(?:(?:上个?|下个?|这|本|去|明)?(?:周|月|星期|季度|年)|[上下]午|[早晚]上|昨天|今天|明天)")
+
+
+def attributed_request(text: str) -> bool:
+    return bool(_ATTRIBUTION.search(text))
+
+
 def report(text: str) -> dict | None:
     """Propose literal quotes, never a reconstructed phrase. The caller still checks the source and its scope."""
     if not isinstance(text, str) or not (parsed := _parse(text, keep_verb=True)) or text != " ".join(text.split()):
         return None
     selected, action = parsed
+    if attributed_request(text) or _WHEN.fullmatch(selected.topic):
+        return None
     # A choice, purchase or possession alone need not mean the user actually used it.
     if selected.preference or not action or action.casefold() in (
             "chose", "choose", "picked", "went with", "opted for", "ordered", "had", "bought", "took",

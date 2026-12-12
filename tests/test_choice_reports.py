@@ -34,6 +34,7 @@ def test_actual_use_has_literal_quotes(text, purpose, action, value, mode):
     "I use Cloud for Cloud storage.",  # Ambiguous repeated quote.
     "I use  Cloud for backups.",  # The handout would have normalized whitespace.
     "I use " + "x" * 61 + " for backups.",
+    "老师建议我用铅笔。", "老师建议我改用钢笔。", "老师问我用钢笔。", "老板让我用蓝笔。", "上个月我用钢笔。",
     "我打算用铅笔来写作。",
     "我准备用铅笔。",
     "我妈妈也用铅笔。",

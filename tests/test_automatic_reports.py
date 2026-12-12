@@ -161,3 +161,17 @@ def test_a_disappearing_report_cannot_be_recreated_by_a_late_handout(brain, chan
         fresh, end = automatic_batch(brain)
         assert fresh[0]["experience"]["source"] != items[0]["experience"]["source"]
         assert submit(brain, fresh, end)["experiences_indexed"] == 1
+
+
+@database
+@pytest.mark.parametrize("explicit", [False, True])
+def test_repeated_advice_never_says_the_user_switched_tools(brain, explicit):
+    ids = [brain.say("老师建议我用铅笔。"), brain.say("老师建议我改用钢笔。", conversation="later")]
+    items, through = automatic_batch(brain)
+    if explicit:
+        for item, (action, value, mode) in zip(items, [("用", "铅笔", "use"), ("改用", "钢笔", "switch")], strict=True):
+            del item["experience"]["source"]
+            item["experience"].update(action=action, value=value, mode=mode, purpose="老师建议")
+    result = submit(brain, items, through)
+    assert result["written"] == 2 and result["experiences_indexed"] == 0
+    assert not histories(brain, ids)
