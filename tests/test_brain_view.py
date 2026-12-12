@@ -96,5 +96,9 @@ def test_the_map_shows_the_latest_recorded_recall_honestly_and_deletes_notes_lik
     assert "noteEditor" not in script and '"Edit"' not in script
     assert 'await deleteNote(id, "Note deleted.")' in script
     memory = (WEB / "memory.js").read_text(encoding="utf-8")
-    assert 'forget("events", [id], "erase_content", NOTES)' in memory[memory.index("async function deleteNote("):]
+    delete = memory.split("async function deleteNote(", 1)[1].split("\n}", 1)[0]
+    preview = delete.index("const fresh = await erasureOf(id)")
+    confirm = delete.index("if (!confirm(noteQuestion(fresh.erased_with, question)))")
+    erase = delete.index('await forget("events", [id], "erase_content", NOTES, fresh.erasure_snapshot)')
+    assert preview < confirm < erase
     assert '!brainState.demo) detail.append(noteActions(' in script
