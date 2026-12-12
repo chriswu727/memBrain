@@ -202,7 +202,10 @@ def test_status_lists_where_everything_is_and_what_runs(machine, monkeypatch):
 
 
 def test_status_in_a_terminal_is_plain_text_and_json_otherwise(machine):
-    output, status = in_terminal(machine, ["status"], [])
+    # Native libraries can emit device discovery warnings on stderr even when status succeeds.
+    # Keep stdout on the terminal and leave diagnostics on pytest's stderr.
+    with os.fdopen(os.dup(2), "wb") as diagnostics:
+        output, status = in_terminal(machine, ["status"], [], stderr=diagnostics)
     assert status == 0 and output.startswith("Service: not installed yet. ") and "{" not in output
     assert "memBrain on this computer:" in output and f"{machine.data} (none yet)" in output
     assert json.loads(machine.membrain("status").stdout)["state"] == "not_installed"
@@ -299,10 +302,12 @@ def test_uninstall_waits_until_the_agents_sessions_are_closed(machine):
     assert not machine.data.exists() and running(machine.data) == []
 
 
-def in_terminal(machine, arguments, answers):
+def in_terminal(machine, arguments, answers, *, stderr=None):
     """Run ``membrain plugin ...`` with a terminal on standard input and output, typing ``answers`` at its prompts."""
     pid, descriptor = pty.fork()
     if pid == 0:
+        if stderr is not None:
+            os.dup2(stderr.fileno(), 2)
         os.execve(sys.executable, [sys.executable, "-m", "membrain.cli", "plugin", *arguments], machine.env)
     output, pending = b"", list(answers)
     deadline = time.monotonic() + 600

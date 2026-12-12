@@ -23,7 +23,8 @@ permissions:
 jobs:
   runtime:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # The serial suite reached 90% at 60 minutes before pytest could report failures.
+    timeout-minutes: 100
     services:
       postgres:
         image: pgvector/pgvector:pg17
