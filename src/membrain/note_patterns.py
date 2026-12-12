@@ -79,6 +79,12 @@ def _choice_labels(parsed, labels):
             "stopped": "user explicitly stopped this choice, do not assume a replacement",
             "uncertain": "choices differ, ask before assuming a current choice",
         }
+        if history.get("context_only"):
+            # A shared object is a lead for review, not permission to retire every older use.
+            verb = "switched" if history["state"] == "changed" else "stopped"
+            labels[item["event_id"]] = f"user explicitly {verb} here, check the scope against the related report"
+            labels[sources[0]["note_id"]] = "related report, check whether the later change applies"
+            continue
         # Earlier support cannot strengthen the new choice. Keep every original line and ID.
         for index, ref in enumerate(sources):
             if index < history["earlier_count"]:

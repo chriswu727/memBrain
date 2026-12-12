@@ -2,6 +2,7 @@
 from collections import defaultdict
 from dataclasses import dataclass
 
+from .choice_changes import declaration
 from .choices import Choice, choice
 from .note_patterns import similar
 
@@ -62,17 +63,29 @@ class Choices:
     def __init__(self):
         self.groups = defaultdict(dict)
         self.other = defaultdict(list)
+        self.reports = defaultdict(list)
 
     def add(self, fields, sentence, places, note_id, sources, refs, eligible):
         if fields.get("about"):
             return
         scope = tuple(sorted(places))
+        if eligible and len(sources) == 1:
+            self.reports[scope].append((note_id, sentence, sources[0], refs[0]))
         parsed = choice(sentence)
         if not eligible or not parsed:
             self.other[scope].append(sentence)
             return
         key = (scope, parsed.topic.casefold())
         self.groups[key][note_id] = (parsed, sentence, sources, refs)
+
+    def changes(self, needed, limit):
+        for scope, entries in self.reports.items():
+            if len(entries) < 2 or not any(declaration(text) for _, text, _, _ in entries):
+                continue
+            ids = {key for _, _, key, _ in entries}
+            if len(needed | ids) <= limit:
+                needed.update(ids)
+                yield scope, entries
 
     def candidates(self, needed, limit):
         for (scope, topic), entries in self.groups.items():
@@ -82,7 +95,9 @@ class Choices:
             others = (other for place, other in self.groups if place == scope and other != topic)
             if any(similar(topic, other) or topic.rstrip("s") == other.rstrip("s") for other in others):
                 continue
-            if any(topic in other.casefold() or any(similar(other, s) for _, s, _, _ in entries.values())
+            if any(topic in other.casefold() or similar(topic, other)
+                   or any(similar(other, s) or (parsed.value in other and declaration(other))
+                          for parsed, s, _, _ in entries.values())
                    for other in self.other[scope]):
                 continue
             needed.update(ids)

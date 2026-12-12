@@ -211,6 +211,58 @@ def test_correction_removes_the_old_history_and_all_its_citations(brain):
 
 
 @database
+def test_unparsed_counterexample_between_two_matching_reports_prevents_reinforcement(brain):
+    save(brain, "周一给社团成员发文具，我选了钢笔。", "one")
+    save(brain, "昨天我给社团成员发的文具是铅笔。", "two")
+    save(brain, "今天给社团成员发文具我又选了钢笔。", "three")
+    assert PATTERN not in block(brain) and not histories(brain)
+
+
+@database
+@pytest.mark.parametrize("first,latest,state", [
+    ("I used a spoon to stir paint.", "I've switched from a spoon to a brush for mixing paint. It works well.", "changed"),
+    ("I used the canvas bag to carry shoes.", "I stopped using the canvas bag to carry shoes. It tore.", "stopped"),
+    ("我一直用木尺画图。", "我把画图工具从木尺换成了三角尺，方便。", "changed"),
+    ("我用木尺来画图。", "我不再用木尺来画图了。它坏了。", "stopped"),
+])
+def test_related_context_can_explain_an_explicit_change_without_retiring_an_older_note(brain, first, latest, state):
+    early = save(brain, first, "one")
+    last = save(brain, latest, "two")
+    history, = histories(brain)
+    assert history["state"] == state and history["context_only"]
+    assert history["sources"] == [early, last]
+    assert "check whether the later change applies" in block(brain)
+    assert "earlier report, not evidence" not in block(brain)
+    forget(brain, [last["event_id"]], conversation="two")
+    assert not histories(brain) and first in block(brain)
+
+
+@database
+@pytest.mark.parametrize("later", [
+    "I doubt I switched from a brush to a rag to clean shoes.",
+    "I switched from a brush to a rag to clean shoes. I switched back.",
+    "I stopped using the brush to clean shoes. Actually I still use it.",
+    "I stopped using the brush to paint a picture.",
+    "She stopped using the brush to clean shoes.",
+    "What if I stopped using the brush to clean shoes?",
+    "I stopped using the sponge to clean shoes. It tore.",
+    "I switched from a brush to a sponge for cleaning shoes. Just kidding.",
+    "I stopped using the brush to clean shoes. Only for a day.",
+])
+def test_related_words_alone_do_not_establish_a_change(brain, later):
+    save(brain, "I used a brush to clean shoes.", "one")
+    save(brain, later, "two")
+    assert not histories(brain)
+
+
+@database
+def test_a_denied_change_is_not_a_transition(brain):
+    save(brain, "我一直用木尺画图。", "one")
+    save(brain, "我没从木尺换成三角尺来画图。", "two")
+    assert not histories(brain)
+
+
+@database
 def test_no_cross_project_support_even_with_one_unscoped_source(brain):
     def message(text, project, session):
         payload = {"producer_ref": "test", "source_event_key": uid(), "source_revision": 1, "actor_ref": "user",
