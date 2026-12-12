@@ -1,7 +1,7 @@
 """Bench step 1: measure today's memBrain on the frozen benchmark at 1,000, 10,000 and 100,000 distractors.
 
-    uv run python bench/run_step1.py --data DATA_DIR --out RUN_DIR        # everything; resumes where it stopped
-    uv run python bench/run_step1.py --data DATA_DIR --out RUN_DIR --report
+    uv run python bench/run_step1.py --data DATA_DIR --out RUN_DIR --results NEW_DIR
+    uv run python bench/run_step1.py --data DATA_DIR --out RUN_DIR --report --results ANOTHER_NEW_DIR
 
 No model is called except memBrain's own embedding model, and no key is read (``*_API_KEY`` is removed from the
 environment before the service starts). ``RUN_DIR`` must be outside the repository: it holds the installation, the
@@ -25,8 +25,17 @@ from array import array
 from collections import Counter
 from pathlib import Path
 
-for _name in [name for name in os.environ if name.endswith("_API_KEY")]:
-    os.environ.pop(_name)  # Nothing here may reach a paid model, whatever the shell exported.
+
+def discard_model_keys() -> None:
+    for name in list(os.environ):
+        if name.endswith("_API_KEY"):
+            os.environ.pop(name)
+
+
+# Isolate the CLI before imports without mutating the environment of a test or report importer.
+if __name__ == "__main__":
+    discard_model_keys()
+
 
 import common  # noqa: E402
 from evidence_recall import RAW_EMBED_CHARACTERS, free_port, raw_context, shown  # noqa: E402
@@ -643,6 +652,7 @@ def write_pass(directory: Path, probes: list[dict], path: Path, tag: str) -> Non
 # Orchestration ------------------------------------------------------------------------------------------------------
 
 def run(args) -> None:
+    discard_model_keys()
     from membrain import desktop
     from membrain.local_embeddings import LocalEmbeddingProvider, download, installed
 

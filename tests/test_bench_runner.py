@@ -1,14 +1,15 @@
 """The benchmark runner's own safety: what it may delete, where it may write, and what it may resume."""
 import json
-import sys
+import os
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
 BENCH = Path(__file__).resolve().parents[1] / "bench"
-sys.path.insert(0, str(BENCH))
-run_step1 = pytest.importorskip("run_step1")
+with pytest.MonkeyPatch.context() as imports:
+    imports.syspath_prepend(str(BENCH))
+    import run_step1
 
 RUN = {"product_commit": "a" * 40, "manifest_product_commit": "b" * 40, "manifest_sha256": "c" * 64, "mode": "full",
        "procedure": run_step1.PROCEDURE}
@@ -16,6 +17,14 @@ RUN = {"product_commit": "a" * 40, "manifest_product_commit": "b" * 40, "manifes
 
 def arguments(out, results="", data=""):
     return SimpleNamespace(out=str(out), results=str(results), data=str(data))
+
+
+def test_only_a_run_disables_model_keys(monkeypatch):
+    # Simulate a separate runner environment. Never remove credentials from the test process.
+    environment = {"DUMMY_API_KEY": "synthetic", "SETTING": "preserved"}
+    monkeypatch.setattr(os, "environ", environment)
+    run_step1.discard_model_keys()
+    assert environment == {"SETTING": "preserved"}
 
 
 def test_results_must_be_named_and_hold_nothing_yet(tmp_path):
