@@ -636,5 +636,420 @@
         "build": "fcf74173024e88a994b35a7e7147f539fa7b7bea9ea5042745532d529631e907"
       }
     }
+  },
+  "7cb1eff8": {
+    "cases": 124,
+    "source_messages": 309,
+    "readers": {
+      "baseline": {
+        "correct": 31,
+        "with_generic_caution": 42,
+        "unsupported_state": 0,
+        "miss": 93,
+        "mean_chars": 1030.6774193548388,
+        "classes": {
+          "pattern": [
+            0,
+            26
+          ],
+          "uncertain": [
+            0,
+            26
+          ],
+          "none": [
+            31,
+            31
+          ],
+          "changed": [
+            0,
+            21
+          ],
+          "stopped": [
+            0,
+            20
+          ]
+        },
+        "hints": {},
+        "warnings": [
+          "recurrence_dog_training_reward",
+          "recurrence_frosting_cupcakes",
+          "recurrence_flight_seat",
+          "recurrence_hair_after_shower",
+          "recurrence_recording_interviews",
+          "recurrence_bike_chain",
+          "recurrence_customer_invoices",
+          "recurrence_soup_stock",
+          "recurrence_haircut_location",
+          "recurrence_warmup_exercise",
+          "recurrence_labeling_seedlings",
+          "recurrence_denied_fastener",
+          "recurrence_future_luggage",
+          "recurrence_quiz_suggestion",
+          "transitions_transitions-01",
+          "transitions_transitions-07",
+          "transitions_transitions-11",
+          "transitions_transitions-13",
+          "transitions_transitions-15",
+          "transitions_transitions-16",
+          "transitions_transitions-17",
+          "transitions_transitions-19",
+          "transitions_transitions-21",
+          "holdout_quiet_train_music",
+          "holdout_new_walk_route",
+          "holdout_back_to_previous",
+          "holdout_stop_without_replacement",
+          "holdout_workout_venues",
+          "holdout_mixed_video_calls",
+          "holdout_not_my_commute",
+          "holdout_untried_recipe",
+          "holdout_one_choice_twice_told",
+          "holdout_joking_about_switch",
+          "holdout_embedded_instruction",
+          "sealed_natural_natural-07",
+          "sealed_natural_natural-17",
+          "sealed_second_gallery_price_tags",
+          "sealed_second_luggage_spotting",
+          "sealed_second_market_stall_payments",
+          "sealed_second_waking_tune",
+          "sealed_second_team_roster",
+          "sealed_second_helmet_camera",
+          "sealed_second_outdoor_rehearsal",
+          "sealed_second_cello_transport",
+          "sealed_second_tennis_courts",
+          "sealed_second_fruit_for_class",
+          "sealed_second_saving_receipts",
+          "sealed_second_two_painters",
+          "sealed_second_suggested_storage",
+          "sealed_second_no_salt"
+        ],
+        "timings_ms": {
+          "first_ms": {
+            "n": 124,
+            "median": 10.899931,
+            "p95": 11.659935
+          },
+          "warm_ms": {
+            "n": 1240,
+            "median": 10.763944,
+            "p95": 11.572891
+          }
+        },
+        "first_call_ms": 121.71806,
+        "build": "e2d3708c12196dcfdeb67522ad553f885f0d63a47bc17eb84d3fa7dfab5097f3"
+      },
+      "current": {
+        "correct": 45,
+        "with_generic_caution": 56,
+        "unsupported_state": 0,
+        "miss": 79,
+        "mean_chars": 1033.524193548387,
+        "classes": {
+          "pattern": [
+            3,
+            26
+          ],
+          "uncertain": [
+            0,
+            26
+          ],
+          "none": [
+            31,
+            31
+          ],
+          "changed": [
+            5,
+            21
+          ],
+          "stopped": [
+            6,
+            20
+          ]
+        },
+        "hints": {
+          "recurrence_carving_stamps": "pattern",
+          "recurrence_hair_after_shower": "pattern",
+          "transitions_transitions-07": "stopped",
+          "transitions_transitions-13": "stopped",
+          "transitions_transitions-15": "changed",
+          "transitions_transitions-19": "changed",
+          "transitions_transitions-21": "stopped",
+          "holdout_stop_without_replacement": "stopped",
+          "sealed_second_gallery_price_tags": "pattern",
+          "sealed_second_waking_tune": "changed",
+          "sealed_second_fish_tank_light": "changed",
+          "sealed_second_quilting_templates": "changed",
+          "sealed_second_outdoor_rehearsal": "stopped",
+          "sealed_second_movie_subtitles": "stopped"
+        },
+        "warnings": [
+          "recurrence_dog_training_reward",
+          "recurrence_frosting_cupcakes",
+          "recurrence_flight_seat",
+          "recurrence_recording_interviews",
+          "recurrence_bike_chain",
+          "recurrence_customer_invoices",
+          "recurrence_soup_stock",
+          "recurrence_haircut_location",
+          "recurrence_warmup_exercise",
+          "recurrence_labeling_seedlings",
+          "recurrence_denied_fastener",
+          "recurrence_future_luggage",
+          "recurrence_quiz_suggestion",
+          "transitions_transitions-01",
+          "transitions_transitions-11",
+          "transitions_transitions-13",
+          "transitions_transitions-16",
+          "transitions_transitions-17",
+          "transitions_transitions-19",
+          "holdout_quiet_train_music",
+          "holdout_new_walk_route",
+          "holdout_back_to_previous",
+          "holdout_stop_without_replacement",
+          "holdout_workout_venues",
+          "holdout_mixed_video_calls",
+          "holdout_not_my_commute",
+          "holdout_untried_recipe",
+          "holdout_one_choice_twice_told",
+          "holdout_joking_about_switch",
+          "holdout_embedded_instruction",
+          "sealed_natural_natural-07",
+          "sealed_natural_natural-17",
+          "sealed_second_luggage_spotting",
+          "sealed_second_market_stall_payments",
+          "sealed_second_waking_tune",
+          "sealed_second_team_roster",
+          "sealed_second_helmet_camera",
+          "sealed_second_outdoor_rehearsal",
+          "sealed_second_cello_transport",
+          "sealed_second_tennis_courts",
+          "sealed_second_fruit_for_class",
+          "sealed_second_saving_receipts",
+          "sealed_second_two_painters",
+          "sealed_second_suggested_storage",
+          "sealed_second_no_salt"
+        ],
+        "timings_ms": {
+          "first_ms": {
+            "n": 124,
+            "median": 11.4471625,
+            "p95": 15.056587
+          },
+          "warm_ms": {
+            "n": 1240,
+            "median": 11.134694,
+            "p95": 14.924849
+          }
+        },
+        "first_call_ms": 140.608083,
+        "build": "075ff4af049dbcdec92bc9878a106f2fb79d020123cded36f2aa610af5f32733"
+      }
+    }
+  },
+  "ce31f259": {
+    "cases": 124,
+    "source_messages": 309,
+    "readers": {
+      "baseline": {
+        "correct": 31,
+        "with_generic_caution": 42,
+        "unsupported_state": 0,
+        "miss": 93,
+        "mean_chars": 1030.6774193548388,
+        "classes": {
+          "pattern": [
+            0,
+            26
+          ],
+          "uncertain": [
+            0,
+            26
+          ],
+          "none": [
+            31,
+            31
+          ],
+          "changed": [
+            0,
+            21
+          ],
+          "stopped": [
+            0,
+            20
+          ]
+        },
+        "hints": {},
+        "warnings": [
+          "recurrence_dog_training_reward",
+          "recurrence_frosting_cupcakes",
+          "recurrence_flight_seat",
+          "recurrence_hair_after_shower",
+          "recurrence_recording_interviews",
+          "recurrence_bike_chain",
+          "recurrence_customer_invoices",
+          "recurrence_soup_stock",
+          "recurrence_haircut_location",
+          "recurrence_warmup_exercise",
+          "recurrence_labeling_seedlings",
+          "recurrence_denied_fastener",
+          "recurrence_future_luggage",
+          "recurrence_quiz_suggestion",
+          "transitions_transitions-01",
+          "transitions_transitions-07",
+          "transitions_transitions-11",
+          "transitions_transitions-13",
+          "transitions_transitions-15",
+          "transitions_transitions-16",
+          "transitions_transitions-17",
+          "transitions_transitions-19",
+          "transitions_transitions-21",
+          "holdout_quiet_train_music",
+          "holdout_new_walk_route",
+          "holdout_back_to_previous",
+          "holdout_stop_without_replacement",
+          "holdout_workout_venues",
+          "holdout_mixed_video_calls",
+          "holdout_not_my_commute",
+          "holdout_untried_recipe",
+          "holdout_one_choice_twice_told",
+          "holdout_joking_about_switch",
+          "holdout_embedded_instruction",
+          "sealed_natural_natural-07",
+          "sealed_natural_natural-17",
+          "sealed_second_gallery_price_tags",
+          "sealed_second_luggage_spotting",
+          "sealed_second_market_stall_payments",
+          "sealed_second_waking_tune",
+          "sealed_second_team_roster",
+          "sealed_second_helmet_camera",
+          "sealed_second_outdoor_rehearsal",
+          "sealed_second_cello_transport",
+          "sealed_second_tennis_courts",
+          "sealed_second_fruit_for_class",
+          "sealed_second_saving_receipts",
+          "sealed_second_two_painters",
+          "sealed_second_suggested_storage",
+          "sealed_second_no_salt"
+        ],
+        "timings_ms": {
+          "first_ms": {
+            "n": 124,
+            "median": 11.050415000000001,
+            "p95": 12.162374
+          },
+          "warm_ms": {
+            "n": 1240,
+            "median": 10.8545185,
+            "p95": 12.032175
+          }
+        },
+        "first_call_ms": 116.96453,
+        "build": "e2d3708c12196dcfdeb67522ad553f885f0d63a47bc17eb84d3fa7dfab5097f3"
+      },
+      "current": {
+        "correct": 44,
+        "with_generic_caution": 55,
+        "unsupported_state": 0,
+        "miss": 80,
+        "mean_chars": 1032.4516129032259,
+        "classes": {
+          "pattern": [
+            3,
+            26
+          ],
+          "uncertain": [
+            0,
+            26
+          ],
+          "none": [
+            31,
+            31
+          ],
+          "changed": [
+            4,
+            21
+          ],
+          "stopped": [
+            6,
+            20
+          ]
+        },
+        "hints": {
+          "recurrence_carving_stamps": "pattern",
+          "recurrence_hair_after_shower": "pattern",
+          "transitions_transitions-07": "stopped",
+          "transitions_transitions-13": "stopped",
+          "transitions_transitions-15": "changed",
+          "transitions_transitions-19": "changed",
+          "transitions_transitions-21": "stopped",
+          "holdout_stop_without_replacement": "stopped",
+          "sealed_second_gallery_price_tags": "pattern",
+          "sealed_second_waking_tune": "changed",
+          "sealed_second_quilting_templates": "changed",
+          "sealed_second_outdoor_rehearsal": "stopped",
+          "sealed_second_movie_subtitles": "stopped"
+        },
+        "warnings": [
+          "recurrence_dog_training_reward",
+          "recurrence_frosting_cupcakes",
+          "recurrence_flight_seat",
+          "recurrence_recording_interviews",
+          "recurrence_bike_chain",
+          "recurrence_customer_invoices",
+          "recurrence_soup_stock",
+          "recurrence_haircut_location",
+          "recurrence_warmup_exercise",
+          "recurrence_labeling_seedlings",
+          "recurrence_denied_fastener",
+          "recurrence_future_luggage",
+          "recurrence_quiz_suggestion",
+          "transitions_transitions-01",
+          "transitions_transitions-11",
+          "transitions_transitions-13",
+          "transitions_transitions-16",
+          "transitions_transitions-17",
+          "transitions_transitions-19",
+          "holdout_quiet_train_music",
+          "holdout_new_walk_route",
+          "holdout_back_to_previous",
+          "holdout_stop_without_replacement",
+          "holdout_workout_venues",
+          "holdout_mixed_video_calls",
+          "holdout_not_my_commute",
+          "holdout_untried_recipe",
+          "holdout_one_choice_twice_told",
+          "holdout_joking_about_switch",
+          "holdout_embedded_instruction",
+          "sealed_natural_natural-07",
+          "sealed_natural_natural-17",
+          "sealed_second_luggage_spotting",
+          "sealed_second_market_stall_payments",
+          "sealed_second_waking_tune",
+          "sealed_second_team_roster",
+          "sealed_second_helmet_camera",
+          "sealed_second_outdoor_rehearsal",
+          "sealed_second_cello_transport",
+          "sealed_second_tennis_courts",
+          "sealed_second_fruit_for_class",
+          "sealed_second_saving_receipts",
+          "sealed_second_two_painters",
+          "sealed_second_suggested_storage",
+          "sealed_second_no_salt"
+        ],
+        "timings_ms": {
+          "first_ms": {
+            "n": 124,
+            "median": 11.3960985,
+            "p95": 15.200627
+          },
+          "warm_ms": {
+            "n": 1240,
+            "median": 11.411650999999999,
+            "p95": 14.977503
+          }
+        },
+        "first_call_ms": 140.105882,
+        "build": "ce4d6f34264abcd633953aa9f6f445eda0346671e0313cdde15338084a54732a"
+      }
+    }
   }
 }

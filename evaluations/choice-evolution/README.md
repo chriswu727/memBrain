@@ -4,7 +4,7 @@ A paired, model-free test of what a host **explicitly tells the reader** about e
 
 ## Design
 
-Independent test writers produced short synthetic English and Chinese user reports, one conversation per turn. The implementation did not see a new set until its candidate was frozen. A simulated host wrote one verbatim routine note citing each message. Both readers used the same 124 synthetic brains in embedded PostgreSQL, containing 309 original user messages and their 309 notes. No model, embedding service, network provider or existing user profile was involved. The readers were baseline `3673be61` and runtime `4e37d4f1`.
+Independent test writers produced short synthetic English and Chinese user reports, one conversation per turn. The implementation did not see a new set until its candidate was frozen. A simulated host wrote one verbatim routine note citing each message. Both readers used the same 124 synthetic brains in embedded PostgreSQL, containing 309 original user messages and their 309 notes. No model, embedding service, network provider or existing user profile was involved. The readers were baseline `3673be61` and runtime `ce31f259`.
 
 The scorer checks the returned original messages and the presence of every note and source in the listing, then reads the hints on the rendered lines. A correct positive requires the expected state, at least two distinct linked messages with correct note IDs, and the expected literal value on the anchor turn when applicable. The value check is substring based. Both readers showed all the originals through their notes. Ordinary unannotated text can still let a human or a model infer a change. A missed hint does **not** imply a wrong downstream answer.
 
@@ -17,7 +17,7 @@ The scorer checks the returned original messages and the presence of every note 
 | Repetition markers | 24 | 8 | 10 | 0 |
 | Total | 124 | 31 | 44 | 0 |
 
-Only the last row of cases was unseen by the final implementation. The other 100 are regression cases. The 31 correct baseline cases all required abstention. The candidate retained those 31 and matched 2/26 patterns, 5/21 switches, 6/20 stops and 0/26 unresolved alternatives. It abstained on the other 80 positive cases. Giving either reader credit for a generic wording caution on an unresolved choice raises the comparison from 31 vs 44 to 42 vs 55. The sample is too small to infer that incorrect hints cannot occur.
+The last set was unseen when `4e37d4f1` first ran it. All 124 are regression cases for the final reviewed reader. The 31 correct baseline cases all required abstention. The candidate retained those 31 and matched 3/26 patterns, 4/21 switches, 6/20 stops and 0/26 unresolved alternatives. It abstained on the other 80 positive cases. Giving either reader credit for a generic wording caution on an unresolved choice raises the comparison from 31 vs 44 to 42 vs 55. The sample is too small to infer that incorrect hints cannot occur.
 
 ## What failed along the way
 
@@ -25,6 +25,8 @@ Only the last row of cases was unseen by the final implementation. The other 100
 * `bb8b0c1f` on 50 new cases tied at 10. It reinforced bananas despite a report of oranges in between. The missing middle report had a different word order. The fix vetoes reinforcement when other notes may qualify the purpose. This case now elicits abstention, still short of the requested uncertainty signal.
 * `2bbea353` on 24 new change cases scored 11 vs 6. Five new correct hints concerned explicit switches or stops. On its 100-case replay the score was 34 vs 23.
 * `4e37d4f1` on the last 24 new cases scored 10 vs 8. One useful case linked two reports of choosing the same material to carve stamps. No positive case in the freer 20-case set received an explicit state.
+
+Independent review then found that avoiding a tool could be mistaken for using it again. `7cb1eff8` requires an affirmative action and matched 45/124 on replay. Review also identified future intentions and third-party beliefs. With those guards `ce31f259` matched 44/124. It abstained on a genuine switch followed by a statement of future use. The review counterexamples are separate regression tests in `tests/test_choice_evolution.py`. None of the replays constitute new blind tests.
 
 [Results](results.json) retain per-run runtime identities, aggregate counts, individual emitted hints, warnings and timings. In [cases.json](cases.json) the prefixes `holdout_`, `sealed_`, `transitions_` and `recurrence_` identify the four rounds. Older run IDs predate the corresponding prefix.
 
@@ -34,12 +36,12 @@ Same WSL machine, Linux filesystem, Python 3.12, embedded PostgreSQL, semantic r
 
 | Per reader | Baseline | Candidate |
 | --- | ---: | ---: |
-| First call in the reader process, ms | 117.22 | 144.79 |
-| First read of each case, median / p95 ms (124) | 8.72 / 9.54 | 9.03 / 12.78 |
-| Warm median / p95 ms (1,240) | 8.57 / 9.30 | 8.89 / 12.50 |
-| Mean rendered characters | 1,030.7 | 1,034.2 |
+| First call in the reader process, ms | 116.96 | 140.11 |
+| First read of each case, median / p95 ms (124) | 11.05 / 12.16 | 11.40 / 15.20 |
+| Warm median / p95 ms (1,240) | 10.85 / 12.03 | 11.41 / 14.98 |
+| Mean rendered characters | 1,030.7 | 1,032.5 |
 
-The extra evidence checks have a measurable tail cost. Warm p95 rose about 3.2 ms. This is a latency regression in this path. These figures say nothing about end-to-end chat latency.
+The extra evidence checks have a measurable tail cost. Warm p95 rose about 2.95 ms. This is a latency regression in this path. These figures say nothing about end-to-end chat latency.
 
 ## Reproduce the final comparison
 
