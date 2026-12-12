@@ -50,7 +50,17 @@ class SourceMessagesRead(RuntimeBody):
     messages: Annotated[list[NoteSource], Field(min_length=1, max_length=64)]
 
 
+class ExperienceProposal(RuntimeBody):
+    purpose: Annotated[str, Field(min_length=1, max_length=60)]
+    action: Annotated[str, Field(min_length=1, max_length=60)]
+    value: Annotated[str, Field(min_length=1, max_length=60)]
+    mode: Literal["use", "switch", "stop", "exception"]
+    recording_revision: RuntimeCounter
+    scope_generation: RuntimeCounter
+
+
 class MessageCueItem(RuntimeBody):
+    experience: ExperienceProposal | None = None
     event_id: RuntimeIdentifier | None = None
     sequence: RuntimeRevision | None = None
     producer_ref: RuntimeIdentifier | None = None
@@ -427,12 +437,13 @@ def create_app(settings: Settings | None = None, service=None, jobs=None, *, aft
     def timeline(brain_id: str, role: list[str] = Query(default=["user"]), max_characters: int = 8000,
                  max_item_characters: int = 1500, limit: int = 200, exclude_conversation: str | None = None,
                  event_id: list[str] = Query(default=[]), conversation_id: str | None = None,
-                 before_sequence: int | None = None, erasure: bool = False,
+                 before_sequence: int | None = None, erasure: bool = False, experiences: bool = False,
                  principal: Principal = Depends(authenticate)):
         return service.timeline(principal, brain_id, roles=role, max_characters=max_characters,
                                 max_item_characters=max_item_characters, limit=limit,
                                 exclude_conversation=exclude_conversation, event_ids=event_id or None,
-                                conversation_id=conversation_id, before_sequence=before_sequence, erasure=erasure)
+                                conversation_id=conversation_id, before_sequence=before_sequence, erasure=erasure,
+                                experiences=experiences)
 
     from .memory_map import RecallTraces
 

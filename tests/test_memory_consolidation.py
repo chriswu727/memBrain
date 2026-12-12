@@ -203,3 +203,53 @@ def test_two_pending_notes_gain_support_after_recording_and_lose_it_on_correctio
             desktop.stop(directory)
         except desktop.DesktopError:
             pass
+
+
+def test_consolidating_original_reports_shows_a_tentative_pattern_then_a_conflict(tmp_path):
+    directory = tmp_path / "brain"
+    first = "I used charcoal for figure drawing."
+    second = "For figure drawing I used charcoal again."
+    third = "I used chalk for figure drawing."
+    proposal = {"purpose": "figure drawing", "action": "used", "value": "charcoal", "mode": "use"}
+
+    def consolidate(server, *values):
+        batch = _call(server, "memory_consolidate", {})
+        assert "experience" in batch["instructions"] and "experience_review" not in batch
+        entries = [{"id": msg["id"], "cues": ["art supplies"],
+                    "experience": {**proposal, "value": value, "scope_generation": -1}}
+                   for msg, value in zip(batch["messages"], values, strict=True)]
+        return _call(server, "memory_consolidate", {"cues": entries})
+
+    query = {"query": "figure drawing"}
+    try:
+        host.start(directory)
+        with host.ready_client(directory) as client:
+            server = create_server(client, directory=directory)
+            for i, text in enumerate((first, second, "I signed up for a pottery class.")):
+                _turn(directory, f"session-{i}", text, "Thanks.", str(i))
+            saved = consolidate(server, "charcoal", "charcoal", "x" * 61)
+            assert saved["indexed"] == 3 and saved["experiences_indexed"] == 2, saved
+            context = _call(server, "memory_recall", query)["context"]
+            assert first in context and second in context and "repeated use" in context, context
+            assert "Current choice unconfirmed" in context and "[E1 · " in context and "[E2 · " in context
+            raw = _call(server, "memory_recall", {**query, "with_ids": True})
+            assert raw["records"] and "repeated use" not in str(raw)
+            assert "repeated use" not in host.recall_context(client, query["query"], notes=True)
+            limited = host.recall_context(client, query["query"], notes=True, deliberate=True, limit=len(context) - 1)
+            assert len(limited) < len(context) and "repeated use" not in limited and "[E1 · " not in limited
+        desktop.stop(directory)
+        host.start(directory)
+        with host.ready_client(directory) as client:
+            server = create_server(client, directory=directory)
+            assert "repeated use" in _call(server, "memory_recall", query)["context"]
+            _turn(directory, "session-3", third, "Thanks.", "3")
+            pending = _call(server, "memory_recall", query)["context"]
+            assert third in pending and "repeated use" not in pending
+            assert consolidate(server, "chalk")["experiences_indexed"] == 1
+            context = _call(server, "memory_recall", query)["context"]
+            assert third in context and "differing choices" in context and "repeated use" not in context, context
+    finally:
+        try:
+            desktop.stop(directory)
+        except desktop.DesktopError:
+            pass

@@ -150,11 +150,11 @@ def superseded(conn, params, message_ids) -> dict[str, dict]:
     return found
 
 
-def overruled_messages(service, conn, principal, brain, message_ids) -> set[str]:
+def overruled_messages(service, conn, principal, brain, message_ids, *, note_overrides=None) -> set[str]:
     """Whole-message inferences must respect both note replacements and corrections of individual spans."""
     ids = sorted(set(message_ids))
     params = service._params(principal, brain["id"])
-    blocked = set(superseded(conn, params, ids))
+    blocked = set(superseded(conn, params, ids) if note_overrides is None else note_overrides)
     corrected = {(ref["event_id"], ref["event_revision"], ref["source_content_sha256"])
                  for ref in service._superseded_evidence(conn, principal, brain, ids)}
     if corrected:

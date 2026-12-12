@@ -1561,7 +1561,7 @@ class MemoryService:
 
     def timeline(self, principal, brain_id, *, roles=("user",), max_characters=8000, max_item_characters=1500,
                  limit=200, exclude_conversation=None, event_ids=None, conversation_id=None, before_sequence=None,
-                 erasure=False):
+                 erasure=False, experiences=False):
         """Original messages, newest first, within a character budget.
 
         Deleted, suppressed, retired and superseded records are excluded. ``complete`` is true only when every
@@ -1570,6 +1570,8 @@ class MemoryService:
         ``conversation_id`` to one conversation. With ``erasure`` each item carries ``erased_with``: what deleting it
         alone would erase as well (``erasure.erased_with``), for a question asked before deleting it.
         """
+        if type(experiences) is not bool:
+            raise DomainError("validation_failed", "experiences must be a boolean.")
         if type(erasure) is not bool:
             raise DomainError("validation_failed", "erasure must be a boolean.")
         if before_sequence is not None and (type(before_sequence) is not int or not 1 <= before_sequence <= 2**63 - 1):
@@ -1634,6 +1636,11 @@ class MemoryService:
                              and {"assistant", "user"}.issubset(roles))
                 statement_matches, histories = statement_sources(
                     self, conn, principal, brain, rows[:limit], lineage, full_page=full_page)
+            experience_histories = []
+            if experiences and event_ids and not erasure and len(rows) <= limit:
+                from .experience_index import histories as experience_groups
+
+                experience_histories = experience_groups(self, conn, principal, brain, rows, overruled)
             if erasure:
                 from .erasure import erased_with
 
@@ -1681,6 +1688,8 @@ class MemoryService:
                     item["statement_sources"] = evidence
         result = {"items": items, "complete": complete, "characters": used,
                   "next_before_sequence": items[-1]["sequence"] if items and not complete else None}
+        if experience_histories and complete:
+            result["experience_histories"] = experience_histories
         if erasure:
             result["erasure_snapshot"] = {"expected_scope_generation": brain["scope_generation"],
                                           "expected_durable_sequence": brain["durable_sequence"]}

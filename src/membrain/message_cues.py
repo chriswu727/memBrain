@@ -88,6 +88,8 @@ def write(service, principal, brain_id, items, *, model_version=None, reviewed_t
     if model_version is not None and (not isinstance(model_version, str) or not 1 <= len(model_version) <= 200):
         raise DomainError("validation_failed", "A model version must contain 1 to 200 characters.")
     by_event, by_source, by_sequence = {}, {}, {}
+    requested = any(isinstance(item, dict) and "experience" in item for item in items)
+    proposals = {}
     for item in items:
         if not isinstance(item, dict):
             raise DomainError("validation_failed", "Each item names one message and its cues.")
@@ -96,7 +98,13 @@ def write(service, principal, brain_id, items, *, model_version=None, reviewed_t
         if isinstance(event_id, str) and event_id:
             by_event[event_id] = text
         elif type(item.get("sequence")) is int and 0 < item["sequence"] < 2**63:
-            by_sequence[item["sequence"]] = text
+            seq = item["sequence"]
+            if seq in by_sequence:
+                proposals.pop(seq, None)  # An ambiguous identity is never evidence.
+            elif (reviewed is not None and seq <= reviewed and text and not producer and not key
+                  and isinstance(item.get("experience"), dict)):
+                proposals[seq] = item["experience"]
+            by_sequence[seq] = text
         elif isinstance(producer, str) and producer and isinstance(key, str) and key:
             by_source[(producer, key)] = text
         else:
@@ -131,10 +139,15 @@ def write(service, principal, brain_id, items, *, model_version=None, reviewed_t
                 found[row["id"]] = (row["revision"], by_source[(row["producer_ref"], row["source_key"])])
     keep = {event: value for event, value in found.items() if value[1] is not None}
     embedded = _vectors(service, [text for _, text in keep.values()]) if keep else None
-    written = 0
+    written = indexed = 0
     with service.database.transaction(principal) as conn:
         brain = service._brain(conn, principal, brain_id)
         require_recording(brain)
+        if proposals:
+            cursor = conn.execute(
+                "SELECT reviewed_through_sequence FROM memory_cue_progress "
+                "WHERE tenant_id=%s AND owner_id=%s AND brain_id=%s", params).fetchone()
+            previous = cursor["reviewed_through_sequence"] if cursor else 0
         if reviewed is not None:
             if reviewed > brain["durable_sequence"]:
                 raise DomainError("validation_failed", "The reviewed sequence is beyond the recorded messages.")
@@ -146,31 +159,46 @@ def write(service, principal, brain_id, items, *, model_version=None, reviewed_t
         # A note can be corrected after the host read its batch, even while cue vectors are computed.
         # Check under the write lock. A stale batch must neither overwrite nor clear an earlier cue.
         overruled = overruled_messages(service, conn, principal, brain, found)
+        experiences = {}
+        if proposals and not (by_source or by_event):
+            from .experience_index import prepare
+
+            experiences = prepare(service, conn, principal, brain, proposals, set(keep) - overruled, previous)
         clear = [event for event in found if event not in keep and (reviewed is None or event not in overruled)]
         if clear:
             conn.execute("DELETE FROM memory_message_cues WHERE tenant_id=%s AND owner_id=%s AND brain_id=%s "
+                         "AND (experience IS NULL OR %s) "
                          "AND (event_id,event_revision) IN (SELECT * FROM unnest(%s::text[],%s::bigint[]))",
-                         (*params, clear, [found[event][0] for event in clear]))
+                         (*params, reviewed is None, clear, [found[event][0] for event in clear]))
         for index, (event, (revision, text)) in enumerate(keep.items()):
             if event in overruled:
                 continue  # Keep the vector index aligned with the original batch.
             space, vector = (embedded[0], embedded[1][index]) if embedded else (None, None)
-            written += conn.execute(
+            # A replay cannot replace an accepted interpretation. Reindexing cues alone
+            # does not change the meaning or add a vote to the original observation.
+            experience = experiences.get(event)
+            affected = conn.execute(
                 "INSERT INTO memory_message_cues(tenant_id,owner_id,brain_id,event_id,event_revision,cue_text,"
-                "rule_version,model_version,embedding,embedding_model,embedding_model_version) "
-                "SELECT %s,%s,%s,e.id,e.revision,%s,%s,%s,%s::vector,%s,%s FROM memory_events e "
+                "rule_version,model_version,embedding,embedding_model,embedding_model_version,experience) "
+                "SELECT %s,%s,%s,e.id,e.revision,%s,%s,%s,%s::vector,%s,%s,%s::jsonb FROM memory_events e "
                 "WHERE e.tenant_id=%s AND e.owner_id=%s AND e.brain_id=%s AND e.id=%s AND e.revision=%s "
                 "AND e.is_current AND NOT e.deleted AND NOT e.suppressed AND NOT e.retired AND e.document IS NOT NULL "
                 "ON CONFLICT (tenant_id,brain_id,event_id) DO UPDATE SET event_revision=EXCLUDED.event_revision,"
                 "cue_text=EXCLUDED.cue_text,rule_version=EXCLUDED.rule_version,model_version=EXCLUDED.model_version,"
                 "embedding=EXCLUDED.embedding,embedding_model=EXCLUDED.embedding_model,"
-                "embedding_model_version=EXCLUDED.embedding_model_version,created_at=clock_timestamp()",
+                "embedding_model_version=EXCLUDED.embedding_model_version,created_at=clock_timestamp(),"
+                "experience=CASE WHEN memory_message_cues.event_revision=EXCLUDED.event_revision "
+                "THEN COALESCE(EXCLUDED.experience,memory_message_cues.experience) ELSE EXCLUDED.experience END",
                 (*params, text, RULE_VERSION, model_version,
                  json.dumps(vector) if vector is not None else None,
                  space.model if space else None, space.model_version if space else None,
-                 *params, event, revision),
+                 json.dumps(experience) if experience else None, *params, event, revision),
             ).rowcount
-    return {"written": written, "skipped": len(by_event) + len(by_source) + len(by_sequence) - written,
+            written += affected
+            if experience:
+                indexed += affected
+    return {**({"experiences_indexed": indexed} if requested else {}),
+            "written": written, "skipped": len(by_event) + len(by_source) + len(by_sequence) - written,
             "embedded": written if embedded else 0, **({} if reviewed is None else {"reviewed_through_sequence": reviewed})}
 
 
@@ -230,7 +258,12 @@ def pending(service, principal, brain_id, *, limit=20, max_characters=6000, item
         if ends and ends[-1] >= BOUNDARY_MINIMUM:
             items = items[:ends[-1]]
     through = items[-1]["sequence"] if items else None
-    return {"items": [item for item in items if item["event_id"] not in overruled],
+    review = {}
+    if whole_conversations and items:
+        from .experience_index import review_token
+
+        review["experience_review"] = review_token(brain)
+    return {**review, "items": [item for item in items if item["event_id"] not in overruled],
             "through_sequence": through, "remaining": remaining, "recording_paused": False}
 
 

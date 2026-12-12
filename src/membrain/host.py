@@ -146,6 +146,26 @@ def consolidation_notice(client, tools: dict | None = TOOL_NAMES) -> str:
 
 
 CONSOLIDATION_PAUSED = "Recording is paused. Resume before consolidating memory."
+EXPERIENCE_INSTRUCTIONS = (
+    ' Also give category cues for clear first-person reports of actual use, even one-off experiences. '
+    'For these entries optionally add "experience": {"purpose": "...", "action": "...", "value": "...", '
+    '"mode": "use"}. Quote the purpose, action and choice verbatim from the same sentence. '
+    'Each must occur exactly once in the message, without overlap, in at most '
+    '60 characters. Use mode "use" for actual use, "switch" for an explicit change (value is the new choice), '
+    '"stop" for explicitly stopping, or "exception" for an explicit one-off exception. Omit guesses, third '
+    'parties, plans, hypotheticals and reported speech.')
+
+
+def _experience_proposal(entry, item, batch):
+    """Only the server's snapshot from this handout can authorize a proposal. It verifies the quotes on write."""
+    proposal = entry.get("experience")
+    if (not batch or not isinstance(proposal, dict) or "experience_review" not in batch
+            or entry["id"] not in batch.get("ids", ()) or not any(cue.strip() for cue in item["cues"])):
+        return
+    fields = {key: proposal.get(key) for key in ("purpose", "action", "value", "mode")}
+    if (all(isinstance(value, str) and value.strip() and len(value) <= 60 for value in fields.values())
+            and fields["mode"] in ("use", "switch", "stop", "exception")):
+        item["experience"] = {**fields, **batch["experience_review"]}
 
 
 def consolidate(client, cues=None, reviewed_through=None, *, handed_out: dict | None = None) -> dict:
@@ -162,6 +182,8 @@ def consolidate(client, cues=None, reviewed_through=None, *, handed_out: dict | 
     stateless = handed_out is None
     try:
         if cues is None and reviewed_through is None:
+            if not stateless:
+                handed_out.pop("experience_review", None)
             offered = consolidation_batch(client)
             if offered.get("recording_paused"):
                 return {"error": CONSOLIDATION_PAUSED}
@@ -178,10 +200,17 @@ def consolidate(client, cues=None, reviewed_through=None, *, handed_out: dict | 
                                            "given here.")
                 result["reviewed_through"] = through
             else:
-                handed_out["through"] = through
-                handed_out["ids"] = {item["sequence"] for item in offered["messages"]}
+                batch = {"through": through, "ids": {item["sequence"] for item in offered["messages"]}}
+                review = offered.get("experience_review")
+                keys = ("recording_revision", "scope_generation")
+                if isinstance(review, dict) and all(type(review.get(key)) is int for key in keys):
+                    batch["experience_review"] = {key: review[key] for key in keys}
+                    result["instructions"] += EXPERIENCE_INSTRUCTIONS
+                handed_out.clear()
+                handed_out.update(batch)
             return result
-        through = None if stateless else handed_out.get("through")
+        batch = {} if stateless else handed_out.copy()
+        through = batch.get("through")
         if through is None:
             if type(reviewed_through) is not int:
                 return {"error": "Pass reviewed_through exactly as the batch you received gives it; call this tool "
@@ -195,15 +224,18 @@ def consolidate(client, cues=None, reviewed_through=None, *, handed_out: dict | 
             if (not isinstance(entry, dict) or type(entry.get("id")) is not int
                     or not isinstance(entry.get("cues"), list)):
                 return {"error": "Each entry needs the message id from the batch and a list of cue phrases."}
-            if entry["id"] > through or (not stateless and entry["id"] not in handed_out.get("ids", {entry["id"]})):
+            if entry["id"] > through or (not stateless and entry["id"] not in batch.get("ids", {entry["id"]})):
                 # Also refuses a message the batch left out because it is about a boundary topic.
                 return {"error": "A message id is not in the batch; use the ids of the batch you received."}
-            items.append({"sequence": entry["id"], "cues": [cue for cue in entry["cues"] if isinstance(cue, str)]})
+            item = {"sequence": entry["id"], "cues": [cue for cue in entry["cues"] if isinstance(cue, str)]}
+            _experience_proposal(entry, item, batch)
+            items.append(item)
         result = client.write_message_cues(items, model_version="host-agent", reviewed_through_sequence=through)
-        if not stateless:
+        if not stateless and handed_out == batch:
             handed_out.clear()
         left = client.pending_message_cues(limit=1)
         return {"indexed": result["written"], "skipped": result["skipped"], "remaining": left["remaining"],
+                **({"experiences_indexed": result["experiences_indexed"]} if "experiences_indexed" in result else {}),
                 # A host ended a turn with only "Memory's updated.": its answer to the user had stayed unwritten, so
                 # this asks for the reply first. A host that had written its answer then paused recording on its own
                 # (2026-11-16): nothing told it that it was finished. A host that had answered before calling wrote
@@ -2600,9 +2632,13 @@ def recall_context(client, query: str, *, current_conversation: str | None = Non
         _trace(client, [note_id for note_id, _, _ in note_lines])
         return _wrap(_recall_header(bool(note_lines), workspace, any(place for _, _, place in note_lines)), [],
                      [line for _, line, _ in note_lines], limit)
+    from .client import MemoryClient
+
+    interpret = deliberate and notes and not include_speech
     try:
         found = client.timeline(roles=("user", "assistant"), event_ids=[event_id for event_id, _ in sources],
-                                max_characters=200_000, max_item_characters=20_000, limit=len(sources))
+                                max_characters=200_000, max_item_characters=20_000, limit=len(sources),
+                                **({"experiences": True} if interpret and isinstance(client, MemoryClient) else {}))
     except Exception:
         _trace(client, [])  # The fallback lines are statements, not records the map can point to.
         result = response.get('result') or {}
@@ -2622,6 +2658,12 @@ def recall_context(client, query: str, *, current_conversation: str | None = Non
                 and (include_speech or item.get("actor_role") != "assistant")
                 and not kept_out(item.get("text") or "", boundaries, query) and not is_command(item.get("text")))
 
+    histories = found.get("experience_histories") if interpret and found.get("complete") is True else None
+    witnesses = {}
+    if histories:
+        from . import experience_render
+
+        reports = {key: item for key, item in messages.items() if visible(item)}
     if linked:
         # Semantic windows replace messages with excerpts. Evidence offsets and supersession
         # belong to the original timeline messages, which must also pass the host's filters.
@@ -2685,13 +2727,28 @@ def recall_context(client, query: str, *, current_conversation: str | None = Non
                 if selected or available < 80:
                     continue
                 line = line[:available - 1] + "…"
+            elif histories and item is original and original is not extra and text == item["text"]:
+                # Never promote an adjacent reply, a linked suggestion or a clipped line to a witness.
+                event = item["event_id"]
+                source = reports.get(event)
+                if source and place == mark(source, workspace):
+                    evidence = experience_render.witness(source, item, qualifiers.get(event))
+                    if evidence:
+                        witnesses[event] = evidence
             selected[item["event_id"]] = (item, line, place)
             used += len(line) + 1
     ordered = sorted(selected.values(), key=lambda value: (value[0].get("recorded_at") or "", value[0]["event_id"]))
     _trace(client, [note_id for note_id, _, _ in note_lines] + [item["event_id"] for item, _, _ in ordered])
     marked = any(place for *_, place in [*note_lines, *ordered])
-    return _wrap(_recall_header(bool(note_lines), workspace, marked), notices,
-                 first + [line for _, line, _ in ordered], limit)
+    final_header = _recall_header(bool(note_lines), workspace, marked)
+    if witnesses:
+        spare = limit - used + len(header) - len(final_header)
+        notice, lines = experience_render.annotate(histories, ordered, witnesses, spare)
+        if notice:
+            notices.append(notice)
+    else:
+        lines = [line for _, line, _ in ordered]
+    return _wrap(final_header, notices, first + lines, limit)
 
 
 def _recall_header(notes: bool, workspace: str | None = None, marked: bool = False) -> str:
