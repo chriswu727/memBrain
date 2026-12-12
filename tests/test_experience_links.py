@@ -61,6 +61,57 @@ def test_opt_in_link_recovers_another_conversation_and_traces_both_originals(tur
     assert detail not in short and client.traced == [seed]
 
 
+@pytest.mark.parametrize("which,length", [("anchor", 401), ("detail", 700)])
+def test_long_statements_are_verified_and_shown_in_full(turns, which, length):
+    # The request is capped at 400 code points, including any statement prefix it covers.
+    original = ANCHOR if which == "anchor" else DETAIL
+    prefix = "user user (direct_statement): "
+    padding = (" on archival paper" * 50)[:length - len(prefix) - len(original)]
+    full = original[:-1] + padding + "."
+    client, seed, child = setup_search(turns, **{which: full})
+    result = search(client)
+    assert full in result and "related by shared terms" in result
+    assert set(client.traced) == {seed, child}
+
+
+@pytest.mark.parametrize("damage", [None, "boundary", "overruled", "missing", "workspace"])
+def test_semantic_excerpt_uses_the_original_message_for_link_checks(turns, monkeypatch, damage):
+    prefix = "The private ledger is locked away. "
+    client, seed, child = setup_search(turns, anchor=prefix + ANCHOR)
+    recall, timeline = client.recall, client.timeline
+
+    def semantic(query, **options):
+        # Exercise the normal fresh-window read without requiring an embedding model.
+        response = recall(query, **options)
+        hit = response["result"]["items"][0]
+        start = hit["memory"]["statement"].index("riverside")
+        hit["matched_statement_span"] = {"start": start, "end": start + len("riverside"),
+                                         "unit": "unicode_code_point"}
+        return response
+
+    def messages(**options):
+        response = timeline(**options)
+        if damage == "missing":
+            response["items"] = [row for row in response["items"] if row["event_id"] != seed]
+        for row in response["items"]:
+            if row["event_id"] == seed and damage == "overruled":
+                row["superseded_by"] = {"note_id": "correction"}
+            if row["event_id"] == seed and damage == "workspace":
+                row["workspaces"] = ["another-project"]
+        return response
+
+    monkeypatch.setattr(client, "recall", semantic)
+    monkeypatch.setattr(client, "timeline", messages)
+    boundaries = [{"id": "topic", "topic": "ledger"}] if damage == "boundary" else []
+    result = host.recall_context(client, QUESTION, current_conversation="later", deliberate=True,
+                                 related=True, boundaries=boundaries) or ""
+    assert "ledger" not in result
+    if damage is None:
+        assert ANCHOR in result and "excerpt" in result and seed in client.traced
+    assert (DETAIL in result) is (damage is None)
+    assert (child in client.traced) is (damage is None)
+
+
 @pytest.mark.parametrize("which", ["anchor", "detail"])
 def test_forgetting_either_end_breaks_the_link(turns, which):
     client, seed, linked = setup_search(turns)
@@ -80,7 +131,7 @@ def test_either_end_can_be_out_of_bounds(turns, topic):
     assert linked not in client.traced
 
 
-@pytest.mark.parametrize("damage", ["offline", "edit", "overruled", "hash", "workspace", "branch"])
+@pytest.mark.parametrize("damage", ["offline", "edit", "overruled", "hash", "workspace", "branch", "revision"])
 def test_both_current_sources_are_required(turns, monkeypatch, damage):
     client, seed, child = setup_search(turns)
     read = client.recall_windows
@@ -92,6 +143,8 @@ def test_both_current_sources_are_required(turns, monkeypatch, damage):
         result = read(requests, query)
         if damage == "hash":
             result["items"][1]["evidence_ref"]["source_content_sha256"] = "0" * 64
+        if damage == "revision":
+            result["items"][1]["revision"] += 1
         if damage == "branch":
             result["items"] = result["items"][1:]
         return result

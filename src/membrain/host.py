@@ -2476,11 +2476,14 @@ def _verified_link(client, query, linked, eligible):
         message = eligible.get(ref["event_id"])
         span = ref.get("span") or {}
         if (not message or message.get("actor_role") != "user" or message.get("superseded_by")
-                or not isinstance(memory.get("statement"), str) or not span
+                or not isinstance(memory.get("statement"), str) or not memory["statement"] or not span
                 or len(message["text"]) >= 20_000):
             return None
+        # A request spans at most 400 characters. The last code point is always in the literal,
+        # so its 700-character window covers the entire eligible source. Still verify the full span.
+        end = len(memory["statement"])
         wanted.append({"memory_id": memory["memory_id"], "revision": memory["revision"],
-                       "span": {"unit": "unicode_code_point", "start": 0, "end": len(memory["statement"])}})
+                       "span": {"unit": "unicode_code_point", "start": end - 1, "end": end}})
     try:
         windows = client.recall_windows(wanted, query)["items"]
         if len(windows) != 2:
@@ -2488,7 +2491,8 @@ def _verified_link(client, query, linked, eligible):
         for memory, window in zip(linked, windows, strict=True):
             ref, = memory["evidence_refs"]
             event = ref["event_id"]
-            if (window.get("event_id") != event or window.get("evidence_ref") != ref
+            if (window.get("memory_id") != memory["memory_id"] or window.get("revision") != memory["revision"]
+                    or window.get("event_id") != event or window.get("evidence_ref") != ref
                     or window.get("actor_role") != "user" or window.get("world") != "real_world"
                     or window.get("window_span") != ref["span"]
                     or window["text"] != eligible[event]["text"][ref["span"]["start"]:ref["span"]["end"]]
@@ -2606,15 +2610,21 @@ def recall_context(client, query: str, *, current_conversation: str | None = Non
     starts = dict(sources)
     from .host_windows import apply as apply_windows
 
+    def visible(item):
+        return (item.get("conversation_id") != current_conversation
+                and (include_speech or item.get("actor_role") != "assistant")
+                and not kept_out(item.get("text") or "", boundaries, query) and not is_command(item.get("text")))
+
+    if linked:
+        # Semantic windows replace messages with excerpts. Evidence offsets and supersession
+        # belong to the original timeline messages, which must also pass the host's filters.
+        originals = {key: messages[key] for key in (parent, child) if key in messages and visible(messages[key])}
     apply_windows(client, response, query, messages, starts, qualifiers)
-    ranked = [messages[event_id] for event_id, _ in sources if event_id in messages
-              and messages[event_id].get("conversation_id") != current_conversation
-              and (include_speech or messages[event_id].get("actor_role") != "assistant")
-              and not kept_out(messages[event_id].get("text") or "", boundaries, query)
-              and not is_command(messages[event_id].get("text"))]
+    ranked = [messages[key] for key, _ in sources if key in messages and visible(messages[key])]
     extra = None
     if linked:
-        extra = _verified_link(client, query, linked, {item["event_id"]: item for item in ranked})
+        if {parent, child}.issubset(item["event_id"] for item in ranked):
+            extra = _verified_link(client, query, linked, originals)
         ranked = [item for item in ranked if item["event_id"] != child]
         if extra:
             qualifiers[child] = "related by shared terms, not confirmation"
