@@ -129,7 +129,8 @@ def create_server(client: MemoryClient | None, *, directory=None, require_turn_c
         workspace = label(os.getcwd())
 
         @tool(annotations=READ_ONLY)
-        async def memory_recall(query: str, with_ids: bool = False, my_replies: bool = False) -> dict[str, Any]:
+        async def memory_recall(query: str, with_ids: bool = False, my_replies: bool = False,
+                                related: bool = False) -> dict[str, Any]:
             """Search this user's memory from earlier sessions with a few concrete keywords (names, places, dates,
             topics). Returns the current notes that match, then the matching messages with their dates, and the reply
             that followed the closest ones.
@@ -137,7 +138,8 @@ def create_server(client: MemoryClient | None, *, directory=None, require_turn_c
             ones. Set my_replies when the user asks about something you said, suggested, recommended or explained in an
             earlier conversation: your own earlier replies are then searched too and come back marked "assistant
             said". They are what you said then, not facts about the user. Set with_ids to get each message's id, for
-            memory_forget."""
+            memory_forget. Set related for a connection across conversations. This may add one related user
+            statement by shared terms, not proof of a connection. Ignored with with_ids or my_replies."""
             from membrain import host
 
             if with_ids:
@@ -154,7 +156,7 @@ def create_server(client: MemoryClient | None, *, directory=None, require_turn_c
                 return {"action": "recall", "outcome": response["outcome"], **records}
             # The same compact recall the hooks inject, so tool results read like the rest of the memory context.
             found = await asyncio.to_thread(host.recall_context, client, host.scrub(query), replies=bool(my_replies),
-                                            deliberate=True, notes=True, workspace=workspace)
+                                            deliberate=True, notes=True, workspace=workspace, related=related)
             return {"context": found or "No matching records."}
     else:
         @tool(annotations=READ_ONLY)

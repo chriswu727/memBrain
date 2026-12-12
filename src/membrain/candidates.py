@@ -297,6 +297,12 @@ def collect_candidates(conn, service, principal, brain, target, query, recall_pl
         rows, truncated = lexical_rows(conn, params, target, text, limit=scan_limit, include_speech=include_speech)
         if not include_speech:
             rows = [row for row in rows if not assistant_speech(row["document"])]
+        lexical_truncated = truncated
+        link_pool = rows if (query.get("related") and query.get("intent") == "explore"
+                             and not include_speech and not query.get("cue_event_ids")
+                             and not query.get("query_event_ids") and not query.get("valid_time_filter")
+                             and not query.get("additional_cues")
+                             and query.get("evidence_mode") != "prior_record_check") else ()
         score_text = LexicalScorer.from_memories(text, [row["document"] for row in rows])
         lexical = [(score_text(text, row["document"]["statement"]), row)
                    for row in rows]
@@ -464,6 +470,26 @@ def collect_candidates(conn, service, principal, brain, target, query, recall_pl
         ranked = source_unit_candidates(ranked, documents, limit=candidate_limit, expand=True)
         roots = [(item["memory_id"], item["revision"]) for item in ranked]
         signals = {(item["memory_id"], item["revision"]): item["rank_signals"] for item in ranked}
+
+        if link_pool:
+            from .belief_store import MAX_MEMORIES
+            from .experience_links import MAX_STATEMENTS, VERSION, find_link
+            from .note_lineage import superseded
+
+            limited = lexical_truncated or len(link_pool) > MAX_STATEMENTS
+            truncated = truncated or limited
+            link = (find_link(conn, params, target, text, roots, documents, signals, link_pool, limited)
+                    if len(roots) < MAX_MEMORIES else None)
+            if link:
+                anchor, row = link
+                event_ids = [memory["evidence_refs"][0]["event_id"] for memory in (anchor, row["document"])]
+                if not superseded(conn, params, event_ids):
+                    key, = remember([row])
+                    roots.append(key)
+                    strength = next(item["score"] for item in ranked if item["memory_id"] == anchor["memory_id"])
+                    signals[key] = [{"method": "association", "score": strength * 0.5,
+                                     "meaning": "ranking_only_not_probability", "model_or_index_version": VERSION,
+                                     "linked_from_memory_id": anchor["memory_id"]}]
 
     def fetch_dependencies(keys):
         rows = conn.execute(

@@ -106,6 +106,8 @@ def memory_content(item, copier=copy.deepcopy):
         if key in item:
             result[key] = copier(item[key])
     result["use"] = memory_use(item)
+    if any(signal.get("linked_from_memory_id") for signal in item.get("rank_signals", [])):
+        result["retrieval"] = "shared terms with another user statement, not confirmation"
     return result
 
 

@@ -41,6 +41,7 @@ def test_the_pinned_runtime_is_the_runtime_in_this_repository():
     if not present:
         pytest.skip("not a full git checkout")
     changed = subprocess.run(["git", "-C", str(ROOT), "diff", "--name-only", revision, "--", "src/membrain",
-                              "pyproject.toml"], capture_output=True, text=True, check=True).stdout.split()
+                              "pyproject.toml", "architecture/memory-contract.schema.json"],
+                             capture_output=True, text=True, check=True).stdout.split()
     changed = [name for name in changed if not name.endswith((".pyc",))]
     assert not changed, f"the launchers install {revision[:12]}, which lacks changes to: {', '.join(changed[:10])}"

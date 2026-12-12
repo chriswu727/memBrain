@@ -2239,7 +2239,7 @@ def recall_budget(tokens: int = RECALL_TOKENS, *, embeddings: int = 1) -> dict:
 
 
 def recall(client, query: str, cues: tuple[str, ...] = (), *, replies: bool = False,
-           deliberate: bool = False) -> dict:
+           deliberate: bool = False, related: bool = False) -> dict:
     """Recall earlier records; if the query embedding fails, fall back to keyword recall instead of nothing.
 
     With ``replies`` the assistant's own earlier words are candidates too: the request is made as the recall of an
@@ -2262,6 +2262,8 @@ def recall(client, query: str, cues: tuple[str, ...] = (), *, replies: bool = Fa
         options["intent"] = "episode"
     if deliberate:
         options["ranking"] = "relevance"
+        if related and not replies:
+            options["related"] = True
     try:
         return client.recall(query, budget=recall_budget(), **options)
     except MemoryActionError:
@@ -2316,6 +2318,9 @@ def render_context(response: dict, *, current_conversation: str | None = None,
     result = response.get("result") or {}
     lines, seen = [], set()
     for item in result.get("items", []):
+        # A linked statement needs a current timeline check of both ends. Fail closed on fallback.
+        if any(s.get("linked_from_memory_id") for s in item.get("rank_signals") or []):
+            continue
         if item.get("display_mode") == "do_not_surface":
             continue
         memory = item.get("memory") or {}
@@ -2436,6 +2441,73 @@ def _sources(response: dict, current_conversation: str | None, *, questions: set
     return sources[:MAX_MESSAGES]
 
 
+def _linked_source(response, sources):
+    """Return at most one extra user source and the direct hit it must be shown with."""
+    from .experience_links import VERSION
+
+    visible = {event for event, _ in sources}
+    anchors = {}
+    for item in (response.get("result") or {}).get("items", []):
+        memory = item.get("memory") or {}
+        refs = memory.get("evidence_refs") or []
+        if (item.get("display_mode") == "do_not_surface" or len(refs) != 1
+                or refs[0].get("relationship") != "supports"):
+            continue
+        event = refs[0].get("event_id")
+        if not event:
+            continue
+        if event in visible:
+            if memory.get("memory_id"):
+                anchors[memory["memory_id"]] = memory
+            continue
+        for signal in item.get("rank_signals") or []:
+            parent = anchors.get(signal.get("linked_from_memory_id"))
+            if parent and signal.get("method") == "association" and signal.get("model_or_index_version") == VERSION:
+                return parent, memory
+    return None
+
+
+def _verified_link(client, query, linked, eligible):
+    """Re-read both exact versions. An edit can retain the event ID and invalidate the original connection."""
+    anchor, child = linked
+    wanted = []
+    for memory in linked:
+        ref, = memory["evidence_refs"]
+        message = eligible.get(ref["event_id"])
+        span = ref.get("span") or {}
+        if (not message or message.get("actor_role") != "user" or message.get("superseded_by")
+                or not isinstance(memory.get("statement"), str) or not memory["statement"] or not span
+                or len(message["text"]) >= 20_000):
+            return None
+        # A request spans at most 400 characters. The last code point is always in the literal,
+        # so its 700-character window covers the entire eligible source. Still verify the full span.
+        end = len(memory["statement"])
+        wanted.append({"memory_id": memory["memory_id"], "revision": memory["revision"],
+                       "span": {"unit": "unicode_code_point", "start": end - 1, "end": end}})
+    try:
+        windows = client.recall_windows(wanted, query)["items"]
+        if len(windows) != 2:
+            return None
+        for memory, window in zip(linked, windows, strict=True):
+            ref, = memory["evidence_refs"]
+            event = ref["event_id"]
+            if (window.get("memory_id") != memory["memory_id"] or window.get("revision") != memory["revision"]
+                    or window.get("event_id") != event or window.get("evidence_ref") != ref
+                    or window.get("actor_role") != "user" or window.get("world") != "real_world"
+                    or window.get("window_span") != ref["span"]
+                    or window["text"] != eligible[event]["text"][ref["span"]["start"]:ref["span"]["end"]]
+                    or not memory["statement"].endswith(window["text"])):
+                return None
+    except Exception:
+        return None  # Older servers and unavailable sources cannot verify a link.
+    parent = eligible[anchor["evidence_refs"][0]["event_id"]]
+    extra = eligible[child["evidence_refs"][0]["event_id"]]
+    if (parent.get("workspaces") != extra.get("workspaces") or not _informative(windows[1]["text"])
+            or parent.get("conversation_id") == extra.get("conversation_id")):
+        return None
+    return {**extra, "text": windows[1]["text"]}
+
+
 def _replies(client, messages: list[dict], limit: int = MAX_REPLIES) -> dict[str, dict]:
     """The message right after each of the first ``limit`` recalled messages in its conversation."""
     wanted = [message["event_id"] for message in messages[:limit]]
@@ -2470,7 +2542,7 @@ def _window(text: str, start: int | None, size: int = MESSAGE_CHARACTERS) -> str
 def recall_context(client, query: str, *, current_conversation: str | None = None, cues: tuple[str, ...] = (),
                    limit: int = CONTEXT_CHARACTERS, boundaries: list[dict] | None = None,
                    replies: bool = False, deliberate: bool = False, notes: bool = False,
-                   workspace: str | None = None) -> str | None:
+                   workspace: str | None = None, related: bool = False) -> str | None:
     """Earlier messages related to the query, as complete dated messages rather than isolated sentences.
 
     The assistant's own earlier replies are left out unless the query is recognised as asking about them, or
@@ -2501,7 +2573,9 @@ def recall_context(client, query: str, *, current_conversation: str | None = Non
     include_speech = replies or bool(ASKS_ABOUT_ASSISTANT.search(query or ""))
     asked_for_replies = replies
     note_lines = _recalled_notes(client, query, boundaries, workspace) if notes else []
-    response = recall(client, query, cues, replies=replies, deliberate=deliberate)
+    link_requested = related and deliberate and not include_speech
+    response = recall(client, query, cues, replies=replies, deliberate=deliberate,
+                      **({"related": True} if link_requested else {}))
     if not include_speech:
         result = response.get("result") or {}
         response = {**response, "result": {**result, "items": [item for item in result.get("items", [])
@@ -2509,6 +2583,11 @@ def recall_context(client, query: str, *, current_conversation: str | None = Non
     questions: set = set()
     qualifiers: dict = {}
     sources = _sources(response, current_conversation, questions=questions, qualifiers=qualifiers)
+    linked = _linked_source(response, sources) if link_requested else None
+    if linked:
+        child = linked[1]["evidence_refs"][0]["event_id"]
+        parent = linked[0]["evidence_refs"][0]["event_id"]
+        sources.append((child, 0))
     if not sources:
         # A miss replaces the previous trace, so the page never shows an older hit as current.
         _trace(client, [note_id for note_id, _, _ in note_lines])
@@ -2531,12 +2610,24 @@ def recall_context(client, query: str, *, current_conversation: str | None = Non
     starts = dict(sources)
     from .host_windows import apply as apply_windows
 
+    def visible(item):
+        return (item.get("conversation_id") != current_conversation
+                and (include_speech or item.get("actor_role") != "assistant")
+                and not kept_out(item.get("text") or "", boundaries, query) and not is_command(item.get("text")))
+
+    if linked:
+        # Semantic windows replace messages with excerpts. Evidence offsets and supersession
+        # belong to the original timeline messages, which must also pass the host's filters.
+        originals = {key: messages[key] for key in (parent, child) if key in messages and visible(messages[key])}
     apply_windows(client, response, query, messages, starts, qualifiers)
-    ranked = [messages[event_id] for event_id, _ in sources if event_id in messages
-              and messages[event_id].get("conversation_id") != current_conversation
-              and (include_speech or messages[event_id].get("actor_role") != "assistant")
-              and not kept_out(messages[event_id].get("text") or "", boundaries, query)
-              and not is_command(messages[event_id].get("text"))]
+    ranked = [messages[key] for key, _ in sources if key in messages and visible(messages[key])]
+    extra = None
+    if linked:
+        if {parent, child}.issubset(item["event_id"] for item in ranked):
+            extra = _verified_link(client, query, linked, originals)
+        ranked = [item for item in ranked if item["event_id"] != child]
+        if extra:
+            qualifiers[child] = "related by shared terms, not confirmation"
     if not deliberate:
         ranked = first_here(ranked, workspace)  # Other projects' messages give way first.
     try:
@@ -2561,7 +2652,15 @@ def recall_context(client, query: str, *, current_conversation: str | None = Non
     first = [line for _, line, _ in note_lines]  # The matching notes come first, within the same limit.
     used = len(header) + len("</membrain-memory>") + sum(len(line) + 1 for line in [*notices, *first]) + 2
     selected = {}
+    if extra:
+        ranked.append(extra)  # Never displace a direct hit or collect another reply through a link.
     for original in ranked:
+        if original is extra:
+            from .source_scripts import source_text
+
+            anchor_text = neutralize(" ".join(source_text(linked[0]).split()))
+            if parent not in selected or anchor_text not in selected[parent][1]:
+                continue  # A different excerpt from the same event cannot justify the link.
         for item in (original, replies.get(original["event_id"])):
             if not item or item["event_id"] in selected:
                 continue
