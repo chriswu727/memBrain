@@ -5,6 +5,9 @@ called except memBrain's own embedding model. Results: [RESULTS-step1.md](RESULT
 
 ## Run it
 
+The PowerShell script checks the frozen baseline. For a later product commit, use the Python command
+with `--product-commit` below.
+
 ```powershell
 powershell -ExecutionPolicy Bypass -File bench\run.ps1 -RunDir D:\membrain-bench-step1-run
 ```
@@ -26,8 +29,10 @@ apart as "not clean" (`partial-*`); when it stops for disk space it takes no ext
 Calling it again with a longer limit resumes the same size. On the PC of step 1, 10,000 distractors needed 6.4
 hours of indexing and 100,000 was not reached, so expect the default call on that commit to stop at 10,000.
 
-A later commit is measured with the same frozen plan by naming it, with a run directory and a results directory
-of its own:
+The product commit is the last change on the first-parent history outside `bench/`, `tests/` and
+`.github/workflows/`. A change to the runtime, dependencies, migrations or imported evaluation helpers
+requires a new product commit. To measure it with the same frozen plan, name that commit and give it
+its own run and results directories.
 
 ```sh
 uv run --frozen python bench/run_step1.py --data DATA_DIR --out RUN_DIR_2 --product-commit SHA --results bench/results-step2
@@ -73,6 +78,13 @@ four ways; compare a procedure 2 run with step 1 with these in mind.
   `index_calls`, `index_wait_seconds` (time spent only waiting for indexing), `recall_passes_while_indexing` and
   `index_time_clean`, and `tables.md` shows them.
 - **A storing that was resumed is marked** (`storing_resumed_from`): its `store_seconds` cover the last call only.
+
+## Procedure 3: independent write timings
+
+The runner now polls the index while it searches for each write. Both clocks start when the message is handed
+to memBrain. Only responses received within the same 60-second window count. Earlier procedures waited for a
+match or timeout before checking the index, so their `indexed_ms` included the search wait. Keep those results
+under their original procedure and use a new run directory for this one.
 
 ## What is frozen
 

@@ -24,6 +24,9 @@ from pathlib import Path
 
 BENCH = Path(__file__).resolve().parent
 REPO = BENCH.parent
+# Keep changes to the harness, tests and CI separate from the measured product. This is an exclusion list so
+# new runtime inputs, the lockfile, migrations and the evaluation helpers imported below still count.
+PRODUCT_PATHS = (".", ":(exclude)bench", ":(exclude)tests", ":(exclude).github/workflows")
 sys.path.insert(0, str(REPO / "evaluations" / "longmemeval"))
 sys.path.insert(0, str(REPO / "evaluations" / "locomo"))
 
@@ -68,9 +71,9 @@ def file_digest(path: Path) -> str:
 
 
 def product_commit() -> str:
-    """The last commit that touched anything outside ``bench/``: the memBrain that is measured."""
-    return subprocess.run(["git", "log", "-1", "--format=%H", "--", ".", ":(exclude)bench"], cwd=REPO, check=True,
-                          capture_output=True, text=True).stdout.strip()
+    """The most recent commit that changed the product relative to its first parent."""
+    return subprocess.run(["git", "log", "-1", "--first-parent", "--format=%H", "--", *PRODUCT_PATHS],
+                          cwd=REPO, check=True, capture_output=True, text=True).stdout.strip()
 
 
 def load(data: Path) -> tuple[list[dict], list[dict]]:

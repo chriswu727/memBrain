@@ -1,7 +1,11 @@
 """The benchmark runner's own safety: what it may delete, where it may write, and what it may resume."""
 import json
 import os
+import subprocess
+import sys
+from contextlib import nullcontext
 from pathlib import Path
+from threading import Event
 from types import SimpleNamespace
 
 import pytest
@@ -235,3 +239,82 @@ def test_a_directory_that_gains_files_while_the_report_is_written_is_left_alone(
 
     assert sorted(path.name for path in target.iterdir()) == ["theirs.json"]
     assert sorted(path.name for path in tmp_path.iterdir()) == ["results", "run"]
+
+
+def test_product_identity_skips_tests_and_ci_but_tracks_runtime_inputs(tmp_path, monkeypatch):
+    # A synthetic history also works in shallow CI checkouts without the original benchmark commits.
+    def git(*args):
+        return subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid", *args],
+                              cwd=tmp_path, capture_output=True, check=True, text=True).stdout.strip()
+
+    git("init", "--bare", "--quiet")
+    monkeypatch.setattr(run_step1.common, "REPO", tmp_path)
+    blob = git("hash-object", "-w", __file__)
+
+    def commit(path, *parents):
+        git("update-index", "--add", "--cacheinfo", f"100644,{blob},{path}")
+        revision = git("commit-tree", git("write-tree"), *parents, "-m", path)
+        git("update-ref", "HEAD", revision)
+        return revision
+
+    original = head = commit("src/membrain/host.py")
+    for path in ("bench/common.py", "tests/test_bench_runner.py", "tests/test_lifecycle.py",
+                 ".github/workflows/verify.yml"):
+        head = commit(path, "-p", head)
+        assert run_step1.common.product_commit() == original
+    for path in ("src/membrain/jobs.py", "migrations/037_jobs.sql", "uv.lock", "evaluations/locomo/run_locomo.py"):
+        head = commit(path, "-p", head)
+        assert run_step1.common.product_commit() == head
+
+
+def test_pilot_reaches_run_setup_without_a_report_directory(tmp_path, monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["bench", "--pilot", "--out", str(tmp_path / "run"),
+                                      "--data", str(tmp_path / "data")])
+    monkeypatch.setattr(run_step1, "discard_model_keys", lambda: None)
+    monkeypatch.setattr(run_step1, "verified_plan", lambda *args: ({}, RUN))
+    monkeypatch.setattr(run_step1.common, "product_commit", lambda: RUN["product_commit"])
+
+    def stop_at_setup(out, identity):
+        assert identity["mode"] == "pilot"
+        raise SystemExit("pilot reached setup")
+
+    monkeypatch.setattr(run_step1, "claim_run", stop_at_setup)
+    with pytest.raises(SystemExit, match="pilot reached setup"):
+        run_step1.main()
+
+
+def test_write_observes_index_during_slow_recall_and_rejects_a_late_match(tmp_path, monkeypatch):
+    from membrain import host
+
+    observed = Event()
+    now = 0.0
+
+    def idle(deadline_client, deadline):
+        result = original_observer(deadline_client, deadline)
+        observed.set()
+        return result
+
+    def slow_match(*args, **kwargs):
+        nonlocal now
+        assert observed.wait(5)
+        now = run_step1.SEARCHABLE_TIMEOUT + 1
+        return "synthetic probe"
+
+    original_observer = run_step1.observe_index
+    monkeypatch.setattr(run_step1, "observe_index", idle)
+    monkeypatch.setattr(run_step1, "time", SimpleNamespace(perf_counter=lambda: now))
+    client = SimpleNamespace(memory_status=lambda: {"pending_jobs": 0, "index_lag": 0})
+    monkeypatch.setattr(host, "ready_client", lambda directory: nullcontext(client))
+    monkeypatch.setattr(host, "deliver", lambda *args: True)
+    monkeypatch.setattr(host, "recall_context", slow_match)
+    rows = tmp_path / "write.jsonl"
+    run_step1.write_pass(tmp_path, [{"text": "synthetic probe"}], rows, "test")
+    row, = run_step1.rows_of(rows)
+    assert row["indexed_ms"] == 0 and row["searchable_ms"] is None and row["polls"] == 1
+
+
+def test_late_index_status_does_not_extend_the_shared_deadline(monkeypatch):
+    clock = iter([59.9, 60.1])
+    monkeypatch.setattr(run_step1, "time", SimpleNamespace(perf_counter=lambda: next(clock)))
+    client = SimpleNamespace(memory_status=lambda: {"pending_jobs": 0, "index_lag": 0})
+    assert run_step1.observe_index(client, 60.0) is None

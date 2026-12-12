@@ -23,6 +23,7 @@ import time
 import uuid
 from array import array
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 
@@ -49,7 +50,7 @@ DATE_PREFIX = re.compile(r"^\(\d{4}/\d{2}/\d{2} \(\w+\) \d{2}:\d{2}\) ")
 LINE = re.compile(r"^- \[([^\]]*)\] (.*)$")
 
 
-PROCEDURE = 2  # Raised whenever what a row means changes, so rows of two procedures never share a run directory.
+PROCEDURE = 3  # Raised whenever what a row means changes, so rows of two procedures never share a run directory.
 RUN_FILE = "run.json"  # What a run directory was measured as: product commit, manifest, mode, procedure.
 REPORT_FILES = "report-files.json"  # What a report wrote into its results directory, and for which run.
 NEW_RESULTS = "A report never replaces or removes files: name a new or empty --results directory."
@@ -213,9 +214,8 @@ def verified_plan(data: Path, measured: str = "") -> tuple[dict, dict]:
         raise SystemExit(f"The product commit is {commit}, not the --product-commit given.")
     if not measured and commit != frozen["product_commit"]:
         raise SystemExit("The product commit is not the one the manifest froze.")
-    dirty = subprocess.run(["git", "status", "--porcelain", "--", ".", ":(exclude)bench"], cwd=common.REPO,
-                           capture_output=True, text=True).stdout
-    dirty = [line for line in dirty.splitlines() if not line.startswith("??")]
+    dirty = subprocess.run(["git", "status", "--porcelain", "--", *common.PRODUCT_PATHS], cwd=common.REPO,
+                           check=True, capture_output=True, text=True).stdout.splitlines()
     if dirty:
         raise SystemExit(f"Product files are modified: {dirty[:5]}")
     plan = common.build(*common.load(data))
@@ -611,14 +611,27 @@ def latency_pass(directory: Path, plan: dict, index: Baseline, path: Path, tag: 
                           "items": len((response.get("result") or {}).get("items", []))})
 
 
+def observe_index(client, deadline: float) -> float | None:
+    """Observe the first idle index independently of any slow or unsuccessful recall."""
+    while time.perf_counter() < deadline:
+        state = client.memory_status()
+        observed = time.perf_counter()
+        if observed > deadline:
+            break
+        if state.get("pending_jobs") == 0 and state.get("index_lag", 0) == 0:
+            return observed
+        time.sleep(min(0.02, deadline - observed))
+    return None
+
+
 def write_pass(directory: Path, probes: list[dict], path: Path, tag: str) -> None:
-    """Store one real message, then ask recall for it until it is shown; then wait until nothing is left to index."""
+    """Time the first matching recall and the first idle index against the same delivery deadline."""
     from membrain import host
 
     done = len(rows_of(path))
     host.resume(directory)
     try:
-        with host.ready_client(directory) as client:
+        with host.ready_client(directory) as client, ThreadPoolExecutor(max_workers=1) as observer:
             for number, probe in enumerate(probes):
                 if number < done:
                     continue
@@ -628,19 +641,17 @@ def write_pass(directory: Path, probes: list[dict], path: Path, tag: str) -> Non
                 started = time.perf_counter()
                 accepted = host.deliver(directory, client, record)
                 delivered = time.perf_counter()
+                deadline = started + SEARCHABLE_TIMEOUT
+                index_time = observer.submit(observe_index, client, deadline)
                 found, polls = None, 0
-                while found is None and time.perf_counter() - started < SEARCHABLE_TIMEOUT:
+                while time.perf_counter() < deadline:
                     polls += 1
                     context = host.recall_context(client, query, current_conversation=f"write-check-{tag}") or ""
-                    if shown(context, probe):
-                        found = time.perf_counter()
-                indexed, patience = None, time.perf_counter() + SEARCHABLE_TIMEOUT
-                while indexed is None and time.perf_counter() < patience:
-                    state = client.memory_status()
-                    if state.get("pending_jobs") == 0 and state.get("index_lag", 0) == 0:
-                        indexed = time.perf_counter()
-                    else:
-                        time.sleep(0.02)
+                    observed = time.perf_counter()
+                    if observed <= deadline and shown(context, probe):
+                        found = observed
+                        break
+                indexed = index_time.result()
                 append(path, {"n": number, "accepted": bool(accepted), "characters": len(probe["text"]),
                               "deliver_ms": round((delivered - started) * 1000, 2), "polls": polls,
                               "searchable_ms": None if found is None else round((found - started) * 1000, 2),
@@ -667,7 +678,7 @@ def run(args) -> None:
     identity = {"product_commit": common.product_commit(), "manifest_product_commit": frozen["product_commit"],
                 "manifest_sha256": common.file_digest(common.BENCH / "manifest.json"),
                 "mode": "pilot" if args.pilot else "full", "procedure": PROCEDURE}
-    if not args.ingest_only:
+    if not args.pilot and not args.ingest_only:
         results_directory(args)  # Refused now, not after hours of measuring.
     out.mkdir(parents=True, exist_ok=True)
     claim_run(out, identity)
