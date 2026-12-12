@@ -1,0 +1,136 @@
+"""Read explicit first-person choices. Do not infer a purpose or resolve synonyms."""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Choice:
+    topic: str
+    value: str
+    mode: str
+    previous: str = ""
+    preference: bool = False
+
+
+_DAY = r"(?:today|yesterday|this (?:morning|afternoon|evening|week)|last (?:night|week)|on \w+day)"
+_ENGLISH = re.compile(
+    r"(?:(?:for|during) (?P<front>[^,]+?),? )?I(?:'ve| have)? (?:still |usually |always |again )?"
+    r"(?:(?P<stop>(?:stopped|quit) using|no longer use|don't use)|"
+    r"(?P<switch>now use|now prefer|(?:switched|changed|moved) (?:back )?(?:from (?P<old>.+?) )?to)|"
+    r"use|used|chose|choose|picked|(?P<prefer>prefer)|went with|opted for|worked with|"
+    r"ordered|had|ate|drank|wore|bought|took|rode) (?P<rest>.+)", re.I)
+_WITH = re.compile(
+    r"I (?:made|prepared|cooked|baked|wrote|drew|painted|took|recorded|edited|tracked|"
+    r"organized|kept|did|finished|completed|practiced|packed|read|printed|built|worked on) "
+    r"(?P<topic>.+?) (?:with|using|in|on) (?P<value>.+)", re.I)
+_ARTICLE = re.compile(r"^(?:my|a|an|the|today's|yesterday's|this week's) ", re.I)
+_PHRASE = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9+#-]*(?: [a-zA-Z0-9][a-zA-Z0-9+#-]*){0,5}")
+_UNSAFE = re.compile(
+    r"\b(?:if|when|unless|only|except|sometimes|once|just|instead|rather|perhaps|maybe|probably|possibly|"
+    r"would|could|might|should|can|will|may|tomorrow|later|next|never|no|not|without|but|however|"
+    r"also|and|or|then|as|until|before|after|while|because|that|than|to|from|for|"
+    r"I|we|he|she|they|you|it|them|this|these|those|something|anything|nothing|"
+    r"plan|planning|testing|trying|hope|wish|think|guess|want|please|example|pretend|suppose|"
+    r"used|use|switched|stopped|trial|temporarily|again|same|said|remember|remembered|joke|formerly|previously|apparently)\b", re.I)
+
+
+def _english(body):
+    original = body.replace("\u2019", "'")
+    body = re.sub(rf"^{_DAY},? | {_DAY}$", "", original, flags=re.I)
+    body = re.sub(r" again$", "", body, flags=re.I)
+    old, mode, preference = "", "use", False
+    if match := _WITH.fullmatch(body):
+        value, topic = match["value"], match["topic"]
+    elif match := _ENGLISH.fullmatch(body):
+        old = match["old"] or ""
+        mode = "stop" if match["stop"] else "switch" if match["switch"] else "use"
+        preference = bool(match["prefer"] or (match["switch"] or "").lower() == "now prefer")
+        rest = match["rest"]
+        if mode != "use":
+            if re.search(r"\b(?:yesterday|last|on \w+day)\b", original, re.I):
+                return None
+            if (match["stop"] or "").lower() == "don't use" and not rest.lower().endswith(" anymore"):
+                return None
+            rest = re.sub(r" (?:anymore|altogether|from now on)$", "", rest, flags=re.I)
+        if match["front"]:
+            value, topic = rest, match["front"]
+        else:
+            parts = re.split(r" (?:for|to|during|on) ", rest, maxsplit=1, flags=re.I)
+            if len(parts) != 2:
+                return None
+            value, topic = parts
+            topic = re.sub(r"^(?:make|prepare|write|record|track|do|take|cook|bake|create) ", "", topic, flags=re.I)
+    else:
+        return None
+    value, topic, old = (_ARTICLE.sub("", part) for part in (value, topic, old))
+    parts = (value, topic, old) if old else (value, topic)
+    if old == value or any(not _PHRASE.fullmatch(part) or _UNSAFE.search(part) for part in parts):
+        return None
+    return Choice(topic, value, mode, old, preference)
+
+
+_ZH_DAY = r"(?:今天|昨天|前天|上周|这周|今早|昨晚|早上|上午|下午|晚上|这次|上次|周[一二三四五六日末])"
+_ZH_PART = re.compile(r"[a-zA-Z0-9\u3400-\u9fff][a-zA-Z0-9+#\u3400-\u9fff-]{0,31}")
+_ZH_UNSAFE = re.compile(
+    r"我|他|她|你|它|如果|假如|可能|或|但|和|也|只|还|就|先|不|没|别|除|暂|试|打算|计划|"
+    r"明天|以后|下次|想|希望|应该|也许|大概|偶尔|觉得|吗|呢|吧|然后|否则|而|再|据说|来|"
+    r"曾经|以前|当时|说过|还是|又|改用|停用|换成|同一次|一次|开玩笑|翻译|假设|请|将会|下周|听说|别人|避|拒绝|讨厌|放弃")
+_CHINESE = re.compile(
+    r"(?P<front>[\u3400-\u9fffA-Za-z0-9]{0,24}?)[，, ]?我(?:已经|平时|通常|一直|还是|又|也|都)?"
+    r"(?:(?P<stop>不再(?:使用|用|选|坐|喝|吃|买)|停止使用|停用|彻底不用)|"
+    r"(?P<switch>(?:现在|已经)?(?:改用|换成|改成|改坐|改喝|改吃|改选)|现在(?:使用|用)|从(?P<old>.+?)改用)"
+    r"|选择用|使用|用|选择|选|坐|骑|搭|点|喝|吃|买|穿)了? *(?P<rest>.+)")
+_SUFFIX = re.compile(
+    r"我(?:还是|又|也)?(?P<topic>[\u3400-\u9fffA-Za-z0-9]{2,24}?)[，, ]?"
+    r"(?:还是|又|也|都)?(?:用|选|坐|点)(?:了|的是|的还是)? *(?P<value>.+)")
+# Require an explicit connector, a script boundary, a verb followed by 了 or
+# a distinct compound verb. Do not segment arbitrary adjacent Chinese nouns.
+_INSTRUMENT = re.compile(
+    r"(?P<value>.+?)(?P<action>(?:写|记|画|做|拍|煮|泡|练|装|带|读|去|看)了|"
+    r"(?:记录|整理|练习|打印|处理|制作|修理|编辑|管理|准备|保存|描绘|绘制|复习|学习|计算|清洗|拍摄|收听|阅读)了?)"
+    r"(?P<object>.+)")
+
+
+def _chinese(body):
+    original = body
+    body = re.sub(rf"^(我?){_ZH_DAY}[，, ]?", r"\1", body)
+    if re.search("以后|今后|将来|未来|明天|下周|打算|计划|以为|认为|猜测|说我|觉得", body):
+        return None
+    body = re.sub(r"^(?:从今天起|从现在起|从这周起|现在)[，, ]?", "", body)
+    mode, old = "use", ""
+    if match := _CHINESE.fullmatch(body):
+        mode = "stop" if match["stop"] else "switch" if match["switch"] else "use"
+        if mode != "use" and re.search("昨天|前天|上周|昨晚|上次", original):
+            return None
+        old = match["old"] or ""
+        rest = re.sub(r"^的(?:还是|是)", "", match["rest"]).removesuffix("了")
+        if match["front"]:
+            value, topic = rest, match["front"]
+        elif "来" in rest:
+            value, topic = rest.split("来", 1)
+        elif split := _INSTRUMENT.fullmatch(rest):
+            value, topic = split["value"], split["action"].removesuffix("了") + split["object"]
+        elif split := re.fullmatch(r"([A-Za-z][A-Za-z0-9+#-]*) *([\u3400-\u9fff].+)", rest):
+            value, topic = split.groups()
+        else:
+            return None
+    elif match := _SUFFIX.fullmatch(body):
+        topic, value = match["topic"], match["value"].removesuffix("了")
+    else:
+        return None
+    value, topic = value.strip(), topic.strip()
+    parts = (value, topic, old) if old else (value, topic)
+    if old == value or any(not _ZH_PART.fullmatch(part) or _ZH_UNSAFE.search(part) for part in parts):
+        return None
+    return Choice(topic, value, mode, old)
+
+
+def choice(text: str) -> Choice | None:
+    if not 1 <= len(text) <= 180 or "\n" in text or "\r" in text:
+        return None
+    body = " ".join(text.split())
+    if body.endswith((".", "。")):
+        body = body[:-1]
+    return _chinese(body) if re.search(r"[\u3400-\u9fff]", body) else _english(body)
