@@ -104,6 +104,16 @@ def _row(memory_id, event, distance, *, method="direct_capture", start=None, ext
                          "derivation": {"method": method}}, "distance": distance, "start_offset": start}
 
 
+def test_the_representative_of_a_shared_vector_is_independent_of_generated_ids():
+    later, first = _row("a", "A", 0.2), _row("z", "A", 0.2)
+    for row, start in ((first, 0), (later, 20)):
+        row["document"]["evidence_refs"][0]["span"] = {"start": start, "end": start + 12}
+    for rows in ([later, first], [first, later]):
+        assert _one_per_message(rows, {}) == [first]
+        assert _one_per_message(rows, {("a", 1): 0.1, ("z", 1): 0.1}) == [first]
+        assert _one_per_message(rows, {("a", 1): 0.5}) == [later]
+
+
 def test_the_meaning_route_lists_a_message_once_and_prefers_the_keyword_match():
     rows = [_row("a1", "A", 0.2), _row("a2", "A", 0.2), _row("a3", "A", 0.2), _row("b1", "B", 0.3),
             _row("a-old", "A", 0.25),  # A vector from the earlier rule: another distance, so another candidate.

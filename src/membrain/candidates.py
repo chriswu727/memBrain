@@ -197,8 +197,14 @@ def _one_per_message(rows, lexical_scores):
 
     Statements captured from the same message are embedded as that message (``vector_jobs``), so they arrive at the
     same distance. Listing each of them would spend the route's ranks on one message; the one that also matched by
-    keyword is kept, so both routes credit the same candidate, otherwise the first.
+    keyword is kept, so both routes credit the same candidate. On equal lexical scores prefer the earliest
+    source span. Ordering by the generated memory ID would change which sentence represents a reimported turn.
     """
+    def preference(memory):
+        ref, = (ref for ref in memory["evidence_refs"] if ref["relationship"] == "supports")
+        return (lexical_scores.get((memory["memory_id"], memory["revision"]), 0.0),
+                -(ref.get("span") or {}).get("start", float("inf")))
+
     chosen, order = {}, []
     for row in rows:
         memory = row["document"]
@@ -212,8 +218,7 @@ def _one_per_message(rows, lexical_scores):
             order.append(row)
             continue
         kept = order[chosen[group]]["document"]
-        if (lexical_scores.get((memory["memory_id"], memory["revision"]), 0.0)
-                > lexical_scores.get((kept["memory_id"], kept["revision"]), 0.0)):
+        if preference(memory) > preference(kept):
             order[chosen[group]] = row
     return order
 

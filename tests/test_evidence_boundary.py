@@ -180,7 +180,12 @@ def test_an_unregistered_producer_cannot_claim_verified_origin(runtime, role):
 
 
 def test_correcting_one_message_fragment_preserves_the_other_and_blocks_old_projection(runtime):
-    runtime.observe("小林是我的伴侣。我的猫叫橘子。")
+    from membrain import message_cues
+
+    original, _ = runtime.observe("小林是我的伴侣。我的猫叫橘子。")
+    args = runtime.service, runtime.principal, runtime.brain
+    pending = message_cues.pending(*args)
+    assert [item["event_id"] for item in pending["items"]] == [original]
     runtime.drain()
     old = next(item["memory"] for item in runtime.recall("小林")["items"]
                if "小林是我的伴侣" in item["memory"]["statement"])
@@ -200,6 +205,11 @@ def test_correcting_one_message_fragment_preserves_the_other_and_blocks_old_proj
             "proposal_reason": "Correct this relationship while retaining the independent cat fact",
         },
     })
+    # The old message is still needed for its second fact. Whole-message cues cannot isolate that span.
+    assert [item["event_id"] for item in message_cues.pending(*args)["items"]] == [correction_id]
+    stale = message_cues.write(*args, [{"event_id": original, "cues": ["partner"]}],
+                               reviewed_through_sequence=pending["through_sequence"])
+    assert stale["written"] == 0 and stale["skipped"] == 1
     for after_worker in (False, True):
         if after_worker:
             runtime.drain()
@@ -209,3 +219,25 @@ def test_correcting_one_message_fragment_preserves_the_other_and_blocks_old_proj
         current = runtime.recall("小林", intent="current_fact")["items"]
         assert any("我的同事" in item["memory"]["statement"] for item in current)
         assert all("小林是我的伴侣" not in item["memory"]["statement"] for item in current)
+
+    # A source edit reuses the ID, but the corrected fragment belongs only to revision 1.
+    with runtime.service.database.transaction(runtime.principal) as conn:
+        brain = runtime.service._brain(conn, runtime.principal, runtime.brain)
+        source, = runtime.service._events(conn, runtime.principal, brain, event_ids=[original])
+    edit = {**source["observed"], "source_revision": 2,
+            "content": {"media_type": "text/plain", "text": "我的猫叫橘子。"}}
+    runtime.action("observe", {"idempotency_key": uid(), "events": [edit]})
+    fresh = message_cues.pending(*args)
+    assert [(item["event_id"], item["text"]) for item in fresh["items"] if item["event_id"] == original] == [
+        (original, "我的猫叫橘子。")]
+    saved = message_cues.write(*args, [{"event_id": original, "cues": ["cat"]}],
+                               reviewed_through_sequence=fresh["through_sequence"])
+    assert saved["written"] == 1
+    for phrases in (["partner"], []):
+        stale = message_cues.write(*args, [{"event_id": original, "cues": phrases}],
+                                   reviewed_through_sequence=pending["through_sequence"])
+        assert stale["written"] == 0 and stale["skipped"] == 1
+    with runtime.service.database.transaction(runtime.principal) as conn:
+        row = conn.execute("SELECT cue_text,event_revision FROM memory_message_cues WHERE brain_id=%s AND event_id=%s",
+                           (runtime.brain, original)).fetchone()
+    assert row == {"cue_text": "cat", "event_revision": 2}

@@ -485,6 +485,43 @@ def test_vector_context_slots_count_eligible_independent_sources(crowding):
     assert len(selected) == len(set(selected)) <= host.MAX_MESSAGES
 
 
+def _crowded_vectors():
+    return [_source(f"user user (direct_statement): Draft the weekly report for department {index}.",
+                    f"v{index}", methods=("vector",), conversation="busy", score=0.1 - index * 0.001)
+            for index in range(20)]
+
+
+@pytest.mark.parametrize("text", ["I was wrong about the library hours. It closes at six.",
+                                  "更正一下，图书馆实际是下午六点关门。"])
+def test_automatic_recall_preserves_a_nearby_correction_and_another_conversation_without_growing(text):
+    items = _crowded_vectors()
+    items[11]["memory"]["scope"]["conversation_id"] = "earlier"
+    items[16]["memory"].update(statement="user user (direct_statement): " + text,
+                                derivation={"method": "direct_capture"})
+    result = _response(*items)
+    assert [key for key, _ in host._sources(result, "current")] == [
+        "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v11", "v16"]
+    assert [key for key, _ in host._sources(result, "current", automatic=False)] == [
+        f"v{index}" for index in range(10)]
+
+
+@pytest.mark.parametrize("case", ["weak", "fiction", "inferred", "assistant", "question", "current", "hidden"])
+def test_correction_priority_is_limited_to_close_visible_direct_statements(case):
+    items = _crowded_vectors()
+    candidate = items[16]
+    actor, act = ("assistant" if case == "assistant" else "user"), ("inquiry" if case == "question" else "direct_statement")
+    candidate["memory"].update(statement=f"{actor} {actor} ({act}): Correction, the blue door opens at six.",
+                               derivation={"method": "summary" if case == "inferred" else "direct_capture"},
+                               world="roleplay" if case == "fiction" else "real_world")
+    if case == "weak":
+        candidate["rank_signals"][0]["score"] = 0.001
+    elif case == "current":
+        candidate["memory"]["scope"]["conversation_id"] = "current"
+    elif case == "hidden":
+        candidate["display_mode"] = "do_not_surface"
+    assert [key for key, _ in host._sources(_response(*items), "current")] == [f"v{i}" for i in range(10)]
+
+
 def test_do_not_surface_items_neither_consume_slots_nor_leak_through_fallback():
     hidden = _source("user user (direct_statement): A withheld detail must stay withheld.", "hidden",
                      methods=("keyword", "vector"), score=1)

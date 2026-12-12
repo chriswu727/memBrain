@@ -126,3 +126,42 @@ def test_messages_about_a_topic_the_user_asked_not_to_have_raised_are_never_hand
             desktop.stop(directory)
         except desktop.DesktopError:
             pass
+
+
+def test_two_pending_notes_gain_support_after_recording_and_lose_it_on_correction(tmp_path):
+    from resume_correction_world import _source
+
+    directory = tmp_path / "brain"
+    coffee = "I usually drink coffee after dinner."
+    corrected = "I no longer drink coffee after dinner."
+    pattern = "user stated this in 2 conversations"
+    try:
+        host.start(directory)
+        with host.ready_client(directory) as client:
+            server = create_server(client, directory=directory)
+
+            def tell(session, text, replaces=()):
+                context = host.prompt_context(directory, session, text, turn_id="turn", include_source=True)
+                sources, capture = _source(context)
+                assert sources and capture
+                result = _call(server, "memory_note", {"text": text, "kind": "routine", "replaces": list(replaces),
+                                                       "source_messages": sources, "recording_capture": capture})
+                assert result.get("note_id"), result
+                host.finish_turn(directory, session, "Thanks.", turn_id="turn")
+                return result["note_id"]
+
+            first = tell("monday", coffee)
+            assert pattern not in host.session_context(directory, "tuesday")
+            second = tell("wednesday", coffee)
+            start = host.session_context(directory, "thursday")
+            assert pattern in start and first in start and second in start
+            tell("friday", corrected, [first, second])
+            after = host.session_context(directory, "saturday")
+            assert pattern not in after and corrected in after
+            batch = _call(server, "memory_consolidate", {})
+            assert [item["text"] for item in batch["messages"]] == [corrected]
+    finally:
+        try:
+            desktop.stop(directory)
+        except desktop.DesktopError:
+            pass

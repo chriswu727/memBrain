@@ -35,7 +35,7 @@ RECALL_TOKENS = 32000  # Memory documents are large; this leaves room for about 
 # lower cap left about half the block unused when messages were short and cost nine points of evidence recall on
 # the LoCoMo development conversations (evaluations/locomo-evidence-recall-2026-11-10.md).
 MAX_MESSAGES = 40
-VECTOR_ONLY_STATEMENTS = 10  # Meaning-only matches have no relevance floor; keep only the closest ones.
+VECTOR_ONLY_STATEMENTS = 10  # Meaning-only matches have no relevance floor, so cap their share of the context.
 MAX_REPLIES = 8  # Recalled messages whose next message (the answer or reaction) is shown too, questions first.
 CUE_CHARACTERS = 500
 MESSAGE_CHARACTERS = 700
@@ -116,7 +116,8 @@ def consolidation_batch(client) -> dict:
     for _ in range(CONSOLIDATION_SKIPPED_BATCHES):
         offered = client.pending_message_cues(limit=CONSOLIDATION_MESSAGES, max_characters=CONSOLIDATION_CHARACTERS,
                                               whole_conversations=True)
-        if offered.get("recording_paused") or not offered["items"]:
+        # A whole batch can be overruled by corrections. Its cursor still needs acknowledgement.
+        if offered.get("recording_paused") or offered.get("through_sequence") is None:
             return {**offered, "messages": []}
         messages = [item for item in offered["items"]
                     if not kept_out(item["text"], boundaries) and not is_command(item["text"])]
@@ -2373,14 +2374,16 @@ def _informative(text: str) -> bool:
     return letters >= 8 and letters >= 0.6 * len(compact)
 
 
-def _sources(response: dict, current_conversation: str | None, *, questions: set | None = None,
+def _sources(response: dict, current_conversation: str | None, *, questions: set | None = None, automatic=True,
              qualifiers: dict | None = None
              ) -> list[tuple[str, int | None]]:
     """Source messages of recalled statements in rank order, with where the best-ranked statement starts.
 
     ``questions`` collects the messages whose matching statement was a question, whose answer is the next message.
     """
-    eligible, vector_scores, keyword_sources = [], {}, set()
+    from .recall_diversity import vector_context
+
+    eligible, vector_scores, keyword_sources, vector_matches = [], {}, set(), {}
     for item in (response.get("result") or {}).get("items", []):
         if item.get("display_mode") == "do_not_surface":
             continue
@@ -2399,10 +2402,13 @@ def _sources(response: dict, current_conversation: str | None, *, questions: set
                 continue
             if signals.get("keyword", 0) > 0 or signals.get("entity", 0) > 0:
                 keyword_sources.add(event_id)
-            if signals.get("vector", 0) > 0:
-                vector_scores[event_id] = max(vector_scores.get(event_id, 0), signals["vector"])
-    vector_sources = set(sorted((event for event in vector_scores if event not in keyword_sources),
-                                key=lambda event: -vector_scores[event])[:VECTOR_ONLY_STATEMENTS])
+            if signals.get("vector", 0) > vector_scores.get(event_id, 0):
+                vector_scores[event_id] = signals["vector"]
+                vector_matches[event_id] = memory, match
+    ranked = sorted((event for event in vector_scores if event not in keyword_sources),
+                    key=lambda event: -vector_scores[event])
+    vector_sources = (vector_context(ranked, vector_scores, vector_matches, VECTOR_ONLY_STATEMENTS) if automatic
+                      else set(ranked[:VECTOR_ONLY_STATEMENTS]))
     sources, seen = [], set()
     for item, memory, match, signals in eligible:
         statement = memory["statement"]
@@ -2582,7 +2588,8 @@ def recall_context(client, query: str, *, current_conversation: str | None = Non
                     if not assistant_speech(item.get("memory") or {})]}}
     questions: set = set()
     qualifiers: dict = {}
-    sources = _sources(response, current_conversation, questions=questions, qualifiers=qualifiers)
+    sources = _sources(response, current_conversation, questions=questions, qualifiers=qualifiers,
+                       automatic=not deliberate and not include_speech)
     linked = _linked_source(response, sources) if link_requested else None
     if linked:
         child = linked[1]["evidence_refs"][0]["event_id"]
