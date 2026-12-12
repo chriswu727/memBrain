@@ -1197,15 +1197,14 @@ class MemoryService:
                                 "dependency_generation": brain["dependency_generation"], "stale_projection_reads_blocked": True}}
 
     def _forget(self, conn, principal, brain, request, *, revoke_recording=True):
-        from .erasure import apply_erasure, resolve_targets
+        from .erasure import apply_erasure, check_erasure_snapshot, resolve_targets
 
         self._archive_guard(conn, principal)
         authority = getattr(self.database, "recovery_authority", None)
         if authority is not None:
             return authority.forget(self, conn, principal, brain, request, revoke_recording=revoke_recording)
         payload = request["payload"]
-        if brain["scope_generation"] != payload["expected_scope_generation"]:
-            raise DomainError("version_conflict", "Scope generation changed.", current_revision=brain["scope_generation"])
+        check_erasure_snapshot(brain, payload)
         event_ids, memory_ids = resolve_targets(self, conn, principal, brain, payload["selector"])
         return apply_erasure(self, conn, principal, brain, event_ids=event_ids,
                              memory_ids=memory_ids, mode=payload["mode"], revoke_recording=revoke_recording)
@@ -1659,8 +1658,12 @@ class MemoryService:
                 items[-1]["superseded_by"] = overruled[document["event_id"]]
             if erasure:
                 items[-1]["erased_with"] = reaches.get(document["event_id"], [])
-        return {"items": items, "complete": complete, "characters": used,
-                "next_before_sequence": items[-1]["sequence"] if items and not complete else None}
+        result = {"items": items, "complete": complete, "characters": used,
+                  "next_before_sequence": items[-1]["sequence"] if items and not complete else None}
+        if erasure:
+            result["erasure_snapshot"] = {"expected_scope_generation": brain["scope_generation"],
+                                          "expected_durable_sequence": brain["durable_sequence"]}
+        return result
 
     def following(self, principal, brain_id, event_ids):
         if not 1 <= len(event_ids) <= 12 or any(not isinstance(value, str) or not 1 <= len(value) <= 256

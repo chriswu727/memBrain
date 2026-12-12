@@ -10,10 +10,14 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
+from contextlib import ExitStack
 from pathlib import Path
+
+import httpx
 
 from .helpers import DomainError
 
@@ -38,15 +42,24 @@ HOSTS_FILE = "hosts.json"
 # loses only these; anything else in it is left and named.
 OWN_ENTRIES = {
     ".profile.lock", ".native-maintenance", "profile.json", "recovery.json", "recovery-maintenance.json", "restore.json",
-    "chat.json", "plugin", "postgres", "postgres.log", "postgres-cluster", "models", "mcp.json", "compose.yaml",
+    "chat.json", "postgres", "postgres.log", "postgres-cluster", "mcp.json", "compose.yaml",
     "compose.env", "native-engines", "native-transition.json", "native-source.json", "lifecycle", "supervisor",
-    "Cache", "service.log",
+    "service.log",
+}
+# Hosts may create plugin/ before setup, even inside an otherwise empty installation.
+PLUGIN_ENTRIES = {
+    HOSTS_FILE, "hooks.log", "hooks.log.1", "last-start-attempt", "model-download", "model-download-error.json",
+    "paused.json", "paused-users", "off-record.json", "off-record-users", "sessions", "session-state-lock",
+    "persona-confirmations.json", "persona-confirmations-users", "erasures", "recording-policies",
+    "recording-policy-lock", "spool.jsonl", "spool.cursor.json", "spool-rejected.jsonl", "spool-lock",
+    "spool-write-lock", "ui-codes.json", "ui-codes-lock", "hermes-user-import.json",
 }
 # Work directories of an engine transition, earlier journals, temporary profile files and rotated logs.
-OWN_PREFIXES = ("transition-", ".profile-", "service.log.")
+OWN_TEMPORARY = re.compile(r"transition-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?:\.json)?"
+                           r"|\.profile-[0-9a-f]{32}\.tmp|service\.log\.[123]")
 # What stopping or exporting can raise: the service's own errors (DesktopError, a RuntimeError; RegistryError, a
 # DomainError), an unreadable profile (ValueError) and local files or processes.
-FAILURES = (RuntimeError, ValueError, OSError, DomainError)
+FAILURES = (RuntimeError, ValueError, OSError, DomainError, httpx.HTTPError)
 ROLES = {"service": "the memory service", "database": "its database", "tool server": "a tool server of an open "
          "agent session", "installer": "uv installing memBrain", "command": "a memBrain command"}
 
@@ -119,7 +132,7 @@ def size(path: Path, *, skip: Path | None = None) -> int:
             metadata = current.lstat()
         except OSError:
             continue
-        if current.is_dir() and not current.is_symlink():
+        if current.is_dir() and not current.is_symlink() and not current.is_junction():
             try:
                 stack.extend(current.iterdir())
             except OSError:
@@ -151,13 +164,16 @@ def _recovery_record(directory: Path) -> Path | None:
     """The record of what was erased, kept beside the data directory so a restored backup cannot bring it back."""
     try:
         binding = json.loads((directory / "recovery.json").read_text(encoding="utf-8"))
+        profile = json.loads((directory / "profile.json").read_text(encoding="utf-8"))
+        expected = directory.absolute().parent / ".agent-memory-recovery" / profile["installation_id"]
         path = Path(binding["registry_path"])
+        if (binding["installation_id"] == profile["installation_id"] and path == expected
+                and path.name == profile["installation_id"] and not path.parent.is_symlink()
+                and not path.parent.is_junction() and not path.is_symlink() and not path.is_junction()):
+            return path
     except (OSError, ValueError, KeyError, TypeError):
-        return None
-    # Only where memBrain puts it: next to this installation, named after it.
-    if path.parent.name != ".agent-memory-recovery" or path.parent.parent != directory.parent:
-        return None
-    return path
+        pass
+    return None
 
 
 def _tool_paths() -> tuple[Path | None, Path | None]:
@@ -406,8 +422,10 @@ def status_lines(status: dict) -> list[str]:
     """``membrain plugin status`` for a person: the service, recording and recall, then ``describe``."""
     state = {"ready": "running", "stopped": "stopped", "not_installed": "not installed yet"}.get(
         status.get("state"), str(status.get("state", "unknown")).replace("_", " "))
-    recording = status.get("recording")
-    lines = [f"Service: {state}." + (f" Recording: {recording}." if isinstance(recording, str) else "")
+    from . import host_recording
+
+    recording = host_recording.status_text(status)
+    lines = [f"Service: {state}." + (f" {recording}" if recording else "")
              + f" Semantic recall: {str(status.get('semantic_recall', 'unknown')).replace('_', ' ')}."
              + (f" Messages waiting to be stored: {status['pending_records']}." if status.get("pending_records")
                 else "")]
@@ -454,21 +472,20 @@ def stop_lines(directory: Path) -> tuple[int, list[str]]:
 
 # Uninstall -----------------------------------------------------------------------------------------------------
 
-def _owned(directory: Path) -> bool:
-    """Whether the whole directory is memBrain's: its default location, or nothing but what memBrain writes."""
-    from .local_profile import _platform_data_directory
+def _installation(directory: Path):
+    """Verify the profile before changing permissions, creating locks or deleting anything."""
+    from .local_profile import _MAX_PROFILE_BYTES, PROFILE_FILE, _directory, _pairs, _validate
 
-    if os.path.abspath(directory) in {os.path.abspath(_platform_data_directory("memBrain", "membrain")),
-                                      os.path.abspath(_platform_data_directory("Agent Memory", "agent-memory"))}:
-        return True
-    try:
-        return all(_own(entry.name) for entry in directory.iterdir())
-    except OSError:
-        return False
-
-
-def _own(name: str) -> bool:
-    return name in OWN_ENTRIES or name.startswith(OWN_PREFIXES)
+    directory = _directory(directory)
+    path = directory / PROFILE_FILE
+    if (any(parent.is_junction() for parent in (directory, *directory.parents))
+            or path.is_symlink() or not path.is_file()):
+        raise ValueError("No verified memBrain profile here. Check the data directory before uninstalling.")
+    with path.open("rb") as stream:
+        data = stream.read(_MAX_PROFILE_BYTES + 1)
+    if len(data) > _MAX_PROFILE_BYTES:
+        raise ValueError("Profile exceeds the supported size.")
+    return _validate(json.loads(data, object_pairs_hook=_pairs), directory)
 
 
 def _remove(path: Path) -> None:
@@ -478,22 +495,74 @@ def _remove(path: Path) -> None:
         shutil.rmtree(path)
 
 
-def remove_memory(directory: Path) -> list[str]:
-    """Remove the data directory, or only memBrain's entries in a directory it does not own. Returns the names
-    of what was left there."""
-    directory = Path(directory)
-    if not directory.exists():
-        return []
-    if _owned(directory):
-        shutil.rmtree(directory)
-        return []
-    left = []
+def remove_memory(directory: Path, *, installation_id: str | None = None) -> list[str]:
+    """Remove only this profile's known entries, leaving other files even at the default location."""
+    from .local_embeddings import model_directory
+
+    profile = _installation(directory)
+    directory = profile.directory
+    if installation_id is not None and profile.installation_id != installation_id:
+        raise ValueError("The installation changed during uninstall.")
+    names = OWN_ENTRIES.copy()
+    if profile.database_engine == "embedded":
+        names.difference_update(("compose.yaml", "compose.env"))
+    else:
+        names.difference_update(("postgres", "postgres.log", "postgres-cluster"))
+    plugin = directory / "plugin"
+    if plugin.is_dir() and not plugin.is_symlink() and not plugin.is_junction():
+        for entry in plugin.iterdir():
+            if entry.name in PLUGIN_ENTRIES:
+                _remove(entry)
+        if not any(plugin.iterdir()):
+            plugin.rmdir()
+    # A models directory can also hold the user's own models. Only the pinned model belongs to us.
+    model = model_directory(directory)
+    if model.parent.is_dir() and not model.parent.is_symlink() and not model.parent.is_junction():
+        _remove(model)
+        if not any(model.parent.iterdir()):
+            model.parent.rmdir()
     for entry in sorted(directory.iterdir()):
-        if _own(entry.name):
-            _remove(entry)
-        else:
-            left.append(entry.name)
+        if entry.name == "profile.json" or not (entry.name in names or OWN_TEMPORARY.fullmatch(entry.name)):
+            continue
+        if entry.name in ("postgres", "postgres-cluster") and entry.is_dir() and any(entry.iterdir()):
+            cluster = entry / "data" if entry.name == "postgres-cluster" else entry
+            if not (cluster / "PG_VERSION").is_file():
+                continue
+        _remove(entry)
+    (directory / "profile.json").unlink()
+    left = sorted(entry.name for entry in directory.iterdir())
+    if not left:
+        directory.rmdir()
     return left
+
+
+def _check_export_path(path: Path, found: dict) -> None:
+    """An export must survive every cleanup step, including uv and the external erasure registry."""
+    roots = [place["path"] for place in (found["memory"], found["erasure_record"], found["engine_cache"],
+                                        found["program"]) if place]
+    if found["program"]:
+        roots.append(found["program"]["command"])
+    if found["uv_cache"]:
+        roots.append(found["uv_cache"])
+    destination = path.parent.resolve() / path.name
+    if path.is_symlink() or any(destination.is_relative_to(Path(root).resolve()) for root in roots):
+        raise ValueError("Choose an export file outside memBrain's data, program and cache directories.")
+    if path.exists():
+        raise ValueError("The export file already exists. Choose a new file name.")
+
+
+def _require_synced(directory: Path) -> None:
+    """A bounded replay cannot guarantee that an archive includes everything in the journal."""
+    from . import host_queue
+
+    root = directory / "plugin"
+    if host_queue.pending(root / "spool.jsonl"):
+        raise ValueError("Messages are waiting to sync. Run membrain plugin start and check membrain plugin status "
+                         "before exporting and uninstalling.")
+    rejected = root / "spool-rejected.jsonl"
+    if rejected.exists() and rejected.stat().st_size:
+        raise ValueError("Some messages were rejected and cannot be exported. Check plugin/spool-rejected.jsonl "
+                         "before uninstalling.")
 
 
 def plan_lines(found: dict, *, keep_data: bool) -> list[str]:
@@ -543,7 +612,24 @@ def uninstall(directory: Path, *, keep_data: bool, export: Path | None, yes: boo
     if not yes and not interactive:
         say("Nothing was removed: confirm in a terminal, or add --yes to remove without asking.")
         return 2
-    found = footprint(directory)
+    from .local_profile import profile_lock
+
+    try:
+        profile = _installation(directory) if directory.exists() or export is not None else None
+        if profile is not None:
+            directory = profile.directory
+        found = footprint(directory)
+        if keep_data and profile:
+            targets = [found["engine_cache"]["path"]]
+            if found["program"]:
+                targets.append(found["program"]["path"])
+            if found["uv_cache"]:
+                targets.append(found["uv_cache"])
+            if any(directory.resolve().is_relative_to(Path(target).resolve()) for target in targets):
+                raise ValueError("Your memory is inside a program or cache directory. It cannot be safely kept.")
+    except FAILURES as error:
+        say(f"Nothing was removed: {error}")
+        return 1
     busy = _busy(found)
     if busy:
         say("Nothing was removed: memBrain is in use. Close your agent's sessions, or wait for its installation to "
@@ -556,7 +642,7 @@ def uninstall(directory: Path, *, keep_data: bool, export: Path | None, yes: boo
         say(line)
     if found["processes"] is None:
         say("Close your agent's sessions before you continue: running processes are not listed on this system.")
-    installed = (directory / "profile.json").exists()
+    installed = profile is not None
     if not keep_data and installed and export is None and not yes:
         answer = ask("Save an export of your memory first? Type a file name, or press Enter to skip: ").strip()
         export = Path(answer).expanduser() if answer else None
@@ -567,19 +653,35 @@ def uninstall(directory: Path, *, keep_data: bool, export: Path | None, yes: boo
             say("Nothing was removed.")
             return 1
     try:
-        if export is not None and installed:
-            written = _export(directory, export)
-            say(f"Exported your memory to {written}. It holds your original messages; keep it somewhere safe.")
-        if installed:
-            _stop_everything(directory, keep_data=keep_data)
+        if export is not None:
+            _check_export_path(export, found)
+        if installed and _installation(directory).installation_id != profile.installation_id:
+            raise ValueError("The installation changed during uninstall.")
+        with ExitStack() as locks:
+            if export is not None:
+                # The same lock order as host.erase_user. An export covers the owner's brain only. Refuse to
+                # drop another brain or unsynced records while claiming to have saved the installation.
+                root = directory / "plugin"
+                locks.enter_context(profile_lock(root / "spool-lock", timeout=5))
+                _require_synced(directory)
+                written = _export(directory, export, removing=not keep_data)
+                say(f"Exported your memory to {written}. It holds your original messages; keep it somewhere safe.")
+                locks.enter_context(profile_lock(root / "session-state-lock", timeout=5))
+                locks.enter_context(profile_lock(root / "spool-write-lock", timeout=5))
+                _require_synced(directory)
+            if installed:
+                _stop_everything(directory, keep_data=keep_data)
+            if export is not None and not keep_data:
+                _require_synced(directory)
     except FAILURES as error:
         say(f"Nothing was removed: {getattr(error, 'code', type(error).__name__)}: {error}")
         return 1
     removed, failed, left = [], [], []
     steps = []
-    if not keep_data:
-        steps.append(("your memory", lambda: left.extend(remove_memory(directory)), found["memory"]))
-        record = _recovery_record(directory) if installed else None
+    if not keep_data and installed:
+        steps.append(("your memory", lambda: left.extend(remove_memory(
+            directory, installation_id=profile.installation_id)), found["memory"]))
+        record = _recovery_record(directory)
         if record is not None:
             steps.append(("its record of what you erased", lambda: _remove_record(record), found["erasure_record"]))
     steps.append(("the database engine cache", lambda: _remove_engine_cache(), found["engine_cache"]))
@@ -589,7 +691,10 @@ def uninstall(directory: Path, *, keep_data: bool, export: Path | None, yes: boo
         try:
             action()
             removed.append(label)
-        except OSError as error:
+        except FAILURES as error:
+            if label == "your memory":
+                say(f"Memory removal did not finish. The erasure record and program were kept: {error}")
+                return 1
             failed.append(f"{label} ({show(where['path']) if where else ''}: {type(error).__name__})")
     if found["uv_cache"] and _uv() is not None:
         _uv_run("cache", "clean", TOOL, timeout=120)
@@ -603,7 +708,7 @@ def uninstall(directory: Path, *, keep_data: bool, export: Path | None, yes: boo
             failed.append(f"the memBrain program: uv tool uninstall {TOOL} did not finish")
     say(("Removed: " + ", ".join(removed) + ".") if removed else "Nothing needed removing.")
     if left:
-        say(f"Left in {show(directory)}, which memBrain did not create: {', '.join(left)}.")
+        say(f"Left in {show(directory)}: {', '.join(left)}.")
     if failed:
         say("Not removed: " + "; ".join(failed) + ".")
     if keep_data:
@@ -644,7 +749,7 @@ def _remove_engine_cache() -> None:
         pass
 
 
-def _export(directory: Path, path: Path) -> Path:
+def _export(directory: Path, path: Path, *, removing: bool) -> Path:
     """Write the owner's memory to ``path`` as a new owner-only file, starting the service for it if needed."""
     from . import desktop, host
     from .desktop_connection import open_client
@@ -652,8 +757,13 @@ def _export(directory: Path, path: Path) -> Path:
 
     if not desktop.status(directory).get("ready"):
         desktop.start(directory)
-    with open_client(directory, start_service=False, timeout=30) as client:
-        host.flush(client, directory)  # Records still queued are part of the memory.
+    if removing:
+        with open_client(directory, start_service=False, timeout=30) as client:
+            brains = client.brains().get("brains")
+            if (not isinstance(brains, list) or len(brains) != 1 or not isinstance(brains[0], dict)
+                    or brains[0].get("id") != client.brain_id):
+                raise ValueError("A single export cannot cover this installation. Use --keep-data or make a "
+                                 "complete backup with membrain desktop backup.")
     document = json.dumps(host.export_user(directory, None), ensure_ascii=False, indent=2)
     write_private(path, document)
     return path

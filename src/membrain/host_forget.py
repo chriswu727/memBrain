@@ -54,17 +54,22 @@ class OlderService(Exception):
     """The service does not say what an erasure would take with it."""
 
 
+def _read_records(client, chunk, *, erasure):
+    response = client.timeline(roles=("user", "assistant"), event_ids=chunk, max_characters=200_000,
+                               max_item_characters=_STARTS * 4, limit=100, **({"erasure": True} if erasure else {}))
+    if erasure and any("erased_with" not in item for item in response.get("items", [])):
+        raise OlderService()
+    records = {item["event_id"]: item for item in response.get("items", []) if isinstance(item.get("event_id"), str)}
+    return records, response.get("erasure_snapshot")
+
+
 def _visible(client, ids, *, erasure: bool = False) -> dict[str, dict]:
     """The current, stored messages and notes among ``ids`` (deleted, hidden and replaced ones are left out); with
     ``erasure`` each carries ``erased_with``, what deleting it alone would also erase."""
     found = {}
     for chunk in _chunks(dict.fromkeys(ids), 100):
-        response = client.timeline(roles=("user", "assistant"), event_ids=chunk, max_characters=200_000,
-                                   max_item_characters=_STARTS * 4, limit=100, **({"erasure": True} if erasure else {}))
-        if erasure and any("erased_with" not in item for item in response.get("items", [])):
-            raise OlderService()
-        found.update({item["event_id"]: item for item in response.get("items", [])
-                      if isinstance(item.get("event_id"), str)})
+        records, _ = _read_records(client, chunk, erasure=erasure)
+        found.update(records)
     return found
 
 
@@ -100,7 +105,12 @@ def _starts(text: str) -> str:
 
 def plan(client, ids) -> dict:
     """What forgetting ``ids`` erases and keeps, read from the service; nothing is changed."""
-    found = _visible(client, ids, erasure=True)
+    # The at most MAX_IDS named records fit one request. Bind the entire plan to that first read,
+    # including any additional reads for shared messages. No dashboard or unrelated content is needed.
+    found, snapshot = _read_records(client, ids, erasure=True)
+    if not isinstance(snapshot, dict) or any(type(snapshot.get(key)) is not int
+                                             for key in ("expected_scope_generation", "expected_durable_sequence")):
+        raise OlderService()
     notes = {key: found[key] for key in ids if key in found and _is_note(found[key])}
     messages = {key: found[key] for key in ids if key in found and _is_message(found[key])}
     missing = [key for key in ids if key not in notes and key not in messages]
@@ -134,7 +144,8 @@ def plan(client, ids) -> dict:
 
     replies = {key: entry for key, entry in of("message").items() if entry.get("actor_role") == "assistant"}
     known = ("note", "earlier_note", "hidden_note", "feeling")
-    return {"notes": notes, "messages": messages, "missing": missing, "sources": erased_sources, "kept": kept,
+    return {"snapshot": snapshot, "notes": notes, "messages": messages, "missing": missing,
+            "sources": erased_sources, "kept": kept,
             "replies": replies, "derived": of("note"), "earlier": of("earlier_note", "hidden_note"),
             "feelings": of("feeling"), "others": {key: entry for key, entry in reached.items()
                                                   if entry.get("kind") not in known and key not in replies},
@@ -208,10 +219,15 @@ def plain_error(error, fallback: str) -> str:
 
 def _failure(error, *, erased: bool) -> dict:
     """A refusal or failure as a sentence: never a bare HTTP status or a link."""
-    if isinstance(error, MemoryActionError) and error.code == "version_conflict":
-        reason = "memory changed while forgetting"
-    else:
-        reason = plain_error(error, "memory could not do it right now").rstrip(".")
+    if isinstance(error, MemoryActionError) and error.code == "deletion_in_progress":
+        return {"outcome": "pending",
+                "message": "A deletion is still pending. This request may finish during recovery. Do not repeat it "
+                           "or tell the user it is complete until confirmed. " + _STOP_USING}
+    if isinstance(error, MemoryActionError) and error.code == "version_conflict" and not erased:
+        return {"outcome": "conflict",
+                "message": "Nothing was erased. Memory changed while checking what would be deleted. "
+                           "Review the current records with the user before asking to forget them again."}
+    reason = plain_error(error, "memory could not do it right now").rstrip(".")
     if erased:
         return {"outcome": "unconfirmed",
                 "message": f"Memory erased what was asked, but could not confirm it ({reason}). Do not tell the user "
@@ -220,28 +236,36 @@ def _failure(error, *, erased: bool) -> dict:
                                           "moment."}
 
 
+def _unknown() -> dict:
+    return {"outcome": "unknown",
+            "message": "Memory stopped answering during the erasure, so it is not known whether it was done. "
+                       "Check the current records before taking further action. " + _STOP_USING}
+
+
 def _execute(client, ids, *, directory=None, user_id=None, forgotten=None, raise_unsent=False) -> dict:
     import httpx
 
-    for attempt in range(2):
-        found = plan(client, ids)
-        if not found["erase"]:
-            return _nothing(found, ids, forgotten)
-        # The scope generation guards against another deletion between this plan and the erasure: the service
-        # refuses the erasure if one happened, and the plan is made again once.
-        generation = client.dashboard()["brain"]["scope_generation"]
-        try:
-            client.forget(found["erase"], kind="events", mode="erase_content", expected_scope_generation=generation)
-            break
-        except MemoryActionError as error:
-            if error.code != "version_conflict" or attempt:
-                raise
-        except httpx.TransportError as error:
-            if raise_unsent and isinstance(error, httpx.ConnectError):
-                raise  # Nothing was sent.
-            return {"outcome": "unknown",
-                    "message": "Memory stopped answering during the erasure, so it is not known whether it was done. "
-                               "Call memory_forget again with the same ids to check. " + _STOP_USING}
+    found = plan(client, ids)
+    if not found["erase"]:
+        return _nothing(found, ids, forgotten)
+    try:
+        client.forget(found["erase"], kind="events", mode="erase_content",
+                      expected_scope_generation=found["snapshot"]["expected_scope_generation"],
+                      expected_durable_sequence=found["snapshot"]["expected_durable_sequence"])
+    except httpx.HTTPStatusError as error:
+        if error.response.status_code == 422:
+            return {"outcome": "error",
+                    "message": "Nothing was erased. Memory refused the guarded deletion request. "
+                               "Check that the service and plugin are up to date."}
+        if error.response.status_code < 500:
+            raise
+        return _unknown()
+    except ValueError:
+        return _unknown()  # A malformed response cannot establish whether the write committed.
+    except httpx.TransportError as error:
+        if raise_unsent and isinstance(error, httpx.ConnectError):
+            raise  # Nothing was sent.
+        return _unknown()
     gone = [*found["notes"], *found["derived"], *found["messages"], *found["sources"], *found["replies"]]
     if directory is not None:
         from . import host_recording
@@ -303,12 +327,15 @@ def _nothing(found, ids, forgotten) -> dict:
 def search(client, query: str) -> dict:
     """Candidates for a description: current notes and messages it matches, with ids. Nothing is erased."""
     from . import host
+    from .relationship import kept_out
 
     query = scrub(" ".join(query.split()))
+    boundaries = host._boundaries(client)
     response = host.recall(client, query, deliberate=True)
-    records = [record for record in host.recall_records(client, response)["records"]
-               if not str(record.get("conversation_id") or "").startswith(_RESERVED)][:CANDIDATES]
-    notes = matching_notes(list_notes(client), query, limit=CANDIDATES)
+    recalled = host.recall_records(client, response, query=query, boundaries=boundaries)
+    records = [record for record in recalled["records"] if _is_message(record)][:CANDIDATES]
+    notes = matching_notes(list_notes(client), query, limit=CANDIDATES,
+                           skip=lambda text: kept_out(text, boundaries, query))
     candidates = [{"id": item["event_id"], "kind": "note", "date": local_date(item.get("recorded_at")),
                    "starts": _starts(sentence)} for item, _fields, sentence in notes]
     # A message a listed note was drawn from goes with that note, so it is not listed as a match of its own.
@@ -373,7 +400,7 @@ def forget(client, ids=None, query=None, *, directory=None, user_id=None, forgot
                         raise_unsent=raise_unsent)
     except OlderService:
         return {"outcome": "error", "message": "Nothing was erased: the memory service is older than this tool and "
-                                               "cannot say what forgetting would take with it. Update memBrain and "
+                                               "cannot verify what forgetting would take with it. Update memBrain and "
                                                "try again."}
     except Exception as error:
         import httpx

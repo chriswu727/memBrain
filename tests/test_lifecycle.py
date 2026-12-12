@@ -6,17 +6,27 @@ cache is redirected into the test's own directory (XDG_CACHE_HOME), so the share
 """
 import json
 import os
-import pty
 import select
 import signal
 import subprocess
 import sys
 import time
+from contextlib import nullcontext
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
-from membrain import desktop, embedded_database, host, lifecycle, native_bundle, plugin
+from membrain import (
+    desktop,
+    desktop_connection,
+    embedded_database,
+    host,
+    lifecycle,
+    native_bundle,
+    plugin,
+)
+from membrain.local_profile import ensure_profile
 from membrain.mcp_server import create_server
 
 needs_service = pytest.mark.skipif(not embedded_database.available(),
@@ -114,6 +124,8 @@ def stopped(directory):
 
 @pytest.fixture
 def machine(tmp_path, monkeypatch):
+    if sys.platform != "linux":
+        pytest.skip("This fixture uses a POSIX shell, Linux process reporting and an isolated XDG engine cache.")
     found = Machine(tmp_path, monkeypatch)
     yield found
     if (found.data / "profile.json").exists():
@@ -301,6 +313,8 @@ def test_uninstall_waits_until_the_agents_sessions_are_closed(machine):
 
 def in_terminal(machine, arguments, answers):
     """Run ``membrain plugin ...`` with a terminal on standard input and output, typing ``answers`` at its prompts."""
+    import pty
+
     pid, descriptor = pty.fork()
     if pid == 0:
         os.execve(sys.executable, [sys.executable, "-m", "membrain.cli", "plugin", *arguments], machine.env)
@@ -343,20 +357,148 @@ def test_no_tool_hook_command_or_instruction_offers_removal(tmp_path):
 
 # Pieces --------------------------------------------------------------------------------------------------------
 
+@pytest.fixture
+def sandbox(tmp_path, monkeypatch):
+    """An isolated profile with real filesystem cleanup but no service, host, user caches or uv."""
+    for variable in lifecycle.AGENT_VARIABLES:
+        monkeypatch.delenv(variable, raising=False)
+    monkeypatch.setattr(lifecycle, "processes", lambda directory: [])
+    monkeypatch.setattr(lifecycle, "_tool_paths", lambda: (tmp_path / "tool", tmp_path / "bin" / "membrain"))
+    monkeypatch.setattr(lifecycle, "_uv_output", lambda *args: str(tmp_path / "uv") if args[0] == "cache" else None)
+    monkeypatch.setattr(lifecycle, "_uv", lambda: None)
+    monkeypatch.setattr(lifecycle, "_onnxruntime_cache", lambda: None)
+    monkeypatch.setattr(native_bundle, "_cache_directory", lambda: tmp_path / "engine")
+    monkeypatch.setattr(lifecycle, "_stop_everything", lambda *args, **kwargs: pytest.fail("Unexpected stop"))
+    monkeypatch.setattr(desktop, "status", lambda directory: {"ready": True})
+    client = SimpleNamespace(brain_id="owner", brains=lambda: {"brains": [{"id": "owner"}]})
+    monkeypatch.setattr(desktop_connection, "open_client", lambda *args, **kwargs: nullcontext(client))
+    monkeypatch.setattr(host, "export_user", lambda *args: pytest.fail("Unexpected export"))
+    return tmp_path / "memory"
+
+
+@pytest.mark.parametrize("invalid", [False, True])
+def test_uninstall_does_not_touch_unverified_directories(sandbox, invalid):
+    directory = sandbox
+    (directory / "models").mkdir(parents=True)
+    (directory / "models" / "mine.bin").write_text("mine")
+    (directory / "compose.yaml").write_text("mine")
+    (directory / "README.md").write_text("mine")
+    if invalid:
+        (directory / "profile.json").write_text("{}")
+    before = {path: path.read_bytes() for path in directory.rglob("*") if path.is_file()}
+    assert lifecycle.uninstall(directory, keep_data=False, export=None, yes=True) == 1
+    assert before == {path: path.read_bytes() for path in directory.rglob("*") if path.is_file()}
+
+
 def test_a_directory_memBrain_does_not_own_loses_only_what_memBrain_wrote(tmp_path):
+    from membrain.local_embeddings import model_directory
+
     directory = tmp_path / "Documents"
-    (directory / "plugin").mkdir(parents=True)
-    (directory / "profile.json").write_text("{}")
+    ensure_profile(directory, database_engine="embedded")
+    (directory / "plugin").mkdir()
+    (directory / "plugin" / "my-script.py").write_text("mine")
+    (directory / "plugin" / "hooks.log").write_text("log")
+    (directory / "postgres").mkdir()
+    (directory / "postgres" / "unrelated.data").write_text("mine")
     (directory / "service.log").write_text("")
-    (directory / "thesis.docx").write_text("mine")
-    assert lifecycle.remove_memory(directory) == ["thesis.docx"]
-    assert sorted(path.name for path in directory.iterdir()) == ["thesis.docx"]
+    model_directory(directory).mkdir(parents=True)
+    for name in ("thesis.docx", "compose.yaml", "service.log.personal", "transition-notes", "models/mine.bin"):
+        (directory / name).write_text("mine")
+    assert lifecycle.remove_memory(directory) == [
+        "compose.yaml", "models", "plugin", "postgres", "service.log.personal", "thesis.docx", "transition-notes"]
+    assert (directory / "plugin" / "my-script.py").read_text() == "mine"
+    assert not (directory / "plugin" / "hooks.log").exists()
+    assert not model_directory(directory).exists()
+    assert (directory / "models" / "mine.bin").read_text() == "mine"
     owned = tmp_path / "memory"
-    (owned / "postgres").mkdir(parents=True)
-    (owned / "transition-5cc764ba-7f6a-474c-b293-6ddcf34ea480").mkdir()  # An engine transition's work directory.
+    ensure_profile(owned, database_engine="embedded")
+    (owned / "postgres").mkdir()
+    (owned / "transition-5cc764ba-7f6a-474c-b293-6ddcf34ea480").mkdir()
     (owned / "service.log.2").write_text("")
-    (owned / "profile.json").write_text("{}")
     assert lifecycle.remove_memory(owned) == [] and not owned.exists()
+
+
+@pytest.mark.parametrize("root", ["memory", "engine", "tool", "uv", "registry"])
+def test_uninstall_rejects_an_export_in_a_cleanup_target(sandbox, root):
+    profile = ensure_profile(sandbox)
+    registry = sandbox.parent / ".agent-memory-recovery" / profile.installation_id
+    (sandbox / "recovery.json").write_text(json.dumps({
+        "registry_path": str(registry), "installation_id": profile.installation_id}))
+    folder = registry if root == "registry" else sandbox.parent / root
+    folder.mkdir(parents=True, exist_ok=True)
+    destination = folder / "archive.json"
+    lines = []
+    assert lifecycle.uninstall(sandbox, keep_data=False, export=destination, yes=True, say=lines.append) == 1
+    assert "outside" in lines[-1]
+    assert (sandbox / "profile.json").exists() and not destination.exists()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Creating symlinks on Windows can require elevated privileges")
+def test_uninstall_resolves_an_export_directory_alias(sandbox):
+    ensure_profile(sandbox)
+    alias = sandbox.parent / "alias"
+    alias.symlink_to(sandbox, target_is_directory=True)
+    assert lifecycle.uninstall(sandbox, keep_data=False, export=alias / "copy.json", yes=True) == 1
+    assert (sandbox / "profile.json").exists()
+
+
+@pytest.mark.parametrize("journal", ["spool.jsonl", "spool-rejected.jsonl"])
+def test_uninstall_export_refuses_unsynced_messages(sandbox, journal):
+    ensure_profile(sandbox)
+    path = host.state_directory(sandbox) / journal
+    messages = "".join(json.dumps({"text": f"message {i}"}) + "\n" for i in range(17))
+    path.write_text(messages)
+    destination = sandbox.parent / "archive.json"
+    assert lifecycle.uninstall(sandbox, keep_data=False, export=destination, yes=True) == 1
+    assert path.read_text() == messages and not destination.exists() and (sandbox / "profile.json").exists()
+
+
+def test_uninstall_preserves_other_brains_a_single_export_would_miss(sandbox, monkeypatch):
+    ensure_profile(sandbox)
+    client = SimpleNamespace(brain_id="owner", brains=lambda: {"brains": [{"id": "owner"}, {"id": "other"}]})
+    monkeypatch.setattr(desktop_connection, "open_client", lambda *args, **kwargs: nullcontext(client))
+    destination = sandbox.parent / "archive.json"
+    assert lifecycle.uninstall(sandbox, keep_data=False, export=destination, yes=True) == 1
+    assert (sandbox / "profile.json").exists() and not destination.exists()
+
+
+def test_uninstall_keeps_an_existing_export(sandbox):
+    ensure_profile(sandbox)
+    destination = sandbox.parent / "archive.json"
+    destination.write_text("earlier backup")
+    assert lifecycle.uninstall(sandbox, keep_data=False, export=destination, yes=True) == 1
+    assert destination.read_text() == "earlier backup" and (sandbox / "profile.json").exists()
+
+
+def test_uninstall_keep_data_refuses_a_profile_nested_in_the_cache(sandbox):
+    directory = sandbox.parent / "engine" / "memory"
+    ensure_profile(directory)
+    assert lifecycle.uninstall(directory, keep_data=True, export=None, yes=True) == 1
+    assert (directory / "profile.json").exists()
+
+
+def test_registry_path_cannot_name_a_sibling_installation(sandbox):
+    profile = ensure_profile(sandbox)
+    other = ensure_profile(sandbox.parent / "sibling")
+    record = sandbox.parent / ".agent-memory-recovery" / other.installation_id
+    (sandbox / "recovery.json").write_text(json.dumps({
+        "installation_id": profile.installation_id, "registry_path": str(record)}))
+    assert lifecycle._recovery_record(sandbox) is None
+
+
+def test_uninstall_keeps_records_that_arrive_during_export(sandbox, monkeypatch):
+    ensure_profile(sandbox)
+    destination = sandbox.parent / "archive.json"
+
+    def export(directory, user_id):
+        assert host.spool(directory, {"text": "late message"})
+        return {"archive": "earlier messages"}
+
+    monkeypatch.setattr(host, "export_user", export)
+    monkeypatch.setattr(lifecycle, "_stop_everything", lambda *args, **kwargs: None)
+    assert lifecycle.uninstall(sandbox, keep_data=False, export=destination, yes=True) == 1
+    assert (sandbox / "profile.json").exists()
+    assert "late message" in (sandbox / "plugin" / "spool.jsonl").read_text()
 
 
 @pytest.mark.parametrize("argv,role", [

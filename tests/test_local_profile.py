@@ -110,6 +110,19 @@ def test_windows_private_access_always_applies_its_acl(tmp_path, monkeypatch):
     local_profile._private(path)
     assert writes == [path, path]
 
+
+def test_windows_rejects_a_shared_file_before_changing_its_permissions(tmp_path, monkeypatch):
+    original = tmp_path / 'original'
+    original.write_text('keep me')
+    linked = tmp_path / 'service.log'
+    linked.hardlink_to(original)
+    monkeypatch.setattr(local_profile, 'os', SimpleNamespace(name='nt'))
+    monkeypatch.setattr(local_profile, '_restrict_windows_access', lambda _: pytest.fail("Unexpected ACL change"))
+    with pytest.raises(local_profile.LocalProfileError):
+        local_profile._private(linked)
+    assert original.read_text() == 'keep me'
+
+
 def test_secrets_are_absent_from_repr_and_environment_is_ignored(tmp_path, monkeypatch):
     profile = with_cognition(ensure_profile(tmp_path), "https://provider.example/v1", "model", "model-secret")
     monkeypatch.setenv("MEMORY_DATABASE_URL", "postgresql://wrong")

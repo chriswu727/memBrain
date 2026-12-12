@@ -24,7 +24,7 @@ import pytest
 from membrain import desktop, embedded_database, host, host_recording, plugin
 from membrain.local_profile import ensure_profile, load_profile
 
-STARTING = "memBrain is starting, so nothing can be recalled yet; new messages are queued for memory meanwhile."
+STARTING = "memBrain is starting, so nothing can be recalled yet. Recording is unconfirmed. Messages may be queued for memory."
 TOOL_STARTING = {"error": "memBrain is still starting; try again in a moment."}
 HOLD = """
 import sys
@@ -248,8 +248,8 @@ def test_the_tool_server_names_a_taken_port_and_keeps_running_until_it_is_free(t
         hold_off_background_starts(directory)
         _, output = hook(directory, "user-prompt", payload)
         assert context(output) == (f"memBrain cannot start: another program is using port {port}, which it "
-                                   "needs. New messages are queued, but nothing can be recalled until that program "
-                                   "is closed; tell the user once.")
+                                   "needs. Recording is unconfirmed. Messages may be queued locally. "
+                                   "Recall is unavailable. Tell the user once.")
         listener.close()
         assert mcp.until_working("anything") == {"context": "No matching records."}
     finally:
@@ -353,8 +353,8 @@ def test_what_the_host_is_told_while_memory_starts_is_short_and_names_the_cause(
     unknown = {"paused": False, "revision": 0, "target": None, "availability": "unknown"}
     assert host_recording.notice(unknown, {"cause": "starting"}) == STARTING
     assert host_recording.notice(unknown, {"cause": "restarting"}) == (
-        "memBrain is restarting after an update, so nothing can be recalled yet; new messages are queued for memory "
-        "meanwhile.")
+        "memBrain is restarting after an update, so nothing can be recalled yet. Recording is unconfirmed. "
+        "Messages may be queued for memory.")
     assert "port 58461" in host_recording.notice(unknown, {"cause": "port_conflict", "port": 58461})
     assert host_recording.notice(unknown) == ("memBrain cannot confirm its recording state right now; new messages "
                                               "may be queued for memory.")
