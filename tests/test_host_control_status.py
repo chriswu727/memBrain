@@ -192,3 +192,72 @@ def test_corrupt_server_cache_is_unknown_not_a_confirmed_pause(tmp_path, client,
     result = host_recording.control_status(tmp_path)
     assert result["recording"] == "unknown" and result["capture_blocked"]
     assert result["controls"]["server"]["last_known_paused"] is None
+
+
+@pytest.mark.parametrize("cause, expected", [
+    ({"cause": "starting"}, "memBrain is starting"),
+    ({"cause": "restarting"}, "restarting after an update"),
+    ({"cause": "port_conflict", "port": 58461}, "port 58461"),
+    ({"cause": None}, "Current server recording state is unknown"),
+])
+def test_paused_offline_hooks_never_promise_a_queue(tmp_path, monkeypatch, cause, expected):
+    monkeypatch.setattr(host, "ready_client", lambda *args: None)
+    monkeypatch.setattr(host, "start_in_background", lambda *args: None)
+    monkeypatch.setattr(host, "not_ready", lambda directory: cause)
+    host.pause(tmp_path, hours=1)
+    for context in (host.session_context(tmp_path, "s"),
+                    host.prompt_context(tmp_path, "s", "Private test", turn_id="t")):
+        assert expected in context
+        assert "Current server recording state is unknown" in context
+        assert "Recording is currently paused locally" in context
+        assert "queued" not in context
+    assert host.finish_turn(tmp_path, "s", "Private reply", turn_id="t") == []
+    assert not (tmp_path / "plugin" / "spool.jsonl").exists()
+
+
+def test_offline_conversation_pause_does_not_assert_another_session_is_recorded(tmp_path, monkeypatch):
+    monkeypatch.setattr(host, "ready_client", lambda *args: None)
+    monkeypatch.setattr(host, "start_in_background", lambda *args: None)
+    private = host.prompt_context(tmp_path, "A", "Off the record: private test", turn_id="t")
+    assert "Recording is currently paused locally" in private and "queued" not in private
+    opening = host.session_context(tmp_path, "B")
+    assert "paused for another conversation only" in opening
+    assert "recorded as usual" not in opening
+    assert "queued for memory" in opening
+    assert host.paused(tmp_path, session="A") and not host.paused(tmp_path, session="B")
+
+
+def test_cached_pause_keeps_both_startup_cause_and_capture_protection(tmp_path, client, monkeypatch):
+    client.policy = {"paused": True, "revision": 2}
+    host_recording.status(tmp_path, client)
+    monkeypatch.setattr(host, "ready_client", lambda *args: None)
+    monkeypatch.setattr(host, "start_in_background", lambda *args: None)
+    monkeypatch.setattr(host, "not_ready", lambda directory: {"cause": "port_conflict", "port": 58461})
+    context = host.prompt_context(tmp_path, "s", "Private test")
+    assert "port 58461" in context and "Local capture remains blocked" in context
+    assert "Current server recording state is unknown" in context and "queued" not in context
+    text = host_recording.status_text(host_recording.control_status(tmp_path))
+    assert "server state for this brain is unknown" in text
+    assert "last known server pause still blocks capture" in text
+
+
+def test_terminal_status_distinguishes_conversation_and_installation_from_server(tmp_path, client, monkeypatch):
+    assert host_recording.status_text(host_recording.control_status(tmp_path)) == "Recording: on."
+    scoped = host_recording.pause(tmp_path, conversation=True, session="A")
+    text = host_recording.status_text(scoped)
+    assert "server state for this brain is on" in text and "affected conversations only" in text
+    monkeypatch.setattr(host, "ready_client", lambda *args: None)
+    text = host_recording.status_text(host_recording.pause(tmp_path, hours=1))
+    assert "server state for this brain is unknown" in text
+    assert "Local capture is paused on this computer" in text
+    assert "Recording: paused." not in text
+
+
+def test_terminal_status_handles_server_pause_unreadable_local_state_and_legacy(tmp_path, client):
+    client.policy = {"paused": True, "revision": 2}
+    host._pause_file(tmp_path).write_text("{broken", encoding="utf-8")
+    text = host_recording.status_text(host_recording.control_status(tmp_path))
+    assert "server state for this brain is paused" in text
+    assert "local setting is unavailable" in text
+    assert host_recording.status_text({"recording": "unknown"}) == "Recording: unknown."
+    assert host_recording.status_text({}) == ""

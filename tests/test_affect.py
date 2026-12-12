@@ -201,7 +201,14 @@ def test_the_feelings_section_and_the_emotions_region_are_on_the_page_in_english
     # Rarely used: since 2026-11-18 "Clear feelings" is in the view's collapsed "More" at its end.
     feelings = page.split('id="view-feelings"', 1)[1].split("</section>", 1)[0]
     assert 'id="clear-feelings"' in feelings.split('<details id="feelings-more"', 1)[1]
-    assert "/affect/reset" in script and 'forget("events", [record.id], "erase_content", AFFECT)' in script
+    assert "/affect/reset" in script
+    remove = script.split("function feelingItem(record)", 1)[1].split("return item;", 1)[0]
+    preview = remove.index("/dashboard")
+    confirm = remove.index('if (!confirm("Delete this feeling?')
+    erase = remove.index('await forget("events", [record.id], "erase_content", AFFECT, {')
+    assert preview < confirm < erase
+    assert "expected_scope_generation: brain.scope_generation" in remove[erase:]
+    assert "expected_durable_sequence: brain.durable_sequence" in remove[erase:]
     assert "if (!confirm(" in script[script.index('guard($("clear-feelings")'):]
     for text in ("you said", "inferred", "You said you felt this.", "On the note:", "Original message not linked.",
                  "Your agent inferred this from what you wrote; you did not say it.", "Feeling deleted.",

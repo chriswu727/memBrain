@@ -924,8 +924,11 @@ def test_hermes_prefetch_then_sync_reports_a_requested_pause_as_an_exclusion(tmp
     assert "needs attention" not in log_text(instance._directory) and queued(instance._directory) == []
 
 
-def test_a_hermes_turn_that_cannot_be_matched_is_logged_and_listed_as_unknown(tmp_path, offline):
+def test_a_hermes_turn_that_cannot_be_matched_is_logged_and_listed_as_unknown(tmp_path, offline, monkeypatch):
     instance = hermes_provider(tmp_path)
+    # Two callbacks in one millisecond still have a definite append order in the ledger.
+    now = time.time()
+    monkeypatch.setattr(time, "time", lambda: now)
     directory = instance._directory
     # Whole-turn reporting without prefetch: the message's own request excludes it, and is reported as that.
     instance.sync_turn("Off the record: " + QUESTION, ANSWER)

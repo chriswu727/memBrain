@@ -660,17 +660,22 @@ class MemoryClient:
 
     def forget(
         self, ids: Sequence[str], *, kind: str, mode: str, expected_scope_generation: int,
+        expected_durable_sequence: int | None = None,
         idempotency_key: str | None = None, conversation_id: str | None = None,
         branch_id: str | None = None, request_id: str | None = None,
     ) -> JsonObject:
         scope = self._scope(conversation_id, branch_id)
-        return self.action("forget", {
-            "idempotency_key": idempotency_key or self._key(
-                "forget", [kind, list(ids), mode, expected_scope_generation], scope,
-            ),
-            "selector": {"kind": kind, "ids": list(ids)}, "mode": mode,
+        targets = list(ids)
+        identity = [kind, targets, mode, expected_scope_generation]
+        payload: JsonObject = {
+            "selector": {"kind": kind, "ids": targets}, "mode": mode,
             "expected_scope_generation": expected_scope_generation,
-        }, target=scope, request_id=request_id)
+        }
+        if expected_durable_sequence is not None:
+            identity.append(expected_durable_sequence)
+            payload["expected_durable_sequence"] = expected_durable_sequence
+        payload["idempotency_key"] = idempotency_key or self._key("forget", identity, scope)
+        return self.action("forget", payload, target=scope, request_id=request_id)
 
     def export(
         self, *, include_events: bool = True, include_working_states: bool = True,

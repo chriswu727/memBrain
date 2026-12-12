@@ -142,8 +142,11 @@ def create_server(client: MemoryClient | None, *, directory=None, require_turn_c
 
             if with_ids:
                 try:
-                    response = await asyncio.to_thread(host.recall, client, host.scrub(query), deliberate=True)
-                    records = await asyncio.to_thread(host.recall_records, client, response)
+                    query = host.scrub(query)
+                    boundaries = await asyncio.to_thread(_boundaries, client)
+                    response = await asyncio.to_thread(host.recall, client, query, deliberate=True)
+                    records = await asyncio.to_thread(host.recall_records, client, response, query=query,
+                                                      boundaries=boundaries)
                 except (MemoryActionError, httpx.HTTPError) as error:
                     if pending is not None and isinstance(error, httpx.ConnectError):
                         raise  # Nothing was sent: the guard reconnects and answers with the service's state.
@@ -394,8 +397,13 @@ def create_server(client: MemoryClient | None, *, directory=None, require_turn_c
                                            forgotten=forgotten, raise_unsent=pending is not None)
 
         listed = server._tool_manager.get_tool("memory_forget")
-        listed.parameters = {**listed.parameters, "properties": {"ids": host_forget.IDS_FIELD,
-                                                                 "query": host_forget.QUERY_FIELD}}
+        # FastMCP validates calls with its generated argument model. A schema alone would let an old
+        # suppress_recall request lose its mode and become a permanent erasure.
+        arguments = listed.fn_metadata.arg_model
+        arguments.model_config.update(extra="forbid", hide_input_in_errors=True)
+        arguments.model_rebuild(force=True)
+        listed.parameters = {**listed.parameters, "additionalProperties": False,
+                             "properties": {"ids": host_forget.IDS_FIELD, "query": host_forget.QUERY_FIELD}}
     else:
         @tool(annotations=DESTRUCTIVE)
         async def memory_forget(

@@ -385,6 +385,28 @@ def test_the_new_texts_in_chinese(trace, page):
 
 # Deleting each kind: the question names what goes, and nothing of it remains -------------------------------------
 
+def test_a_stale_deletion_preview_cannot_be_silently_refreshed_on_confirm(trace, page):
+    open_page(page, trace)
+    show(page, "conversations")
+    open_every_disclosure(page)
+    message = page.locator("#conversations .message.user").filter(has_text=MISO)
+    before = trace.tombstones()
+
+    def stale(route):
+        response = route.fetch()
+        preview = response.json()
+        preview["erasure_snapshot"]["expected_durable_sequence"] -= 1
+        route.fulfill(response=response, json=preview)
+
+    page.route("**/timeline?*erasure=true*", stale, times=1)
+    page.once("dialog", lambda dialog: dialog.accept())
+    with page.expect_response(lambda reply: reply.url.endswith("/v1/actions") and reply.request.method == "POST") as result:
+        message.get_by_role("button", name="Delete").click()
+    assert result.value.json()["error"]["code"] == "version_conflict"
+    expect(page.locator("#message")).to_contain_text("Review what will be deleted")
+    assert trace.tombstones() == before
+
+
 def test_deleting_a_message_names_its_reply_and_its_note_and_erases_exactly_those(trace, page):
     open_page(page, trace)
     show(page, "conversations")

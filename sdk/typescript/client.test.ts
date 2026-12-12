@@ -25,6 +25,20 @@ function fixture() {
   return { requests, client };
 }
 
+test("deletion retries bind the preview sequence, including zero", async () => {
+  const { requests, client } = fixture();
+  const options = { selector: { kind: "events" as const, ids: ["event-1"] },
+    mode: "erase_content" as const, expected_scope_generation: 1 };
+  await client.forget(options);
+  for (const n of [0, 0, 1]) await client.forget({ ...options, expected_durable_sequence: n });
+  const [legacy, first, retry, updated] = requests.map(request => request.payload);
+  assert.equal("expected_durable_sequence" in legacy, false);
+  assert.equal(first.expected_durable_sequence, 0);
+  assert.notEqual(legacy.idempotency_key, first.idempotency_key);
+  assert.equal(first.idempotency_key, retry.idempotency_key);
+  assert.notEqual(first.idempotency_key, updated.idempotency_key);
+});
+
 test("recall window reads preserve the exact memory spans and conversation scope", async () => {
   let body: any, path: string;
   const client = new MemoryClient({ baseUrl: "http://memory.test", apiKey: "test-key", brainId: "brain",

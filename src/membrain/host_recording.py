@@ -190,22 +190,29 @@ def observe(client, record):
     return client.observe(**values)
 
 
-def notice(policy, not_ready=None):
-    """What the host is told about recording. ``not_ready`` is why the service is not ready (``host.not_ready``)
-    when that is known: while it starts, messages are queued, which says nothing about whether they will be kept."""
+def notice(policy, not_ready=None, *, local_paused=False):
+    """Explain service availability without promising to queue messages excluded by a local control."""
     if policy.get("availability", "current") != "current":
-        if policy["paused"]:
-            return ("Current server recording state is unknown. Local capture remains blocked by the last known policy "
-                    "or unreadable policy metadata. Reconnect to confirm it; local resume does not change server "
-                    "recording controls.")
         cause = (not_ready or {}).get("cause")
+        blocked = local_paused or policy["paused"]
+        service = ""
         if cause == "port_conflict":
-            return (f"memBrain cannot start: another program is using port {not_ready['port']}, which it needs. "
-                    "New messages are queued, but nothing can be recalled until that program is closed; tell the user "
-                    "once.")
-        if cause in ("starting", "restarting"):
-            return ("memBrain is " + ("starting" if cause == "starting" else "restarting after an update")
-                    + ", so nothing can be recalled yet; new messages are queued for memory meanwhile.")
+            service = f"memBrain cannot start: another program is using port {not_ready['port']}, which it needs. "
+            if not blocked:
+                return (service + "Recording is unconfirmed. Messages may be queued locally. "
+                        "Recall is unavailable. Tell the user once.")
+        elif cause in ("starting", "restarting"):
+            service = ("memBrain is " + ("starting" if cause == "starting" else "restarting after an update")
+                       + ", so nothing can be recalled yet")
+            if not blocked:
+                return service + ". Recording is unconfirmed. Messages may be queued for memory."
+            service += ". "
+        if policy["paused"]:
+            return (service + "Current server recording state is unknown. Local capture remains blocked by the last "
+                    "known policy or unreadable policy metadata. Reconnect to confirm it; local resume does not "
+                    "change server recording controls.")
+        if local_paused:
+            return service + "Current server recording state is unknown."
         return "memBrain cannot confirm its recording state right now; new messages may be queued for memory."
     if policy["paused"]:
         return ("Recording is paused by the memory service for this brain. New messages are not being "
@@ -269,6 +276,30 @@ def control_status(directory, user_id=None):
     effective = "paused" if "paused" in states else "unknown" if "unknown" in states else "on"
     return {"recording": effective, "capture_blocked": blocked,
             "controls": {"server": server, "local": controls}}
+
+
+def status_text(status: dict) -> str:
+    """Describe the brain and local controls separately when the terminal has no conversation to check."""
+    controls = status.get("controls")
+    if not controls or status.get("recording") == "on":
+        recording = status.get("recording")
+        return f"Recording: {recording}." if isinstance(recording, str) else ""
+
+    server = controls["server"]
+    parts = [f"Recording: server state for this brain is {server['state']}."]
+    if server["state"] == "unknown":
+        if server.get("last_known_paused"):
+            parts.append("The last known server pause still blocks capture.")
+        elif status.get("capture_blocked") and all(item["state"] == "on" for item in controls["local"]):
+            parts.append("Unreadable server policy data blocks local capture.")
+    for control in controls["local"]:
+        if control["state"] == "unknown":
+            parts.append("The local setting is unavailable, so capture is blocked.")
+        elif control["state"] == "paused":
+            scope = {"conversations": "for the affected conversations only",
+                     "user": "for this user", "installation": "on this computer"}[control["scope"]]
+            parts.append(f"Local capture is paused {scope}.")
+    return " ".join(parts)
 
 
 def _control_result(directory, result, user_id):

@@ -3146,6 +3146,10 @@
         "expected_scope_generation": {
           "type": "integer",
           "minimum": 1
+        },
+        "expected_durable_sequence": {
+          "type": "integer",
+          "minimum": 0
         }
       },
       "required": [

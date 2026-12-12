@@ -68,6 +68,16 @@ def erased_with(conn, params, event_ids) -> dict[str, list[dict]]:
     return found
 
 
+def check_erasure_snapshot(brain, payload):
+    """Validate a new decision under the brain lock, before resolving targets or recording an intent."""
+    if brain["scope_generation"] != payload["expected_scope_generation"]:
+        raise DomainError("version_conflict", "Scope generation changed.", current_revision=brain["scope_generation"])
+    # Appending e.g. a note to a shared source changes what goes with it without advancing the scope.
+    if "expected_durable_sequence" in payload and payload["expected_durable_sequence"] != brain["durable_sequence"]:
+        raise DomainError("version_conflict", "Memory changed. Review what will be deleted and confirm again.",
+                          current_revision=brain["durable_sequence"])
+
+
 def resolve_targets(service, conn, principal, brain, selector):
     params = service._params(principal, brain['id'])
     kind, ids = selector['kind'], selector['ids']
