@@ -1,7 +1,7 @@
 """Compare full, verbatim reports of repetition or a change of mind."""
 import re
 
-from .choices import choice
+from .choices import _ZH_DAY, choice
 from .note_patterns import _sentence, _tokens, similar
 
 # A change links related context. It cannot supersede every use of the old object.
@@ -64,7 +64,7 @@ _REPEAT = re.compile(r"\bagain\b|我(?:今天|这次)?(?:又|还是|照旧)|用�
 _DISQUALIFY = re.compile(
     r"\b(?:no|nor|same|remember|remembered|had to|told|suggested|next|might|try|tried|except|first|"
     r"switched|stopped|quit|will|going to|would|could|rather|instead|or|and|didn.t|don.t|wasn.t)\b|"
-    r"不|未|或|改|换|停|试|假|想|再|要|那次|上回|记得|曾经|听说|据说|明天|下次|帮|请|他说|她说", re.I)
+    r"避|拒绝|讨厌|放弃|不|未|或|改|换|停|试|假|想|再|要|那次|上回|记得|曾经|听说|据说|明天|下次|帮|请|他说|她说", re.I)
 
 
 def repeat_marker(text):
@@ -78,17 +78,18 @@ def _affirms(text, value, topic):
     clause = re.split(r"[.!。！]", text, 1)[0]
     if value not in clause or (_REPEAT.search(text) and not _REPEAT.search(clause)):
         return False
-    before, _, after = clause.partition(value)
-    if value.isascii() and after[:1].isascii() and after[:1].isalnum():
+    if parsed := choice(clause):
+        return (parsed.mode == "use" and not parsed.preference and parsed.value == value
+                and parsed.topic.casefold() == topic.casefold())
+    # In Chinese, a corroborating report can supply the boundary between
+    # adjacent nouns. Require the entire action, not an arbitrary verb before the object.
+    if not re.search(r"[\u3400-\u9fff]", clause):
         return False
-    target = rf"(?<!\w){re.escape(topic)}(?!\w)" if topic.isascii() else re.escape(topic)
-    if not re.search(target, before + " " + after, re.I):
-        return False
-    return bool(re.search(
-        r"(?:^I (?:used|chose|picked|went with|ordered|wore|took|bought)|^For [^.,]+,? I (?:used|chose|picked)|"
-        r"^I [^.,]{1,60} (?:with|using|in|on)) (?:my |the |a |an )?$|"
-        r"我[^。！？,，]{0,20}?(?:使用|用|选|选择|拿|坐|穿|点|买|戴|喝|吃)(?:了|的是|的还是|的也是)? *$",
-        before, re.I))
+    task, name = re.escape(topic), re.escape(value)
+    action = r"我(?:还是|又|照旧)?(?:使用|用|选择|选|拿|坐|穿|点|买|戴|喝|吃)(?:了|的是|的还是|的也是)?"
+    return bool(re.fullmatch(
+        rf"(?:{_ZH_DAY}[，, ]*)?(?:{task}[，, ]?{action} *{name}|{action} *{name} *(?:来)?{task})"
+        r"了?(?:，[^，。！？]{1,12})?", clause))
 
 
 def repeated(report, text, other):

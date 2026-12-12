@@ -293,6 +293,19 @@ def test_an_incidental_repeat_word_cannot_confirm_a_choice(brain, later):
 
 
 @database
+@pytest.mark.parametrize("first,later", [
+    ("I use Zoom for meetings.", "I avoided using Zoom for meetings again."),
+    ("I use Zoom for meetings.", "I considered using Zoom for meetings again."),
+    ("我用钢笔来写字。", "今天写字我又避免用钢笔。"),
+    ("我用钢笔来写字。", "今天写字我又拒绝用钢笔。"),
+])
+def test_avoidance_and_consideration_are_not_repeated_use(brain, first, later):
+    save(brain, first, "one")
+    save(brain, later, "two")
+    assert not histories(brain) and PATTERN not in block(brain)
+
+
+@database
 def test_no_cross_project_support_even_with_one_unscoped_source(brain):
     def message(text, project, session):
         payload = {"producer_ref": "test", "source_event_key": uid(), "source_revision": 1, "actor_ref": "user",
