@@ -17,12 +17,12 @@ class Choice:
 _DAY = r"(?:today|yesterday|this (?:morning|afternoon|evening|week)|last (?:night|week)|on \w+day)"
 _ENGLISH = re.compile(
     r"(?:(?:for|during) (?P<front>[^,]+?),? )?I(?:'ve| have)? (?:still |usually |always |again )?"
-    r"(?:(?P<stop>(?:stopped|quit) using|no longer use|don't use)|"
+    r"(?P<action>(?P<stop>(?:stopped|quit) using|no longer use|don't use)|"
     r"(?P<switch>now use|now prefer|(?:switched|changed|moved) (?:back )?(?:from (?P<old>.+?) )?to)|"
     r"use|used|chose|choose|picked|(?P<prefer>prefer)|went with|opted for|worked with|"
     r"ordered|had|ate|drank|wore|bought|took|rode) (?P<rest>.+)", re.I)
 _WITH = re.compile(
-    r"I (?:made|prepared|cooked|baked|wrote|drew|painted|took|recorded|edited|tracked|"
+    r"I (?P<action>made|prepared|cooked|baked|wrote|drew|painted|took|recorded|edited|tracked|"
     r"organized|kept|did|finished|completed|practiced|packed|read|printed|built|worked on) "
     r"(?P<topic>.+?) (?:with|using|in|on) (?P<value>.+)", re.I)
 _ARTICLE = re.compile(r"^(?:my|a|an|the|today's|yesterday's|this week's) ", re.I)
@@ -68,7 +68,7 @@ def _english(body):
     parts = (value, topic, old) if old else (value, topic)
     if old == value or any(not _PHRASE.fullmatch(part) or _UNSAFE.search(part) for part in parts):
         return None
-    return Choice(topic, value, mode, old, preference)
+    return Choice(topic, value, mode, old, preference), match["action"]
 
 
 _ZH_DAY = r"(?:今天|昨天|前天|上周|这周|今早|昨晚|早上|上午|下午|晚上|这次|上次|周[一二三四五六日末])"
@@ -79,7 +79,7 @@ _ZH_UNSAFE = re.compile(
     r"曾经|以前|当时|说过|还是|又|改用|停用|换成|同一次|一次|开玩笑|翻译|假设|请|将会|下周|听说|别人|避|拒绝|讨厌|放弃")
 _CHINESE = re.compile(
     r"(?P<front>[\u3400-\u9fffA-Za-z0-9]{0,24}?)[，, ]?我(?:已经|平时|通常|一直|还是|又|也|都)?"
-    r"(?:(?P<stop>不再(?:使用|用|选|坐|喝|吃|买)|停止使用|停用|彻底不用)|"
+    r"(?P<action>(?P<stop>不再(?:使用|用|选|坐|喝|吃|买)|停止使用|停用|彻底不用)|"
     r"(?P<switch>(?:现在|已经)?(?:改用|换成|改成|改坐|改喝|改吃|改选)|现在(?:使用|用)|从(?P<old>.+?)改用)"
     r"|选择用|使用|用|选择|选|坐|骑|搭|点|喝|吃|买|穿)了? *(?P<rest>.+)")
 _SUFFIX = re.compile(
@@ -124,13 +124,59 @@ def _chinese(body):
     parts = (value, topic, old) if old else (value, topic)
     if old == value or any(not _ZH_PART.fullmatch(part) or _ZH_UNSAFE.search(part) for part in parts):
         return None
-    return Choice(topic, value, mode, old)
+    # In the suffix form the free text after 我 can name another person or an intention.
+    return Choice(topic, value, mode, old), match["action"] if match.re is _CHINESE else None
 
 
-def choice(text: str) -> Choice | None:
+def _parse(text: str) -> tuple[Choice, str | None] | None:
     if not 1 <= len(text) <= 180 or "\n" in text or "\r" in text:
         return None
     body = " ".join(text.split())
     if body.endswith((".", "。")):
         body = body[:-1]
     return _chinese(body) if re.search(r"[\u3400-\u9fff]", body) else _english(body)
+
+
+def choice(text: str) -> Choice | None:
+    parsed = _parse(text)
+    return parsed[0] if parsed else None
+
+
+def report_spans(text: str, proposal: dict) -> dict | None:
+    """Unicode code point offsets in the original. Neither guess nor take a partial token."""
+    spans = {}
+    for name in ("purpose", "action", "value"):
+        quote = proposal.get(name)
+        if not isinstance(quote, str) or not 1 <= len(quote) <= 60 or quote != quote.strip():
+            return None
+        start = text.find(quote)
+        stop = start + len(quote)
+        if start < 0 or text.find(quote, start + 1) >= 0 or not any(c.isalnum() for c in quote):
+            return None
+        if any(start < right and stop > left for left, right in spans.values()):
+            return None
+        for pos in (start, stop):
+            if 0 < pos < len(text) and all(c.isascii() and c.isalnum() for c in text[pos - 1:pos + 1]):
+                return None
+        spans[name] = [start, stop]
+    return spans
+
+
+def report(text: str) -> dict | None:
+    """Propose literal quotes, never a reconstructed phrase. The caller still checks the source and its scope."""
+    if not isinstance(text, str) or not (parsed := _parse(text)) or text != " ".join(text.split()):
+        return None
+    selected, action = parsed
+    # A choice, purchase or possession alone need not mean the user actually used it.
+    if selected.preference or not action or action.casefold() in (
+            "chose", "choose", "picked", "went with", "opted for", "ordered", "had", "bought", "took",
+            "选择用", "选择", "选", "点", "买", "不再选", "不再买", "改选", "现在改选", "已经改选"):
+        return None
+    if selected.mode == "switch" and action.casefold().startswith("moved "):
+        return None  # Also describes relocation.
+    if "'" in action:
+        # English matching normalizes curly apostrophes without changing code point offsets.
+        start = text.replace("’", "'").find(action)
+        action = text[start:start + len(action)]
+    proposal = {"purpose": selected.topic, "action": action, "value": selected.value, "mode": selected.mode}
+    return proposal if report_spans(text, proposal) else None

@@ -159,8 +159,13 @@ EXPERIENCE_INSTRUCTIONS = (
 def _experience_proposal(entry, item, batch):
     """Only the server's snapshot from this handout can authorize a proposal. It verifies the quotes on write."""
     proposal = entry.get("experience")
-    if (not batch or not isinstance(proposal, dict) or "experience_review" not in batch
-            or entry["id"] not in batch.get("ids", ()) or not any(cue.strip() for cue in item["cues"])):
+    if (not batch or "experience_review" not in batch or entry["id"] not in batch.get("ids", ())
+            or not any(cue.strip() for cue in item["cues"])):
+        return
+    if "experience" not in entry and (source := batch.get("sources", {}).get(entry["id"])):
+        item["experience"] = {"source": source, **batch["experience_review"]}
+        return
+    if not isinstance(proposal, dict):
         return
     fields = {key: proposal.get(key) for key in ("purpose", "action", "value", "mode")}
     if (all(isinstance(value, str) and value.strip() and len(value) <= 60 for value in fields.values())
@@ -183,7 +188,7 @@ def consolidate(client, cues=None, reviewed_through=None, *, handed_out: dict | 
     try:
         if cues is None and reviewed_through is None:
             if not stateless:
-                handed_out.pop("experience_review", None)
+                handed_out.clear()
             offered = consolidation_batch(client)
             if offered.get("recording_paused"):
                 return {"error": CONSOLIDATION_PAUSED}
@@ -206,6 +211,13 @@ def consolidate(client, cues=None, reviewed_through=None, *, handed_out: dict | 
                 if isinstance(review, dict) and all(type(review.get(key)) is int for key in keys):
                     batch["experience_review"] = {key: review[key] for key in keys}
                     result["instructions"] += EXPERIENCE_INSTRUCTIONS
+                    sources = {m["sequence"]: m["experience_source"] for m in offered["messages"]
+                               if isinstance(m.get("experience_source"), str) and len(m["experience_source"]) == 64}
+                    if sources:
+                        batch["sources"] = sources
+                        result["instructions"] += (
+                            " With cues but no experience field, memory can recognize simple reports of use "
+                            "locally. Set experience to null to keep just the cues.")
                 handed_out.clear()
                 handed_out.update(batch)
             return result
@@ -2658,7 +2670,11 @@ def recall_context(client, query: str, *, current_conversation: str | None = Non
                 and (include_speech or item.get("actor_role") != "assistant")
                 and not kept_out(item.get("text") or "", boundaries, query) and not is_command(item.get("text")))
 
-    histories = found.get("experience_histories") if interpret and found.get("complete") is True else None
+    histories = []
+    if interpret and found.get("complete") is True:
+        for key in ("experience_comparisons", "experience_histories"):
+            if isinstance(found.get(key), list):
+                histories.extend(found[key])
     witnesses = {}
     if histories:
         from . import experience_render

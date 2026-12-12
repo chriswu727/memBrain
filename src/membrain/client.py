@@ -264,7 +264,8 @@ class MemoryClient:
         """Original messages, newest first, within a character budget; ``complete`` means nothing was left out.
         With ``erasure`` each item carries ``erased_with``: what deleting it alone would erase as well.
         With ``experiences`` an explicit selection of event IDs may include tentative
-        ``experience_histories`` over complete groups of indexed reports on this page."""
+        ``experience_histories`` over complete indexed reports. Separate ``experience_comparisons``
+        are conditional on two differently phrased purposes referring to the same activity."""
         brain = self._scope(brain_id=brain_id)["brain_ref"]
         params = [("role", role) for role in roles] + [
             ("max_characters", max_characters), ("max_item_characters", max_item_characters), ("limit", limit)]

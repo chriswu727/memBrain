@@ -1636,11 +1636,11 @@ class MemoryService:
                              and {"assistant", "user"}.issubset(roles))
                 statement_matches, histories = statement_sources(
                     self, conn, principal, brain, rows[:limit], lineage, full_page=full_page)
-            experience_histories = []
+            reports = None
             if experiences and event_ids and not erasure and len(rows) <= limit:
-                from .experience_index import histories as experience_groups
+                from . import experience_index
 
-                experience_histories = experience_groups(self, conn, principal, brain, rows, overruled)
+                reports = experience_index.groups_for_read(self, conn, principal, brain, rows, overruled)
             if erasure:
                 from .erasure import erased_with
 
@@ -1688,8 +1688,8 @@ class MemoryService:
                     item["statement_sources"] = evidence
         result = {"items": items, "complete": complete, "characters": used,
                   "next_before_sequence": items[-1]["sequence"] if items and not complete else None}
-        if experience_histories and complete:
-            result["experience_histories"] = experience_histories
+        if reports and complete:
+            result.update(experience_index.describe(reports, self.embedding_provider))
         if erasure:
             result["erasure_snapshot"] = {"expected_scope_generation": brain["scope_generation"],
                                           "expected_durable_sequence": brain["durable_sequence"]}
