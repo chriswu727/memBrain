@@ -128,6 +128,44 @@ def test_messages_about_a_topic_the_user_asked_not_to_have_raised_are_never_hand
             pass
 
 
+def test_choice_history_survives_host_restart_and_reaches_session_and_search(tmp_path):
+    from resume_correction_world import _source
+
+    directory = tmp_path / "brain"
+    try:
+        host.start(directory)
+        with host.ready_client(directory) as client:
+            server = create_server(client, directory=directory)
+            ids = []
+            for day, text in (("one", "I used Ink for journaling."), ("two", "I chose Ink for journaling."),
+                              ("three", "I switched to Slate for journaling.")):
+                context = host.prompt_context(directory, day, text, turn_id="turn", include_source=True)
+                sources, capture = _source(context)
+                note = _call(server, "memory_note", {"text": text, "kind": "routine",
+                             "source_messages": sources, "recording_capture": capture})
+                ids.append(note["note_id"])
+                host.finish_turn(directory, day, "Thanks.", turn_id="turn")
+                if day == "two":
+                    assert "same choice in 2 conversations" in host.session_context(directory, "interim")
+        desktop.stop(directory)
+        host.start(directory)
+        opening = host.session_context(directory, "four")
+        assert "user explicitly switched" in opening and "possible pattern" not in opening
+        assert all(key in opening for key in ids)
+        with host.ready_client(directory) as client:
+            server = create_server(client, directory=directory)
+            recall = _call(server, "memory_recall", {"query": "journaling"})
+            assert "user explicitly switched" in str(recall)
+            # The deletion picker still returns original records without inferred annotations.
+            raw = _call(server, "memory_recall", {"query": "journaling", "with_ids": True})
+            assert raw["records"] and "user explicitly switched" not in str(raw)
+    finally:
+        try:
+            desktop.stop(directory)
+        except desktop.DesktopError:
+            pass
+
+
 def test_two_pending_notes_gain_support_after_recording_and_lose_it_on_correction(tmp_path):
     from resume_correction_world import _source
 

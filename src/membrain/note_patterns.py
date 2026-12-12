@@ -56,4 +56,33 @@ def annotations(parsed, *, complete, comparisons=None):
                     labels[item["event_id"]] = (
                         f"user stated this in {len(evidence)} conversations, a possible pattern only")
                     break
+    if complete:
+        _choice_labels(parsed, labels)
     return labels
+
+
+def _choice_labels(parsed, labels):
+    """Require every cited note and message to survive host filtering and ranking."""
+    visible = {item["event_id"]: item.get("source_event_ids", []) for item, fields, _ in parsed
+               if fields.get("kind") in KINDS and not fields.get("sensitive")}
+    for item, _, _ in parsed:
+        history = item.get("choice_evolution")
+        if not history:
+            continue
+        sources = history["sources"]
+        if not all(ref["event_id"] in visible.get(ref["note_id"], ()) for ref in sources):
+            continue
+        count = history["conversations"]
+        hints = {
+            "pattern": f"same choice in {count} conversations, a possible pattern only",
+            "changed": "user explicitly switched, earlier use does not confirm the new choice",
+            "stopped": "user explicitly stopped this choice, do not assume a replacement",
+            "uncertain": "choices differ, ask before assuming a current choice",
+        }
+        # Earlier support cannot strengthen the new choice. Keep every original line and ID.
+        for index, ref in enumerate(sources):
+            if index < history["earlier_count"]:
+                labels[ref["note_id"]] = "earlier report, not evidence of the current choice"
+            else:
+                labels.pop(ref["note_id"], None)
+        labels[item["event_id"]] = hints[history["state"]]

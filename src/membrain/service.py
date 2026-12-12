@@ -1625,11 +1625,15 @@ class MemoryService:
                 row["document"]["event_id"] for row in rows[:limit] if row["conversation_id"] != NOTES_CONVERSATION
                 and row["document"]["observed"]["actor_role"] == "user"])
             # Derive evidence only for the notes listing, never for arbitrary event lookups.
-            statement_matches = {}
+            statement_matches, histories = {}, {}
             if conversation_id == NOTES_CONVERSATION and event_ids is None and not erasure:
                 from .note_pattern_sources import statement_sources
 
-                statement_matches = statement_sources(self, conn, principal, brain, rows[:limit], lineage)
+                # Evolution needs the whole history of active notes in a single snapshot.
+                full_page = (before_sequence is None and len(rows) <= min(200, limit)
+                             and {"assistant", "user"}.issubset(roles))
+                statement_matches, histories = statement_sources(
+                    self, conn, principal, brain, rows[:limit], lineage, full_page=full_page)
             if erasure:
                 from .erasure import erased_with
 
@@ -1664,6 +1668,10 @@ class MemoryService:
                 items[-1]["superseded_by"] = overruled[document["event_id"]]
             if erasure:
                 items[-1]["erased_with"] = reaches.get(document["event_id"], [])
+        if histories and complete:
+            for item in items:
+                if history := histories.get(item["event_id"]):
+                    item["choice_evolution"] = history
         if statement_matches:
             # Character limits can trim the page after the evidence query. Never cite a missing note.
             returned = {item["event_id"] for item in items}

@@ -1,0 +1,209 @@
+"""A change of mind must be grounded in the user's own still-available reports."""
+import pytest
+from test_note_lineage import forget, write
+from test_note_patterns import block, search
+from test_timeline import brain as brain
+
+from membrain import notes
+from membrain.choices import Choice, choice
+from membrain.helpers import uid
+from membrain.host_context import _notes
+
+FIRST = "Yesterday I used Ink for meeting notes."
+SECOND = "For meeting notes, I picked Ink."
+SWITCH = "I switched from Ink to Slate for meeting notes."
+STOP = "I stopped using Slate for meeting notes."
+PATTERN = "same choice in 2 conversations"
+CHANGED = "user explicitly switched"
+STOPPED = "user explicitly stopped"
+UNCERTAIN = "choices differ"
+database = pytest.mark.integration
+
+
+@pytest.mark.parametrize("text", [
+    "Yesterday I switched from Ink to Slate for meeting notes.", "我昨天改用白板来记笔记。",
+    "I might use Ink for meeting notes.", "If I used Ink for meeting notes, would it work?",
+    "I used Ink for meeting notes?", "I prefer Ink for meeting notes but only at home.",
+    "I used Ink for meeting notes. Actually, I did not.", "I used Ink for meeting notes once.",
+    "I used Ink for meeting notes or journaling.", 'She said "I used Ink for meeting notes."',
+    "I used Ink for meeting notes\nI use Slate.", "I prefer it for meeting notes.",
+    "我可能用白板来记笔记。", "我用白板来记笔记吗？", "我用白板来记笔记但只在家里。",
+    "我想用白板来记笔记。", "我用白板记笔记。", "我用白板来记笔记，后来不用了。", "a" * 5000,
+])
+def test_reject_uncertain_or_ambiguous_choices(text):
+    assert choice(text) is None
+
+
+def test_choices_are_literal_not_synonyms():
+    assert choice(FIRST) == choice(SECOND) == Choice("meeting notes", "Ink", "use")
+    assert choice(SWITCH) == Choice("meeting notes", "Slate", "switch", "Ink")
+    assert choice(STOP) == Choice("meeting notes", "Slate", "stop")
+    assert choice("我改用白板来记笔记。") == Choice("记笔记", "白板", "switch")
+    assert choice("我不再用白板来记笔记了。") == Choice("记笔记", "白板", "stop")
+
+
+def save(brain, text, session, *, source=None, role="user", **options):
+    key = brain.say(source or text, conversation=session, role=role)
+    note = write(brain, text, kind="routine", source_event_ids=[key], **options)
+    return {"note_id": note["note_id"], "event_id": key}
+
+
+def histories(brain):
+    return [item["choice_evolution"] for item in notes.list_notes(brain)["items"] if "choice_evolution" in item]
+
+
+@database
+def test_change_stop_and_relearning_are_separate_periods(brain):
+    one = save(brain, FIRST, "one")
+    two = save(brain, SECOND, "two")
+    assert histories(brain) == [{"state": "pattern", "conversations": 2,
+                                 "earlier_count": 0, "sources": [one, two]}]
+    for rendered in (block(brain), search(brain, "meeting")):
+        assert PATTERN in rendered and "wording differs" not in rendered
+    three = save(brain, SWITCH, "three")
+    assert histories(brain) == [{"state": "changed", "conversations": 1,
+                                 "earlier_count": 2, "sources": [one, two, three]}]
+    assert CHANGED in block(brain) and PATTERN not in block(brain)
+    save(brain, "I use Slate for meeting notes.", "four")
+    assert block(brain).count(PATTERN) == 1
+    assert "3 conversations" not in block(brain)
+    save(brain, STOP, "five")
+    assert STOPPED in block(brain) and PATTERN not in block(brain)
+    save(brain, "Today I used Slate for meeting notes.", "six")
+    assert UNCERTAIN in block(brain) and PATTERN not in block(brain)
+    assert len(notes.list_notes(brain)["items"]) == 6
+
+
+@database
+def test_delayed_note_is_ordered_by_user_report_and_repeated_reads_do_not_reinforce_it(brain):
+    early = brain.say(FIRST, conversation="past")
+    latest = save(brain, SWITCH, "now")
+    stale = write(brain, FIRST, kind="routine", source_event_ids=[early])
+    for _ in range(2):
+        rendered = block(brain)
+        assert CHANGED in next(line for line in rendered.splitlines() if latest["note_id"] in line)
+        assert "earlier report" in next(line for line in rendered.splitlines() if stale["note_id"] in line)
+    assert len(brain.timeline()["items"]) == 2
+
+
+@database
+def test_conflicting_reports_never_resolve_by_majority(brain):
+    save(brain, "昨天我用白板来记笔记。", "first")
+    save(brain, "今天我选择用白板来记笔记。", "second")
+    assert PATTERN in block(brain)
+    save(brain, "我用纸来记笔记。", "third")
+    assert UNCERTAIN in block(brain) and PATTERN not in block(brain)
+    save(brain, "我现在用纸来记笔记。", "fourth")
+    assert CHANGED in block(brain) and PATTERN not in block(brain)
+
+
+@database
+@pytest.mark.parametrize("mode", ["suppress_recall", "erase_content"])
+@pytest.mark.parametrize("target", ["event_id", "note_id"])
+def test_withdraws_support_even_when_raw_sources_survive(brain, mode, target):
+    one = save(brain, FIRST, "one")
+    save(brain, SECOND, "two")
+    assert PATTERN in block(brain)
+    forget(brain, [one[target]], mode=mode, conversation="one" if target == "event_id" else notes.NOTES_CONVERSATION)
+    assert not histories(brain) and PATTERN not in block(brain)
+    assert (one["event_id"] in str(brain.timeline())) == (target == "note_id")
+
+
+@database
+@pytest.mark.parametrize("case", ["same", "assistant", "different", "sensitive", "someone", "replaced",
+                                  "constraint", "boundary", "negation", "missing", "false_switch"])
+def test_never_fill_gaps_in_the_source_chain(brain, case):
+    one = save(brain, FIRST, "one")
+    options = {"assistant": {"role": "assistant"}, "different": {"source": "I use Ink for drawing."},
+               "sensitive": {"sensitive": True}, "someone": {"about": "Taylor"},
+               "replaced": {"replaces": [one["note_id"]]}, "false_switch": {"source": SECOND}}
+    save(brain, SWITCH if case == "false_switch" else SECOND,
+         "one" if case == "same" else "two", **options.get(case, {}))
+    if case == "boundary":
+        from membrain.relationship import add_boundary
+        add_boundary(brain.service, brain.principal, brain.brain, "Ink")
+    elif case == "constraint":
+        write(brain, "Never use Ink for meeting notes.", kind="constraint")
+    elif case == "negation":
+        save(brain, "I don't use Ink for meeting notes.", "third")
+    elif case == "missing":
+        write(brain, SWITCH, kind="routine")
+    assert histories(brain) == []
+    assert PATTERN not in block(brain) and CHANGED not in block(brain)
+
+
+@database
+def test_one_note_can_link_distinct_phrasings_without_copying_the_conversations(brain):
+    keys = [brain.say(text, conversation=str(i)) for i, text in enumerate((FIRST, SECOND))]
+    write(brain, "I use Ink for meeting notes.", kind="routine", source_event_ids=keys)
+    assert PATTERN in block(brain)
+    assert [ref["event_id"] for ref in histories(brain)[0]["sources"]] == keys
+    assert len(notes.list_notes(brain)["items"]) == 1
+
+
+@database
+def test_partial_results_and_roleplay_do_not_claim_a_change(brain):
+    save(brain, FIRST, "one")
+    save(brain, SWITCH, "two")
+    response = notes.list_notes(brain)
+    assert CHANGED in notes.render_notes(response)
+    assert CHANGED not in notes.render_notes(response, real_life=True)
+    assert CHANGED not in notes.render_notes({**response, "items": response["items"][:1]})
+    assert CHANGED not in search(brain, "Slate")
+    assert CHANGED not in notes.render_notes({**response, "complete": False})
+    plain = notes.render_notes(response, patterns=False)
+    assert _notes(response, len(plain)) == plain
+    for options in ({"limit": 1}, {"max_item_characters": 25}, {"before_sequence": 1000}):
+        page = brain.timeline(roles=("user", "assistant"), conversation_id=notes.NOTES_CONVERSATION, **options)
+        assert "choice_evolution" not in str(page)
+
+
+@database
+@pytest.mark.parametrize("text,kind", [
+    ("I stopped using Ink for meeting notes.", "other"),
+    ("I stopped using Ink for meeting note.", "routine"),
+    ("Yesterday I switched to Slate for meeting notes.", "routine"),
+])
+def test_possible_counterevidence_outside_the_group_vetoes_reinforcement(brain, text, kind):
+    save(brain, FIRST, "one")
+    save(brain, SECOND, "two")
+    key = brain.say(text, conversation="three")
+    write(brain, text, kind=kind, source_event_ids=[key])
+    assert not histories(brain) and PATTERN not in block(brain)
+
+
+@database
+def test_no_reinforcement_for_an_unsupported_preference_or_a_different_stopped_option(brain):
+    save(brain, FIRST, "one")
+    save(brain, "I stopped using Slate for meeting notes.", "second")
+    assert UNCERTAIN in block(brain) and "earlier report" not in block(brain)
+    save(brain, "I prefer Ink for meeting notes.", "third", source=SECOND)
+    assert histories(brain) == []
+
+
+@database
+def test_correction_removes_the_old_history_and_all_its_citations(brain):
+    one = save(brain, FIRST, "one")
+    two = save(brain, SECOND, "two")
+    assert PATTERN in block(brain)
+    save(brain, SWITCH, "new", replaces=[one["note_id"], two["note_id"]])
+    assert not histories(brain) and PATTERN not in block(brain)
+    assert "statement_sources" not in str(notes.list_notes(brain))
+
+
+@database
+def test_no_cross_project_support_even_with_one_unscoped_source(brain):
+    def message(text, project, session):
+        payload = {"producer_ref": "test", "source_event_key": uid(), "source_revision": 1, "actor_ref": "user",
+                   "actor_role": "user", "event_kind": "message", "content": {"media_type": "text/plain", "text": text},
+                   "occurred_time": {"start": None, "end": None, "precision": "unknown", "basis": "unknown"},
+                   "interpretation_hint": "unknown", "delivery_state": "received", "parent_source_event_keys": [],
+                   "workspace_ref": project}
+        return brain.action("observe", {"idempotency_key": uid(), "events": [payload]}, session)["accepted_event_ids"][0]
+
+    alpha = message(FIRST, "Alpha", "one")
+    beta = message(SECOND, "Beta", "two")
+    unknown = brain.say(FIRST, conversation="three")
+    write(brain, FIRST, kind="routine", source_event_ids=[alpha, unknown])
+    write(brain, SECOND, kind="routine", source_event_ids=[beta])
+    assert not histories(brain) and PATTERN not in block(brain)
