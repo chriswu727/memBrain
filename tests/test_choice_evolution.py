@@ -23,6 +23,8 @@ database = pytest.mark.integration
 @pytest.mark.parametrize("text", [
     "Yesterday I switched from Ink to Slate for meeting notes.", "我昨天改用白板来记笔记。",
     "I might use Ink for meeting notes.", "If I used Ink for meeting notes, would it work?",
+    "I used to write with Ink for meeting notes.", "I don't use Ink for meeting notes.",
+    "I wrote my essays with a stylus just once.", "以后写书法我用毛笔。", "假如我用蓝本记录开销。",
     "I used Ink for meeting notes?", "I prefer Ink for meeting notes but only at home.",
     "I used Ink for meeting notes. Actually, I did not.", "I used Ink for meeting notes once.",
     "I used Ink for meeting notes or journaling.", 'She said "I used Ink for meeting notes."',
@@ -40,6 +42,23 @@ def test_choices_are_literal_not_synonyms():
     assert choice(STOP) == Choice("meeting notes", "Slate", "stop")
     assert choice("我改用白板来记笔记。") == Choice("记笔记", "白板", "switch")
     assert choice("我不再用白板来记笔记了。") == Choice("记笔记", "白板", "stop")
+
+
+@database
+@pytest.mark.parametrize("first,repeat,change,stop", [
+    ("I used the stylus to write my essays.", "I wrote my essays with a stylus again today.",
+     "I've switched to a pen for my essays.", "I no longer use the pen for essays."),
+    ("我用毛笔写了书法。", "写书法，我还是用毛笔。", "写书法我改用钢笔了。", "写书法我不再用钢笔了。"),
+    ("我用蓝本记录开销。", "我记录开销用的是蓝本。", "我改用红本来记录开销。", "记录开销我停用红本了。"),
+])
+def test_follow_the_same_purpose_through_different_word_orders(brain, first, repeat, change, stop):
+    save(brain, first, "one")
+    save(brain, repeat, "two")
+    assert PATTERN in block(brain)
+    save(brain, change, "three")
+    assert CHANGED in block(brain)
+    save(brain, stop, "four")
+    assert STOPPED in block(brain) and PATTERN not in block(brain)
 
 
 def save(brain, text, session, *, source=None, role="user", **options):
