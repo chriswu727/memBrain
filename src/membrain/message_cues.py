@@ -105,24 +105,29 @@ def write(service, principal, brain_id, items, *, model_version=None, reviewed_t
     params = service._params(principal, brain_id)
     current = ("AND is_current AND NOT deleted AND NOT suppressed AND NOT retired AND document IS NOT NULL "
                "AND document->'observed'->>'event_kind'='message' ")
+    # A review cannot apply to an edit recorded after the batch, even when the caller reused its event ID.
+    cutoff = () if reviewed is None else (reviewed,)
+    if cutoff:
+        current += "AND sequence<=%s "
     with service.database.transaction(principal) as conn:
         require_recording(service._brain(conn, principal, brain_id))
         found = {}
         if by_event:
             for row in conn.execute(
                     "SELECT id,revision FROM memory_events WHERE tenant_id=%s AND owner_id=%s AND brain_id=%s "
-                    "AND id=ANY(%s::text[]) " + current, (*params, sorted(by_event))):
+                    "AND id=ANY(%s::text[]) " + current, (*params, sorted(by_event), *cutoff)):
                 found[row["id"]] = (row["revision"], by_event[row["id"]])
         if by_sequence:
             for row in conn.execute(
                     "SELECT id,revision,sequence FROM memory_events WHERE tenant_id=%s AND owner_id=%s AND brain_id=%s "
-                    "AND sequence=ANY(%s::bigint[]) " + current, (*params, sorted(by_sequence))):
+                    "AND sequence=ANY(%s::bigint[]) " + current, (*params, sorted(by_sequence), *cutoff)):
                 found[row["id"]] = (row["revision"], by_sequence[row["sequence"]])
         if by_source:
             for row in conn.execute(
                     "SELECT id,revision,producer_ref,source_key FROM memory_events WHERE tenant_id=%s AND owner_id=%s "
                     "AND brain_id=%s AND (producer_ref,source_key) IN (SELECT * FROM unnest(%s::text[],%s::text[])) "
-                    + current, (*params, [producer for producer, _ in by_source], [key for _, key in by_source])):
+                    + current, (*params, [producer for producer, _ in by_source], [key for _, key in by_source],
+                                *cutoff)):
                 found[row["id"]] = (row["revision"], by_source[(row["producer_ref"], row["source_key"])])
     keep = {event: value for event, value in found.items() if value[1] is not None}
     embedded = _vectors(service, [text for _, text in keep.values()]) if keep else None
@@ -144,7 +149,8 @@ def write(service, principal, brain_id, items, *, model_version=None, reviewed_t
         clear = [event for event in found if event not in keep and (reviewed is None or event not in overruled)]
         if clear:
             conn.execute("DELETE FROM memory_message_cues WHERE tenant_id=%s AND owner_id=%s AND brain_id=%s "
-                         "AND event_id=ANY(%s::text[])", (*params, clear))
+                         "AND (event_id,event_revision) IN (SELECT * FROM unnest(%s::text[],%s::bigint[]))",
+                         (*params, clear, [found[event][0] for event in clear]))
         for index, (event, (revision, text)) in enumerate(keep.items()):
             if event in overruled:
                 continue  # Keep the vector index aligned with the original batch.
