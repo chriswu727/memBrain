@@ -1,0 +1,258 @@
+[
+  {
+    "id": "t01",
+    "expected": "pattern",
+    "turns": [
+      "I used a mallet to crush ice.",
+      "I used a mallet for breaking ice into small pieces."
+    ]
+  },
+  {
+    "id": "t02",
+    "expected": "none",
+    "turns": [
+      "我用投影仪来放映电影。",
+      "我用投影仪来展示幻灯片。"
+    ]
+  },
+  {
+    "id": "t03",
+    "expected": "uncertain",
+    "turns": [
+      "我用蜡笔来给插画上色。",
+      "我用马克笔来为插图涂色。"
+    ]
+  },
+  {
+    "id": "t04",
+    "expected": "none",
+    "turns": [
+      "I used a ruler to measure the depth of the shelf.",
+      "I used a ruler to measure the width of the shelf."
+    ]
+  },
+  {
+    "id": "t05",
+    "expected": "changed",
+    "turns": [
+      "I used a paper map to plan my cycling routes.",
+      "I switched to a mapping app for plotting my bike routes."
+    ]
+  },
+  {
+    "id": "t06",
+    "expected": "none",
+    "turns": [
+      "我用电熨斗来熨平裤子上的褶皱。",
+      "我用电熨斗来给裤子压出裤线。"
+    ]
+  },
+  {
+    "id": "t07",
+    "expected": "stopped",
+    "turns": [
+      "我用手写板来签署电子合同。",
+      "我不再用手写板来给电子合同签名了。"
+    ]
+  },
+  {
+    "id": "t08",
+    "expected": "none",
+    "turns": [
+      "I used a scanner to digitize family photos.",
+      "I used a scanner to digitize family letters."
+    ]
+  },
+  {
+    "id": "t09",
+    "expected": "none",
+    "turns": [
+      "我用过滤网来捞鱼缸里的残饵。",
+      "我用过滤网来捞鱼缸里的小鱼。"
+    ]
+  },
+  {
+    "id": "t10",
+    "expected": "pattern",
+    "turns": [
+      "我用温度计来测量室温。",
+      "我用温度计来测房间里的温度。"
+    ]
+  },
+  {
+    "id": "t11",
+    "expected": "none",
+    "turns": [
+      "I used a checklist to open the cafe.",
+      "I used a checklist to close the cafe."
+    ]
+  },
+  {
+    "id": "t12",
+    "expected": "uncertain",
+    "turns": [
+      "I used a whisk to beat eggs.",
+      "I used a fork for whisking eggs."
+    ]
+  },
+  {
+    "id": "t13",
+    "expected": "none",
+    "turns": [
+      "我用计算器来算贷款本金。",
+      "我用计算器来算贷款利息。"
+    ]
+  },
+  {
+    "id": "t14",
+    "expected": "changed",
+    "turns": [
+      "我用报纸来包裹易碎餐具。",
+      "我改用气泡膜来打包易碎餐具。"
+    ]
+  },
+  {
+    "id": "t15",
+    "expected": "stopped",
+    "turns": [
+      "I used a hand pump to inflate bike tires.",
+      "I stopped using a hand pump for putting air in bicycle tires."
+    ]
+  },
+  {
+    "id": "t16",
+    "expected": "none",
+    "turns": [
+      "I used a camera to film dance rehearsals.",
+      "I used a camera to photograph dance rehearsals."
+    ]
+  },
+  {
+    "id": "t17",
+    "expected": "none",
+    "turns": [
+      "I used a mandoline to slice carrots.",
+      "I used a mandoline to slice cucumbers."
+    ]
+  },
+  {
+    "id": "t18",
+    "expected": "stopped",
+    "turns": [
+      "我用吸尘器来清理地毯上的猫毛。",
+      "清除地毯上的猫毛，我不再用吸尘器了。"
+    ]
+  },
+  {
+    "id": "t19",
+    "expected": "changed",
+    "turns": [
+      "I used a wall planner to schedule staff shifts.",
+      "I switched to a scheduling app for drawing up the employee rota."
+    ]
+  },
+  {
+    "id": "t20",
+    "expected": "none",
+    "turns": [
+      "我用音频编辑器来剪掉播客里的停顿。",
+      "我用音频编辑器来消除播客里的底噪。"
+    ]
+  },
+  {
+    "id": "t21",
+    "expected": "pattern",
+    "turns": [
+      "I used a stopwatch to time my laps.",
+      "I used a stopwatch for measuring lap times."
+    ]
+  },
+  {
+    "id": "t22",
+    "expected": "none",
+    "turns": [
+      "I used a mixing console to adjust the microphone volume.",
+      "I used a mixing console to adjust the speaker volume."
+    ]
+  },
+  {
+    "id": "t23",
+    "expected": "uncertain",
+    "turns": [
+      "我用石磨来磨豆浆。",
+      "我用豆浆机来把黄豆磨成豆浆。"
+    ]
+  },
+  {
+    "id": "t24",
+    "expected": "none",
+    "turns": [
+      "我用字典来查汉字的读音。",
+      "我用字典来查汉字的笔顺。"
+    ]
+  },
+  {
+    "id": "t25",
+    "expected": "none",
+    "turns": [
+      "I used a garden hose to water the flower beds.",
+      "I used a garden hose to wash the garden path."
+    ]
+  },
+  {
+    "id": "t26",
+    "expected": "changed",
+    "turns": [
+      "我用园艺剪来修剪树篱。",
+      "我改用电动篱笆剪来修整绿篱。"
+    ]
+  },
+  {
+    "id": "t27",
+    "expected": "none",
+    "turns": [
+      "我用标签机来标注样品的采集日期。",
+      "我用标签机来标注样品的采集地点。"
+    ]
+  },
+  {
+    "id": "t28",
+    "expected": "stopped",
+    "turns": [
+      "I used a mortar to grind spices.",
+      "I stopped using a mortar for crushing spices into powder."
+    ]
+  },
+  {
+    "id": "t29",
+    "expected": "uncertain",
+    "turns": [
+      "I used a spreadsheet to track household spending.",
+      "I used a ledger for recording household expenses."
+    ]
+  },
+  {
+    "id": "t30",
+    "expected": "none",
+    "turns": [
+      "我用卷发棒来卷刘海。",
+      "我用卷发棒来卷发尾。"
+    ]
+  },
+  {
+    "id": "t31",
+    "expected": "pattern",
+    "turns": [
+      "我用刮刀来清除车窗上的冰。",
+      "我用刮刀来给车窗除冰。"
+    ]
+  },
+  {
+    "id": "t32",
+    "expected": "none",
+    "turns": [
+      "I used a drill to make holes in the wall.",
+      "I used a drill to drive screws into the wall."
+    ]
+  }
+]

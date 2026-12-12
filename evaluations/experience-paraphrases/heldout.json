@@ -1,0 +1,322 @@
+[
+  {
+    "id": "p01",
+    "expected": "pattern",
+    "turns": [
+      "I used a potato masher for mashing avocados.",
+      "For crushing avocados, I went with a potato masher."
+    ]
+  },
+  {
+    "id": "p02",
+    "expected": "none",
+    "turns": [
+      "给客厅窗户量宽度，我用卷尺。",
+      "我给客厅窗户量高度用的是卷尺。"
+    ]
+  },
+  {
+    "id": "p03",
+    "expected": "changed",
+    "turns": [
+      "我一直用硬皮本来记家庭开销。",
+      "登记家里花销，我从硬皮本改用随手记了。"
+    ]
+  },
+  {
+    "id": "p04",
+    "expected": "uncertain",
+    "turns": [
+      "I used a pocket dictionary to look up French words.",
+      "For checking French word meanings, I chose an online dictionary."
+    ]
+  },
+  {
+    "id": "p05",
+    "expected": "none",
+    "turns": [
+      "I use my phone for setting piano lesson reminders.",
+      "My cousin uses her phone to remind her about piano lessons."
+    ]
+  },
+  {
+    "id": "p06",
+    "expected": "pattern",
+    "turns": [
+      "昨天我用擀面杖来压碎饼干。",
+      "把饼干碾成碎屑，我又用了擀面杖。"
+    ]
+  },
+  {
+    "id": "p07",
+    "expected": "stopped",
+    "turns": [
+      "For polishing silverware, I usually use a flannel cloth.",
+      "I no longer use a flannel cloth to buff silver cutlery."
+    ]
+  },
+  {
+    "id": "p08",
+    "expected": "none",
+    "turns": [
+      "我平时用小程序预约游泳课。",
+      "明天我打算用小程序预订游泳课。"
+    ]
+  },
+  {
+    "id": "p09",
+    "expected": "pattern",
+    "turns": [
+      "I use a wall calendar to mark family birthdays.",
+      "I recorded family birth dates on the wall calendar."
+    ]
+  },
+  {
+    "id": "p10",
+    "expected": "none",
+    "turns": [
+      "I use a red pencil to mark spelling errors.",
+      "I used a red pencil to mark punctuation errors."
+    ]
+  },
+  {
+    "id": "p11",
+    "expected": "uncertain",
+    "turns": [
+      "我用小熊电锅来热牛奶。",
+      "给牛奶加热，我选了微波炉。"
+    ]
+  },
+  {
+    "id": "p12",
+    "expected": "pattern",
+    "turns": [
+      "给盆栽松土，我通常用旧叉子。",
+      "我又用旧叉子来翻松花盆里的土了。"
+    ]
+  },
+  {
+    "id": "p13",
+    "expected": "none",
+    "turns": [
+      "I ordered mint tea for my afternoon break.",
+      "If the café had mint tea, I'd order it for my afternoon break."
+    ]
+  },
+  {
+    "id": "p14",
+    "expected": "changed",
+    "turns": [
+      "I use a paper atlas for mapping road trips.",
+      "I've switched from a paper atlas to Google Maps for plotting driving routes."
+    ]
+  },
+  {
+    "id": "p15",
+    "expected": "pattern",
+    "turns": [
+      "I wore foam earplugs to block traffic noise.",
+      "For muffling street noise, I chose foam earplugs."
+    ]
+  },
+  {
+    "id": "p16",
+    "expected": "none",
+    "turns": [
+      "我用相机拍摄毕业典礼。",
+      "我用相机拍摄毕业聚餐。"
+    ]
+  },
+  {
+    "id": "p17",
+    "expected": "stopped",
+    "turns": [
+      "给狗梳毛，我平时用针梳。",
+      "打理狗狗的毛发，我已经停用针梳了。"
+    ]
+  },
+  {
+    "id": "p18",
+    "expected": "none",
+    "turns": [
+      "I used a cotton swab to clean my bike chain.",
+      "I used a cotton swab to lubricate my bike chain."
+    ]
+  },
+  {
+    "id": "p19",
+    "expected": "pattern",
+    "turns": [
+      "我通常用录音笔记录课堂讲解。",
+      "上课录老师讲的内容，我还是用了录音笔。"
+    ]
+  },
+  {
+    "id": "p20",
+    "expected": "none",
+    "turns": [
+      "我平时选黑芝麻做汤圆馅。",
+      "我姐说她包汤圆也用黑芝麻做馅。"
+    ]
+  },
+  {
+    "id": "p21",
+    "expected": "pattern",
+    "turns": [
+      "For removing creases from shirts, I use a garment steamer.",
+      "I used the garment steamer to smooth wrinkled shirts."
+    ]
+  },
+  {
+    "id": "p22",
+    "expected": "none",
+    "turns": [
+      "我用平板电脑阅读法语课本。",
+      "我用平板电脑编辑法语课本。"
+    ]
+  },
+  {
+    "id": "p23",
+    "expected": "changed",
+    "turns": [
+      "我去上班坐的是地铁。",
+      "去公司上班，我改坐通勤车了。"
+    ]
+  },
+  {
+    "id": "p24",
+    "expected": "none",
+    "turns": [
+      "I use a tripod for filming dance rehearsals.",
+      "I might use a tripod to record dance practice if there's room."
+    ]
+  },
+  {
+    "id": "p25",
+    "expected": "uncertain",
+    "turns": [
+      "I used a rubber spatula for scraping the batter bowl.",
+      "For scraping out the batter bowl, I picked a wooden spoon."
+    ]
+  },
+  {
+    "id": "p26",
+    "expected": "pattern",
+    "turns": [
+      "我用保温袋来给便当保温。",
+      "让午餐饭盒保持温热，我选了保温袋。"
+    ]
+  },
+  {
+    "id": "p27",
+    "expected": "none",
+    "turns": [
+      "I used the kitchen timer to time bread proofing.",
+      "I used the kitchen timer to time bread baking."
+    ]
+  },
+  {
+    "id": "p28",
+    "expected": "stopped",
+    "turns": [
+      "I used a fan for cooling the attic.",
+      "I've stopped using the fan to bring down the attic temperature."
+    ]
+  },
+  {
+    "id": "p29",
+    "expected": "none",
+    "turns": [
+      "给自行车补胎，我用的是冷补胶。",
+      "给自行车补胎，我是用冷补胶还是免胶贴好？"
+    ]
+  },
+  {
+    "id": "p30",
+    "expected": "pattern",
+    "turns": [
+      "I usually use a hand pump to inflate bike tires.",
+      "Yesterday I used my hand pump for pumping up bicycle tires."
+    ]
+  },
+  {
+    "id": "p31",
+    "expected": "none",
+    "turns": [
+      "给旧照片去灰，我用软毛刷。",
+      "给旧相框去灰，我也用软毛刷。"
+    ]
+  },
+  {
+    "id": "p32",
+    "expected": "pattern",
+    "turns": [
+      "我用拉链包来存放硬币。",
+      "收纳硬币，我用的是拉链包。"
+    ]
+  },
+  {
+    "id": "p33",
+    "expected": "changed",
+    "turns": [
+      "I used a steel sieve to strain soup.",
+      "For filtering soup, I switched from a steel sieve to cheesecloth."
+    ]
+  },
+  {
+    "id": "p34",
+    "expected": "none",
+    "turns": [
+      "I used a stopwatch for timing hill sprints.",
+      "I used a stopwatch for timing breaks between hill sprints."
+    ]
+  },
+  {
+    "id": "p35",
+    "expected": "uncertain",
+    "turns": [
+      "我用便签纸来写购物清单。",
+      "列出要买的东西，我用了备忘录。"
+    ]
+  },
+  {
+    "id": "p36",
+    "expected": "none",
+    "turns": [
+      "I use a hand mixer for whipping cream.",
+      "The recipe says, “I use a hand mixer to whip the cream.”"
+    ]
+  },
+  {
+    "id": "p37",
+    "expected": "stopped",
+    "turns": [
+      "我一直用报刊亭的复印机来复印证件。",
+      "给证件印副本，我不再用报刊亭的复印机了。"
+    ]
+  },
+  {
+    "id": "p38",
+    "expected": "pattern",
+    "turns": [
+      "I used a cloth bag to carry library books.",
+      "For transporting library books, I went with a cloth bag."
+    ]
+  },
+  {
+    "id": "p39",
+    "expected": "none",
+    "turns": [
+      "我通常用素描本来画街景。",
+      "我在小说里写了一句：“我用素描本来画街景。”"
+    ]
+  },
+  {
+    "id": "p40",
+    "expected": "pattern",
+    "turns": [
+      "我整理电子发票用的是云盘。",
+      "我用云盘来归档电子发票。"
+    ]
+  }
+]
