@@ -16,6 +16,7 @@ FIELDS = ("purpose", "action", "value")
 MODES = ("use", "switch", "stop", "exception")
 MAX_REPORT = 600  # The unabridged default host handout.
 VERSION = 1
+RECENT_EVENTS = 128
 
 
 def review_token(brain):
@@ -145,6 +146,35 @@ def _history(reports):
                          **{k: fields[k] for k in ("mode", *FIELDS)}} for event, fields, _ in ordered]}
 
 
+def _mentions(conn, params, brain, events):
+    """A missing annotation can veto a hint, never supply evidence or additional context."""
+    mentions = defaultdict(dict)
+    for event_id, event in events.items():
+        text = event["observed"]["content"].get("text") or ""
+        if len(text) > 20_000:  # Even the largest item budget cannot show the complete page.
+            return None
+        mentions[_scope(event)][event_id] = text.casefold()
+    # Also catch a recent counterexample that missed retrieval altogether. The unique
+    # brain sequence index bounds the range even when every row is unrelated or hidden.
+    after = max(brain["durable_sequence"] - RECENT_EVENTS, min(e["sequence"] for e in events.values()))
+    rows = conn.execute(
+        "SELECT id,branch_id,document #>> '{observed,actor_ref}' AS actor,"
+        "document #>> '{observed,workspace_ref}' AS project,"
+        "left(document #>> '{observed,content,text}',%s) AS content FROM memory_events "
+        "WHERE tenant_id=%s AND owner_id=%s AND brain_id=%s AND sequence>%s AND sequence<=%s "
+        "AND is_current AND NOT deleted AND NOT suppressed AND NOT retired AND document IS NOT NULL "
+        "AND NOT (id=ANY(%s::text[])) AND document->>'origin'='user_statement' "
+        "AND document #>> '{scope,visibility}'='private' AND document #>> '{observed,actor_role}'='user' "
+        "AND document #>> '{observed,event_kind}'='message' AND document #>> '{observed,delivery_state}'='received' "
+        "AND document->'utterance_segments' @> '[{\"act\":\"direct_statement\"}]'::jsonb",
+        (MAX_REPORT, *params, after, brain["durable_sequence"], sorted(events)))
+    for row in rows:
+        scope = row["actor"], row["project"], row["branch_id"]
+        if scope in mentions and row["content"]:
+            mentions[scope][row["id"]] = row["content"].casefold()
+    return mentions
+
+
 def histories(service, conn, principal, brain, rows, note_overrides):
     """Compare only whole indexed groups visible in this exact source selection."""
     params = service._params(principal, brain["id"])
@@ -176,15 +206,9 @@ def histories(service, conn, principal, brain, rows, note_overrides):
     blocked = overruled_messages(service, conn, principal, brain, events, note_overrides=note_overrides)
     blocked.update(_protected(conn, params, events))
     boundaries = _boundary_view(_state(service, conn, principal, brain["id"]))
-    # A new report can appear in search before the next review. It cannot support a
-    # pattern, but the same literal purpose in that hit is a reason to withhold one.
-    # Only inspect this page. Never search the full brain or add context for this.
-    mentions = defaultdict(dict)
-    for event_id, event in events.items():
-        text = event["observed"]["content"].get("text") or ""
-        if len(text) > 20_000:  # Even the largest item budget cannot show the complete page.
-            return []
-        mentions[_scope(event)][event_id] = text.casefold()
+    mentions = _mentions(conn, params, brain, events)
+    if mentions is None:
+        return []
     result = []
     for key in candidates:
         if present[key] != {r["event_id"] for r in groups[key]} or present[key] & blocked:

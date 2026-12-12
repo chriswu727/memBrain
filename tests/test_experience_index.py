@@ -206,6 +206,7 @@ def test_a_visible_but_unannotated_counterexample_withholds_the_hint_until_revie
     ids = pair(brain)
     third = brain.say("I switched to chalk for figure drawing.", conversation="third")
     assert not histories(brain, [*ids, third])
+    assert not histories(brain, ids)  # The new report missed both review and search.
     index(brain, {**USE, "value": "chalk", "action": "switched to", "mode": "switch"})
     assert histories(brain, [*ids, third])[0]["state"] == "changed"
 
@@ -230,3 +231,17 @@ def test_after_switch_support_starts_again_and_exceptions_never_add_a_vote(brain
         history, = histories(brain, ids)
         assert (history["state"], history["conversations"]) == expected
         assert [s["event_id"] for s in history["sources"]] == ids
+
+
+def test_recent_mentions_are_only_a_veto_and_stay_inside_the_same_scope(brain):
+    ids = pair(brain)
+    other = observe(brain, "I used chalk for figure drawing.", "third", workspace_ref="elsewhere")
+    assert histories(brain, ids)[0]["state"] == "pattern"
+    brain.say("What did I use for figure drawing?", conversation="fourth")
+    assert histories(brain, ids)[0]["state"] == "pattern"
+    same = brain.say("I stopped using charcoal for figure drawing.", conversation="fifth")
+    page = brain.timeline(roles=("user",), event_ids=ids, experiences=True)
+    assert "experience_histories" not in page
+    assert other not in str(page) and same not in str(page) and "stopped" not in str(page)
+    forget(brain, [same], mode="erase_content")
+    assert histories(brain, ids)[0]["state"] == "pattern"
