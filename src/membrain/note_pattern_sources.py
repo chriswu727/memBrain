@@ -1,7 +1,7 @@
 """Verify the current private sources of recurring notes in the service's read transaction."""
 from collections import defaultdict
 
-from .choice_changes import link_changes
+from .choice_changes import link_reports
 from .choice_evolution import Choices, Witness
 from .choices import choice
 from .note_patterns import KINDS, _sentence, _topic
@@ -47,7 +47,7 @@ def statement_sources(service, conn, principal, brain, rows, lineage, *, full_pa
         if len(ids) > 1 and len(needed | ids) <= MAX_SOURCES:
             needed.update(ids)
     candidates = list(choices.candidates(needed, MAX_SOURCES))
-    changes = list(choices.changes(needed, MAX_SOURCES))
+    links = list(choices.links(needed, MAX_SOURCES))
     if not needed:
         return {}, {}
     excluded = overruled_messages(service, conn, principal, brain, needed)
@@ -71,20 +71,20 @@ def statement_sources(service, conn, principal, brain, rows, lineage, *, full_pa
         if not segments or any(seg["act"] != "direct_statement" or "span" not in seg for seg in segments):
             continue
         project = observed.get("workspace_ref")
-        original = ((candidates or changes) and observed["producer_ref"] != "archive-import"
+        original = ((candidates or links) and observed["producer_ref"] != "archive-import"
                     and not observed["producer_ref"].startswith("membrain-import:") and scrub(text) == text)
         parsed = choice(text) if original and len(segments) == 1 else None
         witness = Witness(reference(observed), scope["conversation_id"], _sentence(text),
                           (project,) if project else (), event["sequence"], parsed)
         if len(segments) == 1:
             valid[event["event_id"]] = witness
-        # Longer turns are context only. The note must match the entire source, never an excerpt.
-        if original and changes and "\n" not in text and "\r" not in text:
+        # Longer turns must match the entire note. An isolated excerpt cannot count.
+        if original and links and "\n" not in text and "\r" not in text:
             reports[event["event_id"]] = witness
 
     result = {}
     histories = choices.histories(candidates, valid)
-    link_changes(changes, reports, histories)
+    link_reports(links, reports, histories)
     active = {ref["note_id"] for history in histories.values() if history["state"] == "pattern"
               for ref in history["sources"][history["earlier_count"]:]}
     for (_, sentence), entries in groups.items():

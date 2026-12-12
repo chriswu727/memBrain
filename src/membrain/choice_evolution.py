@@ -2,7 +2,7 @@
 from collections import defaultdict
 from dataclasses import dataclass
 
-from .choice_changes import declaration
+from .choice_changes import declaration, repeat_marker
 from .choices import Choice, choice
 from .note_patterns import similar
 
@@ -64,11 +64,13 @@ class Choices:
         self.groups = defaultdict(dict)
         self.other = defaultdict(list)
         self.reports = defaultdict(list)
+        self.context = defaultdict(list)
 
     def add(self, fields, sentence, places, note_id, sources, refs, eligible):
         if fields.get("about"):
             return
         scope = tuple(sorted(places))
+        self.context[scope].append((note_id, sentence))
         if eligible and len(sources) == 1:
             self.reports[scope].append((note_id, sentence, sources[0], refs[0]))
         parsed = choice(sentence)
@@ -78,14 +80,14 @@ class Choices:
         key = (scope, parsed.topic.casefold())
         self.groups[key][note_id] = (parsed, sentence, sources, refs)
 
-    def changes(self, needed, limit):
+    def links(self, needed, limit):
         for scope, entries in self.reports.items():
-            if len(entries) < 2 or not any(declaration(text) for _, text, _, _ in entries):
+            if len(entries) < 2 or not any(declaration(text) or repeat_marker(text) for _, text, _, _ in entries):
                 continue
             ids = {key for _, _, key, _ in entries}
             if len(needed | ids) <= limit:
                 needed.update(ids)
-                yield scope, entries
+                yield scope, entries, self.context[scope]
 
     def candidates(self, needed, limit):
         for (scope, topic), entries in self.groups.items():

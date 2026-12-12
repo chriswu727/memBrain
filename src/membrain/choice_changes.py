@@ -1,10 +1,10 @@
-"""Link explicit changes in full, verbatim reports even if the surrounding sentences differ."""
+"""Compare full, verbatim reports of repetition or a change of mind."""
 import re
 
-from .note_patterns import _sentence, _tokens
+from .choices import choice
+from .note_patterns import _sentence, _tokens, similar
 
-# This path never votes for a pattern. A link points to related context, not proof
-# that all uses of the old object were superseded.
+# A change links related context. It cannot supersede every use of the old object.
 _RISK = re.compile(
     r"""[?"“”‘「」『』？\n:：]|(?:^|\s)'|\b(?:if|unless|maybe|would|might|could|should|plan|planning|"""
     r"imagine|dream|quote|said|example|translate|joke|kidding|actually|but|never|not|still|only|"
@@ -60,10 +60,59 @@ def related(text, report, old):
     return bool(re.search(name, report) and _context(report, old) & _context(text, old))
 
 
-def link_changes(rows, witnesses, histories):
+_REPEAT = re.compile(r"\bagain\b|我(?:今天|这次)?(?:又|还是|照旧)|用的还是|选的还是", re.I)
+_DISQUALIFY = re.compile(
+    r"\b(?:no|nor|same|remember|remembered|had to|told|suggested|next|might|try|tried|except|first|"
+    r"switched|stopped|quit|will|going to|would|could|rather|instead|or|and|didn.t|don.t|wasn.t)\b|"
+    r"不|未|或|改|换|停|试|假|想|再|要|那次|上回|记得|曾经|听说|据说|明天|下次|帮|请|他说|她说", re.I)
+
+
+def repeat_marker(text):
+    return len(text) <= 240 and _REPEAT.search(text) and not (_RISK.search(text) or _DISQUALIFY.search(text))
+
+
+def _affirms(text, value, topic):
+    """The exact object must follow an action. Also require the same literal purpose."""
+    if _RISK.search(text) or _DISQUALIFY.search(text) or text.count(value) != 1:
+        return False
+    clause = re.split(r"[.!。！]", text, 1)[0]
+    if value not in clause or (_REPEAT.search(text) and not _REPEAT.search(clause)):
+        return False
+    before, _, after = clause.partition(value)
+    if value.isascii() and after[:1].isascii() and after[:1].isalnum():
+        return False
+    target = rf"(?<!\w){re.escape(topic)}(?!\w)" if topic.isascii() else re.escape(topic)
+    if not re.search(target, before + " " + after, re.I):
+        return False
+    return bool(re.search(
+        r"(?:^I (?:used|chose|picked|went with|ordered|wore|took|bought)|^For [^.,]+,? I (?:used|chose|picked)|"
+        r"^I [^.,]{1,60} (?:with|using|in|on)) (?:my |the |a |an )?$|"
+        r"我[^。！？,，]{0,20}?(?:使用|用|选|选择|拿|坐|穿|点|买|戴|喝|吃)(?:了|的是|的还是|的也是)? *$",
+        before, re.I))
+
+
+def repeated(report, text, other):
+    """One complete choice and a corroborating use, with an explicit repetition marker."""
+    if not repeat_marker(text):
+        return False
+    for first, second in ((report, text), (text, report)):
+        parsed = choice(first)
+        if (not parsed or parsed.mode != "use" or parsed.preference or len(parsed.value) < 2
+                or _RISK.search(first) or _DISQUALIFY.search(first)):
+            continue
+        if not _affirms(second, parsed.value, parsed.topic):
+            continue
+        if any(parsed.topic.casefold() in s.casefold() or similar(s, parsed.topic) or parsed.value in s
+               for s in other):
+            continue
+        return True
+    return False
+
+
+def link_reports(rows, witnesses, histories):
     """Only link a latest report. Do not let an unresolved later report be skipped."""
     covered = {ref["note_id"] for history in histories.values() for ref in history["sources"]}
-    for scope, entries in rows:
+    for scope, entries, others in rows:
         verified = []
         for note_id, text, key, ref in entries:
             witness = witnesses.get(key)
@@ -75,16 +124,20 @@ def link_changes(rows, witnesses, histories):
             verified.sort(key=lambda row: row[0].sequence)
             latest, note_id, key, text = verified[-1]
             signal = declaration(text)
-            if not signal or note_id in covered:
+            if note_id in covered:
                 continue
-            state, old = signal
             for prior, note, source, report in reversed(verified[:-1]):
                 # Never bypass a disagreement or a veto in the structured choice comparison.
                 if prior.choice and latest.choice:
                     continue
-                if (note not in covered and prior.conversation != latest.conversation and related(text, report, old)):
-                    histories[note_id] = {
-                        "state": state, "conversations": 1, "earlier_count": 1, "context_only": True,
-                        "sources": [{"note_id": note, "event_id": source}, {"note_id": note_id, "event_id": key}],
-                    }
-                    break
+                if note in covered or prior.conversation == latest.conversation:
+                    continue
+                if signal and related(text, report, signal[1]):
+                    result = {"state": signal[0], "conversations": 1, "earlier_count": 1, "context_only": True}
+                elif not signal and repeated(report, text, [s for n, s in others if n not in (note, note_id)]):
+                    result = {"state": "pattern", "conversations": 2, "earlier_count": 0}
+                else:
+                    continue
+                result["sources"] = [{"note_id": note, "event_id": source}, {"note_id": note_id, "event_id": key}]
+                histories[note_id] = result
+                break

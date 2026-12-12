@@ -263,6 +263,36 @@ def test_a_denied_change_is_not_a_transition(brain):
 
 
 @database
+@pytest.mark.parametrize("first,later", [
+    ("I picked chalk for outlining.", "I used chalk for outlining again. Clearer this time."),
+    ("我用钢笔来写字。", "今天写字，我还是用钢笔，挺顺手。"),
+])
+def test_explicit_repetition_can_have_a_followup_sentence(brain, first, later):
+    first_id = save(brain, first, "one")
+    second_id = save(brain, later, "two")
+    history, = histories(brain)
+    assert history["state"] == "pattern" and PATTERN in block(brain)
+    assert history["sources"] == [first_id, second_id]
+    forget(brain, [first_id["event_id"]], conversation="one")
+    assert not histories(brain)
+
+
+@database
+@pytest.mark.parametrize("later", [
+    "I used chalk for outlining again. Just kidding.",
+    "I used chalk for outlining again. Actually I used a marker.",
+    "I used chalk for drawing again. The outlining went well.",
+    "I used chalk for outlining again. It was the same day as before.",
+    "My brother told me I used chalk for outlining again.",
+    "I used chalk for reoutlining again. Fine.",
+])
+def test_an_incidental_repeat_word_cannot_confirm_a_choice(brain, later):
+    save(brain, "I picked chalk for outlining.", "one")
+    save(brain, later, "two")
+    assert not histories(brain)
+
+
+@database
 def test_no_cross_project_support_even_with_one_unscoped_source(brain):
     def message(text, project, session):
         payload = {"producer_ref": "test", "source_event_key": uid(), "source_revision": 1, "actor_ref": "user",
