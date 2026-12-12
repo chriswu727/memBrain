@@ -144,6 +144,8 @@ def build_passages(items, events, scope, state, request, *, cutoff, excluded, wo
     for item in items:
         if item["display_mode"] == "do_not_surface" or item.get("belief_resolution"):
             continue
+        if any(s.get("linked_from_memory_id") for s in item.get("rank_signals", [])):
+            continue  # A link admits just the matching statement, never its surrounding message.
         for ref in item["memory"]["evidence_refs"]:
             if ref["relationship"] == "supports" and _source(ref) not in summarized:
                 grouped.setdefault(_source(ref), []).append(item["memory"])

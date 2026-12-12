@@ -821,6 +821,11 @@ def recall(scope: dict, request: dict, memories: list[dict], events: list[dict],
     scored.sort(key=lambda row: (-row[0], row[3]["memory_id"]))
     if selecting:
         scored.sort(key=lambda row: selected_order[(row[3]["memory_id"], row[3]["revision"])])
+    links = {}
+    if request.get("related") and not selecting:
+        from .experience_links import validated_links
+
+        scored, links = validated_links(scored, event_map)
     for _, _, _, memory, signals in scored:
         tail = any(event_map[ref["event_id"]]["sequence"] > state["indexed_sequence"]
                    for ref in memory["evidence_refs"])
@@ -936,6 +941,8 @@ def recall(scope: dict, request: dict, memories: list[dict], events: list[dict],
         admitted = set()
         for group in groups:
             candidates = admitted | {item["memory"]["memory_id"] for item in group}
+            if any(child in candidates and parent not in candidates for child, parent in links.items()):
+                continue
             result["items"] = [item for item in original_items if item["memory"]["memory_id"] in candidates]
             refresh_beliefs(result["items"])
             fits = _measure(result, handles, fitting) <= limit

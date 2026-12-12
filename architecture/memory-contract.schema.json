@@ -1417,6 +1417,10 @@
             "full"
           ]
         },
+        "related": {
+          "type": "boolean",
+          "description": "Opt in to a single cross-conversation association between original user statements during explore. A link suggests related context, not confirmation. Off by default."
+        },
         "ranking": {
           "type": "string",
           "enum": [
@@ -1540,6 +1544,10 @@
         },
         "model_or_index_version": {
           "$ref": "#/$defs/Identifier"
+        },
+        "linked_from_memory_id": {
+          "$ref": "#/$defs/Identifier",
+          "description": "The direct hit in this result that led to this additional statement."
         }
       },
       "required": [
