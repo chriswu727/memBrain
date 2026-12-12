@@ -96,13 +96,13 @@ _INSTRUMENT = re.compile(
 def _chinese(body):
     original = body
     body = re.sub(rf"^(我?){_ZH_DAY}[，, ]?", r"\1", body)
-    body = re.sub(r"^(?:从今天起|从现在起|从这周起|现在|以后|今后)[，, ]?", "", body)
+    if re.search("以后|今后|将来|未来|明天|下周|打算|计划|以为|认为|猜测|说我|觉得", body):
+        return None
+    body = re.sub(r"^(?:从今天起|从现在起|从这周起|现在)[，, ]?", "", body)
     mode, old = "use", ""
     if match := _CHINESE.fullmatch(body):
         mode = "stop" if match["stop"] else "switch" if match["switch"] else "use"
         if mode != "use" and re.search("昨天|前天|上周|昨晚|上次", original):
-            return None
-        if mode == "use" and re.match("以后|今后", original):
             return None
         old = match["old"] or ""
         rest = re.sub(r"^的(?:还是|是)", "", match["rest"]).removesuffix("了")
@@ -116,7 +116,7 @@ def _chinese(body):
             value, topic = split.groups()
         else:
             return None
-    elif not re.match("以后|今后", original) and (match := _SUFFIX.fullmatch(body)):
+    elif match := _SUFFIX.fullmatch(body):
         topic, value = match["topic"], match["value"].removesuffix("了")
     else:
         return None

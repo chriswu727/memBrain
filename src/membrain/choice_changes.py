@@ -10,7 +10,7 @@ _RISK = re.compile(
     r"imagine|dream|quote|said|example|translate|joke|kidding|actually|but|never|not|still|only|"
     r"temporary|temporarily|trial|except|instead of trying|reverted|resumed|doubt|unsure|planning|back|"
     r"restarted|mistake|false|wrong|lied|pretend|using again|after all|changed my mind)\b|"
-    r"没|并非|又切|换回|怀疑|并未|考虑|取消|撤回|更正|不想|别|并不是|重新|假的|假如|假设|如果|要是|可能|试用|暂时|打算|计划|准备|决定要|开玩笑|翻译|引用|说过|但是|不过|"
+    r"今后|将来|以后我|明天|下周|以为|认为|猜测|说我|觉得|没|并非|又切|换回|怀疑|并未|考虑|取消|撤回|更正|不想|别|并不是|重新|假的|假如|假设|如果|要是|可能|试用|暂时|打算|计划|准备|决定要|开玩笑|翻译|引用|说过|但是|不过|"
     r"算了|又换|改回|还在|仍然|只是|要不要|不一定|并没|并不|没有|别人|妈妈|朋友说", re.I)
 _CHANGE = re.compile(
     r"^I(?:'ve| have)? (?:now )?(?:switched|changed|moved|gone) (?:[^.,]{1,50} )?from "

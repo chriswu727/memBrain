@@ -306,6 +306,18 @@ def test_avoidance_and_consideration_are_not_repeated_use(brain, first, later):
 
 
 @database
+@pytest.mark.parametrize("statement", [
+    "以后我改用白板来记笔记。", "今后我不再用纸来记笔记。", "我今后改用白板来记笔记。",
+    "老师以为我还是用纸来记笔记。", "老师认为我改用白板来记笔记。",
+])
+def test_future_intentions_and_third_party_beliefs_do_not_change_the_record(brain, statement):
+    save(brain, "我用纸来记笔记。", "one")
+    save(brain, statement, "two")
+    assert not histories(brain)
+    assert "earlier report" not in block(brain)
+
+
+@database
 def test_no_cross_project_support_even_with_one_unscoped_source(brain):
     def message(text, project, session):
         payload = {"producer_ref": "test", "source_event_key": uid(), "source_revision": 1, "actor_ref": "user",
