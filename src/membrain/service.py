@@ -1627,7 +1627,7 @@ class MemoryService:
             # Derive evidence only for the notes listing, never for arbitrary event lookups.
             statement_matches = {}
             if conversation_id == NOTES_CONVERSATION and event_ids is None and not erasure:
-                from .note_patterns import statement_sources
+                from .note_pattern_sources import statement_sources
 
                 statement_matches = statement_sources(self, conn, principal, brain, rows[:limit], lineage)
             if erasure:
