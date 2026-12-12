@@ -148,3 +148,11 @@ def superseded(conn, params, message_ids) -> dict[str, dict]:
         found.setdefault(row["message"], {"note_id": row["note"], "recorded_at": row["recorded_at"],
                                           "actor_role": row["actor_role"]})
     return found
+
+
+def overruled_messages(service, conn, principal, brain, message_ids) -> set[str]:
+    """Whole-message inferences must respect both note replacements and corrections of individual spans."""
+    ids = sorted(set(message_ids))
+    blocked = set(superseded(conn, service._params(principal, brain["id"]), ids))
+    blocked.update(ref["event_id"] for ref in service._superseded_evidence(conn, principal, brain, ids))
+    return blocked

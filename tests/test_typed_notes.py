@@ -188,7 +188,7 @@ def test_notes_over_budget_keep_pinned_user_constraints_and_open_plans_first():
     assert "did not fit" not in render_notes({"complete": True, "items": important})
 
 
-def test_near_duplicate_notes_are_offered_for_merging():
+def test_near_duplicate_notes_are_offered_for_review_only():
     response = {"items": [
         item("a", format_note("Mei is allergic to sesame seeds.", kind="person", about="Mei")),
         item("b", format_note("Mei is allergic to sesame.", kind="person", about="Mei")),
@@ -196,7 +196,7 @@ def test_near_duplicate_notes_are_offered_for_merging():
         item("d", "Mei is allergic to sesame seeds.", actor_role="user"),  # The user's own: never merged by you.
     ]}
     rendered = render_notes(response, tool="memory_note")
-    assert "Possible duplicates (merge each pair into one note with replaces when convenient): b and a." in rendered
+    assert "Similar wording (check the sources before treating these as duplicates): b and a." in rendered
     assert notes.duplicate_pairs([]) == []
 
 

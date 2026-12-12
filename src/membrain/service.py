@@ -1624,6 +1624,12 @@ class MemoryService:
             overruled = superseded(conn, params, [
                 row["document"]["event_id"] for row in rows[:limit] if row["conversation_id"] != NOTES_CONVERSATION
                 and row["document"]["observed"]["actor_role"] == "user"])
+            # Derive evidence only for the notes listing, never for arbitrary event lookups.
+            statement_matches = {}
+            if conversation_id == NOTES_CONVERSATION and event_ids is None and not erasure:
+                from .note_patterns import statement_sources
+
+                statement_matches = statement_sources(self, conn, principal, brain, rows[:limit], lineage)
             if erasure:
                 from .erasure import erased_with
 
@@ -1658,6 +1664,13 @@ class MemoryService:
                 items[-1]["superseded_by"] = overruled[document["event_id"]]
             if erasure:
                 items[-1]["erased_with"] = reaches.get(document["event_id"], [])
+        if statement_matches:
+            # Character limits can trim the page after the evidence query. Never cite a missing note.
+            returned = {item["event_id"] for item in items}
+            for item in items:
+                evidence = statement_matches.get(item["event_id"])
+                if evidence and all(ref["note_id"] in returned for ref in evidence):
+                    item["statement_sources"] = evidence
         result = {"items": items, "complete": complete, "characters": used,
                   "next_before_sequence": items[-1]["sequence"] if items and not complete else None}
         if erasure:

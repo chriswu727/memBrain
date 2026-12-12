@@ -180,7 +180,12 @@ def test_an_unregistered_producer_cannot_claim_verified_origin(runtime, role):
 
 
 def test_correcting_one_message_fragment_preserves_the_other_and_blocks_old_projection(runtime):
-    runtime.observe("小林是我的伴侣。我的猫叫橘子。")
+    from membrain import message_cues
+
+    original, _ = runtime.observe("小林是我的伴侣。我的猫叫橘子。")
+    args = runtime.service, runtime.principal, runtime.brain
+    pending = message_cues.pending(*args)
+    assert [item["event_id"] for item in pending["items"]] == [original]
     runtime.drain()
     old = next(item["memory"] for item in runtime.recall("小林")["items"]
                if "小林是我的伴侣" in item["memory"]["statement"])
@@ -200,6 +205,11 @@ def test_correcting_one_message_fragment_preserves_the_other_and_blocks_old_proj
             "proposal_reason": "Correct this relationship while retaining the independent cat fact",
         },
     })
+    # The old message is still needed for its second fact. Whole-message cues cannot isolate that span.
+    assert [item["event_id"] for item in message_cues.pending(*args)["items"]] == [correction_id]
+    stale = message_cues.write(*args, [{"event_id": original, "cues": ["partner"]}],
+                               reviewed_through_sequence=pending["through_sequence"])
+    assert stale["written"] == 0 and stale["skipped"] == 1
     for after_worker in (False, True):
         if after_worker:
             runtime.drain()

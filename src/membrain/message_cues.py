@@ -12,6 +12,7 @@ import re
 from . import cognition
 from .embeddings import EmbeddingRequest
 from .helpers import DomainError
+from .note_lineage import overruled_messages
 
 RULE_VERSION = "message-cue-v1"
 MAX_ITEMS = 200
@@ -70,9 +71,9 @@ def write(service, principal, brain_id, items, *, model_version=None, reviewed_t
     """Attach cues to current messages, replacing any cues a message already has.
 
     ``items`` name a message by ``event_id``, by its ``sequence`` as ``pending`` gave it, or by ``producer_ref`` and
-    ``source_event_key`` as a host knows it. A
-    message that is unknown, superseded, hidden or erased is skipped and counted, not an error: the caller indexed
-    what it had been shown. ``reviewed_through_sequence`` records how far the caller read the messages ``pending``
+    ``source_event_key`` as a host knows it. Unknown, superseded, hidden or erased messages are counted as skipped.
+    A correction backed by another source also stops new cues, leaving earlier cues available for history.
+    ``reviewed_through_sequence`` records how far the caller read the messages ``pending``
     offered, whether or not they got cues, so they are not offered again; with it ``items`` may be empty.
     """
     from .recording_control import require_recording
@@ -137,10 +138,16 @@ def write(service, principal, brain_id, items, *, model_version=None, reviewed_t
                 "VALUES(%s,%s,%s,%s) ON CONFLICT (tenant_id,brain_id) DO UPDATE SET reviewed_through_sequence="
                 "GREATEST(memory_cue_progress.reviewed_through_sequence,EXCLUDED.reviewed_through_sequence),"
                 "updated_at=clock_timestamp()", (*params, reviewed))
-        if found:  # A message whose cues came back empty loses the ones it had.
+        # A note can be corrected after the host read its batch, even while cue vectors are computed.
+        # Check under the write lock. A stale batch must neither overwrite nor clear an earlier cue.
+        overruled = overruled_messages(service, conn, principal, brain, found)
+        clear = [event for event in found if event not in keep and (reviewed is None or event not in overruled)]
+        if clear:
             conn.execute("DELETE FROM memory_message_cues WHERE tenant_id=%s AND owner_id=%s AND brain_id=%s "
-                         "AND event_id=ANY(%s::text[])", (*params, [event for event in found if event not in keep]))
+                         "AND event_id=ANY(%s::text[])", (*params, clear))
         for index, (event, (revision, text)) in enumerate(keep.items()):
+            if event in overruled:
+                continue  # Keep the vector index aligned with the original batch.
             space, vector = (embedded[0], embedded[1][index]) if embedded else (None, None)
             written += conn.execute(
                 "INSERT INTO memory_message_cues(tenant_id,owner_id,brain_id,event_id,event_revision,cue_text,"
@@ -176,7 +183,8 @@ def pending(service, principal, brain_id, *, limit=20, max_characters=6000, item
     """The user's messages not yet reviewed for cues, oldest first, for whoever writes cues to read.
 
     ``through_sequence`` is what to pass back to ``write`` as ``reviewed_through_sequence`` once these have been
-    read. ``remaining`` counts every unreviewed message, the returned ones included. While recording is paused
+    read. ``remaining`` counts every unreviewed message, including those overruled by a correction. These advance
+    the cursor without appearing in ``items``, so a batch with a cursor can be empty. While recording is paused
     nothing is offered, because cues could not be saved.
 
     With ``whole_conversations`` the batch ends where a conversation ends, when that leaves it at least
@@ -198,6 +206,7 @@ def pending(service, principal, brain_id, *, limit=20, max_characters=6000, item
             "SELECT e.id,e.sequence,e.conversation_id,e.document #>> '{observed,content,text}' AS text,"
             "e.document #>> '{system_time,recorded_at}' AS recorded_at " + _UNREVIEWED + "ORDER BY e.sequence LIMIT %s",
             (*params, limit)).fetchall()
+        overruled = overruled_messages(service, conn, principal, brain, [row["id"] for row in rows])
     items, used = [], 0
     for row in rows:
         text = " ".join((row["text"] or "").split())
@@ -214,8 +223,9 @@ def pending(service, principal, brain_id, *, limit=20, max_characters=6000, item
                 if items[index]["conversation_id"] != items[index - 1]["conversation_id"]]
         if ends and ends[-1] >= BOUNDARY_MINIMUM:
             items = items[:ends[-1]]
-    return {"items": items, "through_sequence": items[-1]["sequence"] if items else None, "remaining": remaining,
-            "recording_paused": False}
+    through = items[-1]["sequence"] if items else None
+    return {"items": [item for item in items if item["event_id"] not in overruled],
+            "through_sequence": through, "remaining": remaining, "recording_paused": False}
 
 
 def ranked_events(conn, params, text, query_embedding, *, limit) -> list[tuple[str, int, float]]:

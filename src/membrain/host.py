@@ -116,7 +116,8 @@ def consolidation_batch(client) -> dict:
     for _ in range(CONSOLIDATION_SKIPPED_BATCHES):
         offered = client.pending_message_cues(limit=CONSOLIDATION_MESSAGES, max_characters=CONSOLIDATION_CHARACTERS,
                                               whole_conversations=True)
-        if offered.get("recording_paused") or not offered["items"]:
+        # A whole batch can be overruled by corrections. Its cursor still needs acknowledgement.
+        if offered.get("recording_paused") or offered.get("through_sequence") is None:
             return {**offered, "messages": []}
         messages = [item for item in offered["items"]
                     if not kept_out(item["text"], boundaries) and not is_command(item["text"])]
