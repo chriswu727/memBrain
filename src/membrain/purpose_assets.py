@@ -13,14 +13,14 @@ import httpx
 from .local_embeddings import model_directory
 from .outbound import provider_transport
 
-REPOSITORY = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
-REVISION = "e8f8c211226b894fcb81acc59f3b34ba3efd5f42"
-PURPOSE_SUBDIR = "purpose-minilm-" + REVISION[:12]
+REPOSITORY = "MoritzLaurer/mDeBERTa-v3-base-mnli-xnli"
+REVISION = "8adb042d524ecd5c26d3e3ba0e3fbcf7e2d0864c"
+PURPOSE_SUBDIR = "purpose-mdeberta-" + REVISION[:12]
 FILES = {
-    "model.onnx": ("onnx/model_quint8_avx2.onnx", 118453870,
-                   "98a01d88b7de996cdea58c32ca71208c09968d143798814b2ea09d3439dc334f"),
-    "tokenizer.json": ("tokenizer.json", 9081518,
-                       "2c3387be76557bd40970cec13153b3bbf80407865484b209e655e5e4729076b8"),
+    "model.onnx": ("onnx/model_quantized.onnx", 338679133,
+                   "27c39e884c14b03cf46cfc5485971b6db70ff330220d93dfe729c63fde43af0e"),
+    "tokenizer.json": ("tokenizer.json", 16331396,
+                       "3aca3ce69a0a35aeb144a52c4f1d41c4246b8785f8f398315cc8fb6b24057810"),
 }
 
 

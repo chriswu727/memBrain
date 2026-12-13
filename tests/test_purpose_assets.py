@@ -9,7 +9,7 @@ import pytest
 from membrain import local_embeddings, plugin, plugin_cli
 from membrain import purpose_assets as assets
 
-CONTENTS = {"onnx/model_quint8_avx2.onnx": b"test-model", "tokenizer.json": b"test-tokenizer"}
+CONTENTS = {"onnx/model_quantized.onnx": b"test-model", "tokenizer.json": b"test-tokenizer"}
 
 
 @pytest.fixture
@@ -65,7 +65,7 @@ def test_runtime_gets_only_verified_bytes_and_allows_aliases_above_installation(
     requests.clear()
     model = assets.read_verified(directory, "model.onnx")
     (directory / "model.onnx").write_bytes(b"x" * len(model))
-    assert model == CONTENTS["onnx/model_quint8_avx2.onnx"]
+    assert model == CONTENTS["onnx/model_quantized.onnx"]
     assert assets.read_verified(directory, "tokenizer.json") == CONTENTS["tokenizer.json"]
     with pytest.raises(assets.PurposeAssetError):
         assets.read_verified(directory, "model.onnx")
@@ -83,7 +83,7 @@ def test_verify_never_downloads_and_an_explicit_retry_repairs_only_the_bad_file(
         assets.verify(directory)
     assert not requests
     assert assets.download(tmp_path) == directory
-    assert len(requests) == 1 and requests[0].endswith("/onnx/model_quint8_avx2.onnx")
+    assert len(requests) == 1 and requests[0].endswith("/onnx/model_quantized.onnx")
     assets.verify(directory)
 
 
@@ -132,7 +132,7 @@ def test_inaccessible_or_half_installed_model_does_not_change_service_startup(tm
     def partial(request):
         if request.url.path.endswith("/tokenizer.json"):
             return httpx.Response(404)
-        return httpx.Response(200, content=CONTENTS["onnx/model_quint8_avx2.onnx"])
+        return httpx.Response(200, content=CONTENTS["onnx/model_quantized.onnx"])
 
     monkeypatch.setattr(assets, "provider_transport", lambda url: httpx.MockTransport(partial))
     with pytest.raises(assets.PurposeAssetError):

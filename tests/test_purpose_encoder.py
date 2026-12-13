@@ -1,4 +1,4 @@
-"""A dedicated local encoder may compare purposes without weakening the evidence rules."""
+"""A local entailment check and retrieval similarity must both support a possible match."""
 import hashlib
 import math
 import os
@@ -16,7 +16,6 @@ from membrain.relationship import add_boundary
 
 E5 = os.environ.get("MEMBRAIN_TEST_EMBEDDING_MODEL")
 PURPOSE = os.environ.get("MEMBRAIN_TEST_PURPOSE_MODEL")
-UNIT = (1.0,) + (0.0,) * 383
 ENGLISH = ("going for a walk", "taking a walk")
 CHINESE = ("写购物清单", "列出要买的东西")
 
@@ -28,10 +27,9 @@ def groups(*purposes):
 
 @pytest.fixture
 def provider(monkeypatch):
-    # E5 would also accept every pair. A failed purpose encoder must never fall back to it.
+    # E5 alone would accept every pair. It must never override a failed entailment check.
     provider = Encoder()
-    encode = Mock(side_effect=lambda texts: (UNIT,) * len(texts))
-    monkeypatch.setattr(provider, "purpose_encoder", encode, raising=False)
+    monkeypatch.setattr(provider, "purpose_encoder", Mock(return_value=5.0), raising=False)
     return provider
 
 
@@ -53,12 +51,12 @@ def test_constructor_does_not_auto_enable_nearby_assets(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("phrases", [CHINESE, ENGLISH])
-def test_comparison_uses_only_the_dedicated_encoder_if_configured(provider, phrases):
+def test_comparison_passes_only_the_purposes_to_both_models(provider, phrases):
     assert experience_comparisons.pairs(provider, groups(*phrases)) == [(0, 1)]
     provider.purpose_encoder.assert_called_once()
-    texts, = provider.purpose_encoder.call_args.args
+    assert sorted(provider.purpose_encoder.call_args.args) == sorted(phrases)
+    texts, = provider.calls
     assert sorted(texts) == sorted(phrases)
-    assert not provider.calls
 
 
 @pytest.mark.parametrize("left,right", [
@@ -69,8 +67,16 @@ def test_comparison_uses_only_the_dedicated_encoder_if_configured(provider, phra
     ("learning english", "学习英语"),
     ("把英语译成中文", "translating chinese into english"),
 ])
-def test_an_exact_vector_match_cannot_override_detail_direction_or_script(provider, left, right):
+def test_detail_direction_or_script_veto_precedes_both_models(provider, left, right):
     assert not experience_comparisons.pairs(provider, groups(left, right))
+    provider.purpose_encoder.assert_not_called()
+    assert not provider.calls
+
+
+def test_ten_eligible_pairs_from_five_purposes_exceed_the_inference_budget(provider):
+    phrases = ("reading novels", "baking bread", "watching birds", "playing chess", "growing roses")
+    assert not experience_comparisons.pairs(provider, groups(*phrases))
+    provider.purpose_encoder.assert_not_called()
     assert not provider.calls
 
 
@@ -79,20 +85,20 @@ def test_only_an_isolated_pair_survives_multiple_possible_matches(provider):
     assert experience_comparisons.pairs(provider, candidates) == [(3, 4)]
 
 
-@pytest.mark.parametrize("failure", ["exception", "zero", "nonfinite", "dimension", "count"])
-def test_invalid_purpose_batch_abstains_without_falling_back(provider, failure):
-    def broken(texts):
-        if failure == "exception":
-            raise RuntimeError("offline")
-        if failure == "count":
-            return (UNIT,)
-        invalid = {"zero": (0.0,) * 384, "nonfinite": (math.nan,) + UNIT[1:], "dimension": UNIT[:-1]}
-        return (invalid[failure],) * len(texts)
-
-    provider.purpose_encoder.side_effect = broken
+@pytest.mark.parametrize("result", [math.nan, math.inf, "5", RuntimeError("offline")])
+def test_invalid_entailment_score_abstains_without_falling_back(provider, result):
+    if isinstance(result, Exception):
+        provider.purpose_encoder.side_effect = result
+    else:
+        provider.purpose_encoder.return_value = result
     assert not experience_comparisons.pairs(provider, groups(*ENGLISH))
     provider.purpose_encoder.assert_called_once()
-    assert not provider.calls
+
+
+def test_a_negative_entailment_margin_vetoes_identical_retrieval_vectors(provider):
+    provider.purpose_encoder.return_value = -5.0
+    assert not experience_comparisons.pairs(provider, groups(*ENGLISH))
+    provider.purpose_encoder.assert_called_once()
 
 
 @pytest.mark.integration
@@ -104,28 +110,30 @@ def test_visibility_is_rechecked_before_reusing_a_comparison(brain, provider, ve
     comparison, = initial["experience_comparisons"]
     assert comparison["possible_state"] == "pattern" and "experience_histories" not in initial
     assert [source["event_id"] for source in comparison["sources"]] == ids
-    texts, = provider.purpose_encoder.call_args.args
+    assert sorted(provider.purpose_encoder.call_args.args) == sorted(CHINESE)
+    texts, = provider.calls
     assert sorted(texts) == sorted(CHINESE)
     if veto == "boundary":
         add_boundary(*args(brain), "购物清单")
     else:
         forget(brain, ids[:1], mode="erase_content")
     provider.purpose_encoder.reset_mock()
+    provider.calls.clear()
     assert "experience_comparisons" not in page(brain, ids)
     provider.purpose_encoder.assert_not_called()
+    assert not provider.calls
 
 
 @pytest.mark.skipif(not E5 or not PURPOSE or not local_embeddings.runtime_available(),
                     reason="both local embedding models required")
-def test_real_encoder_normalizes_each_purpose_and_matches_a_paraphrase():
+def test_real_bidirectional_margin_is_symmetric_and_supports_a_paraphrase():
     model = local_embeddings.installed(Path(E5))
     assert model is not None
     with local_embeddings.LocalEmbeddingProvider(model, purpose_directory=Path(PURPOSE)) as provider:
-        vectors = provider.purpose_encoder(list(ENGLISH))
-        assert isinstance(vectors, tuple) and len(vectors) == len(ENGLISH)
-        for vector in vectors:
-            assert len(vector) == 384
-            assert math.hypot(*vector) == pytest.approx(1.0, abs=1e-5)
+        left, right = ENGLISH
+        margin = provider.purpose_encoder(left, right)
+        assert isinstance(margin, float) and math.isfinite(margin)
+        assert provider.purpose_encoder(right, left) == pytest.approx(margin)
         assert experience_comparisons.pairs(provider, groups(*ENGLISH)) == [(0, 1)]
 
 

@@ -5,7 +5,7 @@ or cues, join projects, or follow a chain from one possible paraphrase to anothe
 """
 from collections import Counter
 from itertools import combinations
-from math import dist, hypot, isclose
+from math import dist, isfinite, log
 
 from .embeddings import EmbeddingRequest
 
@@ -13,8 +13,9 @@ MAX_PURPOSES = 8
 # Operating points for this specific query encoder. Cosine is not a probability.
 MIN_WORD_SCORE = 0.895
 MIN_HAN_SCORE = 0.915
-# Symmetric paraphrase model, calibrated separately from the retrieval space.
-MIN_PARAPHRASE_SCORE = 0.74
+# Each comparison needs a separate bidirectional inference. Never drop competitors
+# to fit the budget. Incomplete alternatives could make an ambiguous pair look unique.
+MAX_INFERENCES = 8
 
 
 def _threshold(left, right):
@@ -61,7 +62,7 @@ def _threshold(left, right):
 
 
 def _similarity(vectors, a, b):
-    # Both encoders return L2-normalized vectors.
+    # Local E5 returns L2-normalized vectors.
     return 1 - dist(vectors[a], vectors[b]) ** 2 / 2
 
 
@@ -84,21 +85,41 @@ def pairs(provider, groups):
         return []
     texts = sorted({text for _, _, left, right, _ in options for text in (left, right)})
     encoder = getattr(provider, "purpose_encoder", None)
+    if encoder is not None and len(options) > MAX_INFERENCES:
+        return []
+    request = EmbeddingRequest(tuple(texts), purpose="query")
     try:
-        if encoder is None:
-            request = EmbeddingRequest(tuple(texts), purpose="query")
-            result = provider(request)
-            _validate_result(provider, request, result)
-            rows = result.vectors
-        else:
-            rows = encoder(texts)
-            if any(len(row) != 384 or not isclose(hypot(*row), 1.0, abs_tol=1e-5) for row in rows):
-                return []
-        vectors = dict(zip(texts, rows, strict=True))
-        matches = [(a, b) for a, b, left, right, threshold in options
-                   if _similarity(vectors, left, right) >= (
-                       threshold if encoder is None else MIN_PARAPHRASE_SCORE)]
+        result = provider(request)
+        _validate_result(provider, request, result)
+        vectors = dict(zip(texts, result.vectors, strict=True))
+        matches = []
+        for a, b, left, right, threshold in options:
+            cosine = _similarity(vectors, left, right)
+            if encoder is None:
+                match = cosine >= threshold
+            else:
+                margin = encoder(left, right)
+                if type(margin) is not float or not isfinite(margin):
+                    return []
+                match = _score(margin, cosine, _overlap(left, right)) >= log(2)
+            if match:
+                matches.append((a, b))
     except Exception:
         return []  # The original messages and literal histories are still available.
     counts = Counter(key for pair in matches for key in pair)
     return [(a, b) for a, b in matches if counts[a] == counts[b] == 1]
+
+
+def _overlap(left, right):
+    """Dice overlap of the same units used by the detail check."""
+    a, b = (Counter(text.split() if text.isascii() else text) for text in (left, right))
+    return 2 * (a & b).total() / (a.total() + b.total())
+
+
+def _score(margin, cosine, overlap):
+    """Regularized logistic fit in evaluations/purpose-inference/calibrate.py.
+
+    For the same semantic evidence, discount surface text shared by both quotes.
+    This score ranks hypotheses. It is not a probability of user preference.
+    """
+    return -16.906417 + 1.070083 * margin + 19.327989 * cosine - 2.733462 * overlap
