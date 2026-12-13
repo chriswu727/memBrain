@@ -1,0 +1,578 @@
+[
+  {
+    "id": "d001",
+    "turns": [
+      "I used a paper planner for scheduling rehearsals.",
+      "I switched to Calendar for setting rehearsal dates."
+    ],
+    "purposes": [
+      "scheduling rehearsals",
+      "setting rehearsal dates"
+    ],
+    "expected": "changed"
+  },
+  {
+    "id": "d002",
+    "turns": [
+      "For sifting flour, I used a wire sieve.",
+      "I switched to a hand sifter to pass flour through a fine mesh."
+    ],
+    "purposes": [
+      "sifting flour",
+      "pass flour through a fine mesh"
+    ],
+    "expected": "changed"
+  },
+  {
+    "id": "d003",
+    "turns": [
+      "I used a stamp for marking books as my own.",
+      "I switched to bookplates for identifying which books belong to me."
+    ],
+    "purposes": [
+      "marking books as my own",
+      "identifying which books belong to me"
+    ],
+    "expected": "changed"
+  },
+  {
+    "id": "d004",
+    "turns": [
+      "I used an app to double-check spelling.",
+      "I switched to a pocket dictionary for checking how words are spelled."
+    ],
+    "purposes": [
+      "double-check spelling",
+      "checking how words are spelled"
+    ],
+    "expected": "changed"
+  },
+  {
+    "id": "d005",
+    "turns": [
+      "I used a corkboard for displaying postcards.",
+      "I stopped using a corkboard for showing off my postcard collection."
+    ],
+    "purposes": [
+      "displaying postcards",
+      "showing off my postcard collection"
+    ],
+    "expected": "stopped"
+  },
+  {
+    "id": "d006",
+    "turns": [
+      "I used a folded towel for cushioning my knees during yoga.",
+      "In yoga class I use a foam pad to cushion my knees."
+    ],
+    "purposes": [
+      "cushioning my knees during yoga",
+      "cushion my knees"
+    ],
+    "expected": "uncertain"
+  },
+  {
+    "id": "d007",
+    "turns": [
+      "I used a compass for drawing circles.",
+      "To sketch a circle, I always use a compass."
+    ],
+    "purposes": [
+      "drawing circles",
+      "sketch a circle"
+    ],
+    "expected": "pattern"
+  },
+  {
+    "id": "d008",
+    "turns": [
+      "I use Libby for borrowing ebooks.",
+      "I check out electronic books with Libby."
+    ],
+    "purposes": [
+      "borrowing ebooks",
+      "check out electronic books"
+    ],
+    "expected": "pattern"
+  },
+  {
+    "id": "d009",
+    "turns": [
+      "I use my phone to scan sheet music.",
+      "I use my phone to play sheet music aloud."
+    ],
+    "purposes": [
+      "scan sheet music",
+      "play sheet music aloud"
+    ],
+    "expected": "none"
+  },
+  {
+    "id": "d010",
+    "turns": [
+      "I use a chart for tracking rainfall.",
+      "I use a chart for forecasting rainfall."
+    ],
+    "purposes": [
+      "tracking rainfall",
+      "forecasting rainfall"
+    ],
+    "expected": "none"
+  },
+  {
+    "id": "d011",
+    "turns": [
+      "I used a whisk for beating egg whites.",
+      "I used a whisk for blending egg yolks."
+    ],
+    "purposes": [
+      "beating egg whites",
+      "blending egg yolks"
+    ],
+    "expected": "none"
+  },
+  {
+    "id": "d012",
+    "turns": [
+      "I used a label maker for numbering storage bins.",
+      "I used a label maker for listing the contents of storage bins."
+    ],
+    "purposes": [
+      "numbering storage bins",
+      "listing the contents of storage bins"
+    ],
+    "expected": "none"
+  },
+  {
+    "id": "d013",
+    "turns": [
+      "I use a kitchen timer to time the first rise of my bread dough.",
+      "I use a kitchen timer to time the baking of my bread."
+    ],
+    "purposes": [
+      "time the first rise of my bread dough",
+      "time the baking of my bread"
+    ],
+    "expected": "none"
+  },
+  {
+    "id": "d014",
+    "turns": [
+      "I use my calculator for adding sales tax.",
+      "I use my calculator for subtracting sales tax."
+    ],
+    "purposes": [
+      "adding sales tax",
+      "subtracting sales tax"
+    ],
+    "expected": "none"
+  },
+  {
+    "id": "d015",
+    "turns": [
+      "I use my calendar to mark library due dates.",
+      "I use my calendar to note library opening hours."
+    ],
+    "purposes": [
+      "mark library due dates",
+      "note library opening hours"
+    ],
+    "expected": "none"
+  },
+  {
+    "id": "d016",
+    "turns": [
+      "I used a light box for tracing sketches.",
+      "For viewing film negatives, I used a light box."
+    ],
+    "purposes": [
+      "tracing sketches",
+      "viewing film negatives"
+    ],
+    "expected": "none"
+  },
+  {
+    "id": "d017",
+    "turns": [
+      "我用玻璃罐来储存茶叶。",
+      "保存茶叶，我改用铁盒了。"
+    ],
+    "purposes": [
+      "储存茶叶",
+      "保存茶叶"
+    ],
+    "expected": "changed"
+  },
+  {
+    "id": "d018",
+    "turns": [
+      "我之前拿木梳梳假发。",
+      "我改用气垫梳来梳理假发。"
+    ],
+    "purposes": [
+      "梳假发",
+      "梳理假发"
+    ],
+    "expected": "changed"
+  },
+  {
+    "id": "d019",
+    "turns": [
+      "我原来用香蕉泥给酸奶增加甜味。",
+      "我改用蜂蜜来把酸奶调甜了。"
+    ],
+    "purposes": [
+      "给酸奶增加甜味",
+      "把酸奶调甜"
+    ],
+    "expected": "changed"
+  },
+  {
+    "id": "d020",
+    "turns": [
+      "我用录音机来录制家人的口述家史。",
+      "我改用手机来录下家里人讲的家族往事。"
+    ],
+    "purposes": [
+      "录制家人的口述家史",
+      "录下家里人讲的家族往事"
+    ],
+    "expected": "changed"
+  },
+  {
+    "id": "d021",
+    "turns": [
+      "我用折扇来扇风纳凉。",
+      "我不再用折扇给自己扇风了。"
+    ],
+    "purposes": [
+      "扇风纳凉",
+      "给自己扇风"
+    ],
+    "expected": "stopped"
+  },
+  {
+    "id": "d022",
+    "turns": [
+      "我用木尺来量桌子的宽度。",
+      "我拿卷尺量桌子有多宽。"
+    ],
+    "purposes": [
+      "量桌子的宽度",
+      "量桌子有多宽"
+    ],
+    "expected": "uncertain"
+  },
+  {
+    "id": "d023",
+    "turns": [
+      "我用海绵来清洗餐盘。",
+      "刷盘子的时候，我一直用海绵。"
+    ],
+    "purposes": [
+      "清洗餐盘",
+      "刷盘子"
+    ],
+    "expected": "pattern"
+  },
+  {
+    "id": "d024",
+    "turns": [
+      "我用小本子来记生词。",
+      "抄下新学的单词时，我总用小本子。"
+    ],
+    "purposes": [
+      "记生词",
+      "抄下新学的单词"
+    ],
+    "expected": "pattern"
+  },
+  {
+    "id": "d025",
+    "turns": [
+      "我用沥水篮沥干蔬菜上的水。",
+      "我用沥水篮冲洗蔬菜。"
+    ],
+    "purposes": [
+      "沥干蔬菜上的水",
+      "冲洗蔬菜"
+    ],
+    "expected": "none"
+  },
+  {
+    "id": "d026",
+    "turns": [
+      "我拿记号笔标出地图上的起点。",
+      "我拿记号笔标出地图上的终点。"
+    ],
+    "purposes": [
+      "标出地图上的起点",
+      "标出地图上的终点"
+    ],
+    "expected": "none"
+  },
+  {
+    "id": "d027",
+    "turns": [
+      "我用手机查列车的发车时间。",
+      "我用手机查列车的到站时间。"
+    ],
+    "purposes": [
+      "查列车的发车时间",
+      "查列车的到站时间"
+    ],
+    "expected": "none"
+  },
+  {
+    "id": "d028",
+    "turns": [
+      "我用放大镜检查邮票上的齿孔。",
+      "我用放大镜仔细看邮票上的邮戳。"
+    ],
+    "purposes": [
+      "检查邮票上的齿孔",
+      "仔细看邮票上的邮戳"
+    ],
+    "expected": "none"
+  },
+  {
+    "id": "d029",
+    "turns": [
+      "我用纸样来裁剪布料。",
+      "我用纸样来核对裁好的布料尺寸。"
+    ],
+    "purposes": [
+      "裁剪布料",
+      "核对裁好的布料尺寸"
+    ],
+    "expected": "none"
+  },
+  {
+    "id": "d030",
+    "turns": [
+      "我用水壶来给薄荷浇水。",
+      "我用水壶来给番茄浇水。"
+    ],
+    "purposes": [
+      "给薄荷浇水",
+      "给番茄浇水"
+    ],
+    "expected": "none"
+  },
+  {
+    "id": "d031",
+    "turns": [
+      "我用电子琴练左手伴奏。",
+      "我用电子琴练右手旋律。"
+    ],
+    "purposes": [
+      "练左手伴奏",
+      "练右手旋律"
+    ],
+    "expected": "none"
+  },
+  {
+    "id": "d032",
+    "turns": [
+      "我用字典来查汉字的拼音。",
+      "我用字典来查汉字的部首。"
+    ],
+    "purposes": [
+      "查汉字的拼音",
+      "查汉字的部首"
+    ],
+    "expected": "none"
+  },
+  {
+    "id": "d033",
+    "turns": [
+      "I used a ceramic mug for measuring rice.",
+      "量米，我改用量杯了。"
+    ],
+    "purposes": [
+      "measuring rice",
+      "量米"
+    ],
+    "expected": "changed"
+  },
+  {
+    "id": "d034",
+    "turns": [
+      "我用木勺来搅拌浓汤。",
+      "I switched to a silicone spatula for stirring thick soup."
+    ],
+    "purposes": [
+      "搅拌浓汤",
+      "stirring thick soup"
+    ],
+    "expected": "changed"
+  },
+  {
+    "id": "d035",
+    "turns": [
+      "I used a notebook for collecting recipes.",
+      "我改用平板电脑来收集食谱。"
+    ],
+    "purposes": [
+      "collecting recipes",
+      "收集食谱"
+    ],
+    "expected": "changed"
+  },
+  {
+    "id": "d036",
+    "turns": [
+      "我以前用公交卡来付地铁费。",
+      "I switched to my phone for paying subway fares."
+    ],
+    "purposes": [
+      "付地铁费",
+      "paying subway fares"
+    ],
+    "expected": "changed"
+  },
+  {
+    "id": "d037",
+    "turns": [
+      "I used Spotify for listening to jazz.",
+      "我不再用Spotify来听爵士乐了。"
+    ],
+    "purposes": [
+      "listening to jazz",
+      "听爵士乐"
+    ],
+    "expected": "stopped"
+  },
+  {
+    "id": "d038",
+    "turns": [
+      "我用彩铅来画漫画。",
+      "I draw comics with a fountain pen."
+    ],
+    "purposes": [
+      "画漫画",
+      "draw comics"
+    ],
+    "expected": "uncertain"
+  },
+  {
+    "id": "d039",
+    "turns": [
+      "I use Strava for recording bike rides.",
+      "我用Strava记录每次骑行。"
+    ],
+    "purposes": [
+      "recording bike rides",
+      "记录每次骑行"
+    ],
+    "expected": "pattern"
+  },
+  {
+    "id": "d040",
+    "turns": [
+      "我用Canva来做海报。",
+      "I used Canva for designing posters."
+    ],
+    "purposes": [
+      "做海报",
+      "designing posters"
+    ],
+    "expected": "pattern"
+  },
+  {
+    "id": "d041",
+    "turns": [
+      "I use a keyboard to practice typing numbers.",
+      "我用键盘练习输入字母。"
+    ],
+    "purposes": [
+      "practice typing numbers",
+      "练习输入字母"
+    ],
+    "expected": "none"
+  },
+  {
+    "id": "d042",
+    "turns": [
+      "我用手机查询航班登机口。",
+      "I use my phone to check the baggage carousel for my flight."
+    ],
+    "purposes": [
+      "查询航班登机口",
+      "check the baggage carousel for my flight"
+    ],
+    "expected": "none"
+  },
+  {
+    "id": "d043",
+    "turns": [
+      "I used a calculator for converting miles to kilometers.",
+      "我用计算器把公里换算成英里。"
+    ],
+    "purposes": [
+      "converting miles to kilometers",
+      "把公里换算成英里"
+    ],
+    "expected": "none"
+  },
+  {
+    "id": "d044",
+    "turns": [
+      "我用笔记本电脑导入音频文件。",
+      "I use my laptop to export audio files."
+    ],
+    "purposes": [
+      "导入音频文件",
+      "export audio files"
+    ],
+    "expected": "none"
+  },
+  {
+    "id": "d045",
+    "turns": [
+      "I used a frying pan for toasting sesame seeds.",
+      "我用平底锅炒熟花生。"
+    ],
+    "purposes": [
+      "toasting sesame seeds",
+      "炒熟花生"
+    ],
+    "expected": "none"
+  },
+  {
+    "id": "d046",
+    "turns": [
+      "我用相册整理婚礼照片。",
+      "I use an album for organizing graduation photos."
+    ],
+    "purposes": [
+      "整理婚礼照片",
+      "organizing graduation photos"
+    ],
+    "expected": "none"
+  },
+  {
+    "id": "d047",
+    "turns": [
+      "I use an app for booking train tickets.",
+      "我用手机软件来取消火车票订单。"
+    ],
+    "purposes": [
+      "booking train tickets",
+      "取消火车票订单"
+    ],
+    "expected": "none"
+  },
+  {
+    "id": "d048",
+    "turns": [
+      "我用扫地机器人吸走地板上的灰尘。",
+      "I use my cleaning robot to mop the floor."
+    ],
+    "purposes": [
+      "吸走地板上的灰尘",
+      "mop the floor"
+    ],
+    "expected": "none"
+  }
+]
