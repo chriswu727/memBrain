@@ -2,10 +2,12 @@
 from __future__ import annotations
 
 import hashlib
+import mmap
 import os
 import stat
 import tempfile
-from contextlib import contextmanager
+from collections.abc import Iterator
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 
 import httpx
@@ -13,14 +15,19 @@ import httpx
 from .local_embeddings import model_directory
 from .outbound import provider_transport
 
-REPOSITORY = "MoritzLaurer/mDeBERTa-v3-base-mnli-xnli"
-REVISION = "8adb042d524ecd5c26d3e3ba0e3fbcf7e2d0864c"
-PURPOSE_SUBDIR = "purpose-mdeberta-" + REVISION[:12]
+REPOSITORY = "onnx-community/Qwen3-4B-Instruct-2507-ONNX"
+REVISION = "2bdfea4417ee390519508a6bc7dfbc36f3572981"
+PURPOSE_SUBDIR = "purpose-qwen3-4b-" + REVISION[:12]
+WEIGHT_FILES = ("model_q4.onnx_data", "model_q4.onnx_data_1")
 FILES = {
-    "model.onnx": ("onnx/model_quantized.onnx", 338679133,
-                   "27c39e884c14b03cf46cfc5485971b6db70ff330220d93dfe729c63fde43af0e"),
-    "tokenizer.json": ("tokenizer.json", 16331396,
-                       "3aca3ce69a0a35aeb144a52c4f1d41c4246b8785f8f398315cc8fb6b24057810"),
+    "model_q4.onnx": ("onnx/model_q4.onnx", 454851,
+                      "bd0b111dd18c881a220d146e5491a1111d46438a11b5087354667bf16a83207c"),
+    "tokenizer.json": ("tokenizer.json", 9117040,
+                       "e7a95fce95bf5b0946d0ddb3f9d7caa030b7e850bbe92b0edb26bcf563e9f3d5"),
+    "model_q4.onnx_data": ("onnx/model_q4.onnx_data", 2085644288,
+                           "21e214a9c87271f4cfe5828794f9af288a3d856482ef99881bd54f6d4dfbb83a"),
+    "model_q4.onnx_data_1": ("onnx/model_q4.onnx_data_1", 1875968000,
+                             "3f9ffba3de283d1740cb4153ec6fd4104f2444a91036cbdca1dafa1ea4a3ba9f"),
 }
 
 
@@ -51,7 +58,8 @@ def _open_asset(path: Path, size: int):
     # Avoid following a swapped symlink or blocking on a FIFO between lstat and open.
     flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
     with os.fdopen(os.open(path, flags), "rb") as stream:
-        if not os.path.samestat(info, os.fstat(stream.fileno())):
+        opened = os.fstat(stream.fileno())
+        if not os.path.samestat(info, opened) or opened.st_size != size:
             raise PurposeAssetError("Purpose model asset changed during verification.")
         yield stream
 
@@ -64,6 +72,7 @@ def _matches(path: Path, size: int, expected: str) -> bool:
 def enabled(directory: Path) -> bool:
     """Only a completed installation opts the service in, even after an interrupted fetch."""
     try:
+        _check_directory(directory)
         with _open_asset(directory / ".verified", 0) as marker:
             return marker is not None
     except (OSError, PurposeAssetError):
@@ -89,9 +98,37 @@ def read_verified(directory: Path, name: str) -> bytes:
 
 
 def verify(directory: Path) -> None:
-    """Check both pinned files without downloading or replacing anything."""
-    for name in FILES:
-        read_verified(directory, name)
+    """Stream the checksums of all pinned files without downloading or replacing anything."""
+    try:
+        _check_directory(directory)
+        for name, (_, size, expected) in FILES.items():
+            if not _matches(directory / name, size, expected):
+                raise PurposeAssetError(f"Purpose model asset {name} is missing or invalid.")
+    except OSError as error:
+        raise PurposeAssetError("Cannot read the purpose model files.") from error
+
+
+@contextmanager
+def verified_weights(directory: Path) -> Iterator[dict[str, mmap.mmap]]:
+    """Map and hash the same open weight files used for session creation. Never reopen by name."""
+    with ExitStack() as stack:
+        weights = {}
+        try:
+            _check_directory(directory)
+            for name in WEIGHT_FILES:
+                _, size, expected = FILES[name]
+                stream = stack.enter_context(_open_asset(directory / name, size))
+                if stream is None:
+                    raise PurposeAssetError(f"Purpose model asset {name} is missing or invalid.")
+                data = stack.enter_context(mmap.mmap(stream.fileno(), size, access=mmap.ACCESS_READ))
+                if hashlib.sha256(data).hexdigest() != expected:
+                    raise PurposeAssetError(f"Purpose model asset {name} did not match its pinned checksum.")
+                weights[name] = data
+        except PurposeAssetError:
+            raise
+        except (OSError, ValueError, OverflowError) as error:
+            raise PurposeAssetError("Cannot map the purpose model weights.") from error
+        yield weights
 
 
 def _fetch(client, url, target, size, expected):
@@ -140,3 +177,13 @@ def download(installation: Path, *, timeout: float = 600.0, transport: httpx.Bas
     except (OSError, httpx.HTTPError, httpx.InvalidURL) as error:
         raise PurposeAssetError(f"Purpose model installation failed ({type(error).__name__}).") from error
     return directory
+
+
+def disable(installation: Path) -> None:
+    """Remove just the opt-in marker. Leave the model files and the active service alone."""
+    directory = model_directory(installation) / PURPOSE_SUBDIR
+    try:
+        _check_directory(directory)
+        (directory / ".verified").unlink(missing_ok=True)
+    except OSError as error:
+        raise PurposeAssetError("Could not disable the purpose model.") from error

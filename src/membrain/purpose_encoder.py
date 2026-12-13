@@ -1,13 +1,55 @@
-"""Bidirectional inference on visible purpose quotes with an optional local NLI model.
+"""Compare two verbatim activity descriptions with a closed, one-token local decision.
 
-A fixed frame puts a short phrase into the same context on each side. We use the
-weaker entailment versus contradiction margin as one feature, never as a truth label.
+The model sees only plain text quotes in canonical order. The only reusable attention
+state is for the constant instruction. Never retain a continuation or generate text.
 """
+import os
 import threading
 from pathlib import Path
 
-from .local_embeddings import LocalEmbeddingError, _cpu_session
-from .purpose_assets import read_verified
+from .local_embeddings import LocalEmbeddingError, _onnxruntime
+from .purpose_assets import read_verified, verified_weights
+
+_PREFIX = (
+    "<|im_start|>system\nDecide whether two descriptions denote the same specific activity, "
+    "possibly in different words or languages. Require equivalent actions, objects, goals and "
+    "direction. If either describes a different task or you are unsure, answer No. "
+    "Reply only Yes or No.<|im_end|>\n<|im_start|>user\n"
+)
+_SUFFIX = "<|im_end|>\n<|im_start|>assistant\n"
+
+
+def _inputs(ids, past):
+    import numpy as np
+
+    previous = next(iter(past.values())).shape[2]
+    return {**past, "input_ids": np.array([ids], dtype=np.int64),
+            "attention_mask": np.ones((1, previous + len(ids)), dtype=np.int64)}
+
+
+def _load(directory, threads):
+    import numpy as np
+    from tokenizers import Tokenizer
+
+    tokenizer = Tokenizer.from_str(read_verified(directory, "tokenizer.json").decode())
+    tokenizer.no_truncation()
+    tokenizer.no_padding()
+    ort = _onnxruntime()
+    options = ort.SessionOptions()
+    options.intra_op_num_threads = max(1, min(threads, os.cpu_count() or 1))
+    options.inter_op_num_threads = 1
+    model = read_verified(directory, "model_q4.onnx")
+    with verified_weights(directory) as weights:
+        options.add_external_initializers_from_files_in_memory(
+            list(weights), list(weights.values()), [len(w) for w in weights.values()])
+        session = ort.InferenceSession(model, options, providers=["CPUExecutionProvider"])
+
+    names = [item.name for item in session.get_inputs() if item.name.startswith("past_key_values.")]
+    empty = {name: np.empty((1, 8, 0, 128), dtype=np.float32) for name in names}
+    outputs = [name.replace("past_key_values.", "present.") for name in names]
+    prefix = tokenizer.encode(_PREFIX, add_special_tokens=False).ids
+    states = session.run(outputs, _inputs(prefix, empty))
+    return session, tokenizer, dict(zip(names, states, strict=True))
 
 
 class PurposeEncoder:
@@ -23,42 +65,32 @@ class PurposeEncoder:
             self._runtime = None
             self._failed = False
 
-    def _load(self):
-        with self._lock:
+    def __call__(self, left: str, right: str) -> float:
+        import numpy as np
+
+        if any(not 1 <= len(text) <= 60 or not all(c.isalpha() or c == " " for c in text)
+               for text in (left, right)):
+            raise ValueError("Expected two bounded plain-text purpose quotes.")
+        if not self._lock.acquire(blocking=False):
+            raise LocalEmbeddingError("The purpose model is busy.")
+        try:
             if self._failed:
-                raise LocalEmbeddingError("The purpose model did not load. Check the installation and restart.")
+                raise LocalEmbeddingError("Check the purpose model installation and restart.")
             if self._runtime is None:
                 try:
-                    from tokenizers import Tokenizer
-
-                    tokenizer = Tokenizer.from_str(read_verified(self._directory, "tokenizer.json").decode())
-                    tokenizer.no_truncation()
-                    tokenizer.enable_padding(pad_id=0, pad_token="[PAD]")
-                    session = _cpu_session(read_verified(self._directory, "model.onnx"), self._threads)
-                    self._runtime = session, tokenizer
+                    self._runtime = _load(self._directory, self._threads)
                 except Exception:
-                    # A damaged export must not cause repeated disk reads on every timeline.
                     self._failed = True
                     raise
-            return self._runtime
-
-    def __call__(self, left: str, right: str) -> float:
-        import numpy
-
-        def goal(phrase):
-            return "My goal is " + phrase + "." if phrase.isascii() else "我的目的是" + phrase + "。"
-
-        if any(not 1 <= len(text) <= 60 for text in (left, right)):
-            raise ValueError("Expected two bounded purpose quotes.")
-        session, tokenizer = self._load()
-        a, b = map(goal, sorted((left, right)))
-        encoded = tokenizer.encode_batch([(a, b), (b, a)])
-        if any(len(item.ids) > 512 for item in encoded):
-            raise ValueError("The two purposes cannot be compared in full.")
-        ids = numpy.array([item.ids for item in encoded], dtype=numpy.int64)
-        mask = numpy.array([item.attention_mask for item in encoded], dtype=numpy.int64)
-        logits, = session.run(["logits"], {"input_ids": ids, "attention_mask": mask})
-        if logits.shape != (2, 3) or not numpy.isfinite(logits).all():
-            raise LocalEmbeddingError("Invalid inference result.")
-        # The pinned export uses entailment, neutral, contradiction, in that order.
-        return float((logits[:, 0] - logits[:, 2]).min())
+            session, tokenizer, past = self._runtime
+            text = "\n".join(sorted((left, right))) + _SUFFIX
+            ids = tokenizer.encode(text, add_special_tokens=False).ids
+            if len(ids) > 160:
+                raise ValueError("The purposes cannot be compared in full.")
+            logits, = session.run(["logits"], _inputs(ids, past))
+            row = logits[0, -1]
+            if not np.isfinite(row).all():
+                raise LocalEmbeddingError("Invalid inference result.")
+            return float(row[tokenizer.token_to_id("Yes")] - row[tokenizer.token_to_id("No")])
+        finally:
+            self._lock.release()

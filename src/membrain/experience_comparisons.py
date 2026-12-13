@@ -5,17 +5,18 @@ or cues, join projects, or follow a chain from one possible paraphrase to anothe
 """
 from collections import Counter
 from itertools import combinations
-from math import dist, isfinite, log
+from math import dist, isfinite
 
 from .embeddings import EmbeddingRequest
 
 MAX_PURPOSES = 8
+# Never truncate the alternatives to fit the budget. Doing so could make a match look unique.
+MAX_INFERENCES = 3
+# Minimum Yes minus No logit for the pinned export and fixed prompt. Not a probability.
+MIN_MARGIN = 15.0
 # Operating points for this specific query encoder. Cosine is not a probability.
 MIN_WORD_SCORE = 0.895
 MIN_HAN_SCORE = 0.915
-# Each comparison needs a separate bidirectional inference. Never drop competitors
-# to fit the budget. Incomplete alternatives could make an ambiguous pair look unique.
-MAX_INFERENCES = 8
 
 
 def _threshold(left, right):
@@ -70,56 +71,62 @@ def pairs(provider, groups):
     """Return only isolated pairs. Multiple possible matches leave the evidence separate."""
     if not provider or not 2 <= len(groups) <= MAX_PURPOSES:
         return []
+    from .local_embeddings import LocalEmbeddingProvider
+
+    if not isinstance(provider, LocalEmbeddingProvider):
+        return []
+    encoder = getattr(provider, "purpose_encoder", None)
     options = []
     for a, b in combinations(sorted(groups), 2):
         scope, left, _ = groups[a]
         other, right, _ = groups[b]
-        if scope == other and (threshold := _threshold(left, right)):
+        if scope != other:
+            continue
+        if encoder is not None:
+            if _comparable(left, right):
+                options.append((a, b, left, right, MIN_MARGIN))
+        elif threshold := _threshold(left, right):
             options.append((a, b, left, right, threshold))
     if not options:
         return []
-    from .local_embeddings import LocalEmbeddingProvider
-    from .vector_jobs import _validate_result
-
-    if not isinstance(provider, LocalEmbeddingProvider):
-        return []
-    texts = sorted({text for _, _, left, right, _ in options for text in (left, right)})
-    encoder = getattr(provider, "purpose_encoder", None)
     if encoder is not None and len(options) > MAX_INFERENCES:
         return []
-    request = EmbeddingRequest(tuple(texts), purpose="query")
     try:
-        result = provider(request)
-        _validate_result(provider, request, result)
-        vectors = dict(zip(texts, result.vectors, strict=True))
-        matches = []
-        for a, b, left, right, threshold in options:
-            cosine = _similarity(vectors, left, right)
-            if encoder is None:
-                match = cosine >= threshold
-            else:
+        if encoder is None:
+            matches = _retrieval_matches(provider, options)
+        else:
+            matches = []
+            for a, b, left, right, threshold in options:
                 margin = encoder(left, right)
                 if type(margin) is not float or not isfinite(margin):
                     return []
-                match = _score(margin, cosine, _overlap(left, right)) >= log(2)
-            if match:
-                matches.append((a, b))
+                if margin >= threshold:
+                    matches.append((a, b))
     except Exception:
         return []  # The original messages and literal histories are still available.
     counts = Counter(key for pair in matches for key in pair)
     return [(a, b) for a, b in matches if counts[a] == counts[b] == 1]
 
 
-def _overlap(left, right):
-    """Dice overlap of the same units used by the detail check."""
-    a, b = (Counter(text.split() if text.isascii() else text) for text in (left, right))
-    return 2 * (a & b).total() / (a.total() + b.total())
+def _comparable(left, right):
+    """Only plain quoted activities can enter the prompt. Reordered terms may reverse roles."""
+    def units(text):
+        if text.isascii():
+            words = text.split(" ")
+            return words if all(word.isalpha() for word in words) else []
+        return list(text) if len(text) >= 2 and all("\u3400" <= c <= "\u9fff" for c in text) else []
+
+    a, b = units(left), units(right)
+    return bool(a and b and Counter(a) != Counter(b))
 
 
-def _score(margin, cosine, overlap):
-    """Regularized logistic fit in evaluations/purpose-inference/calibrate.py.
+def _retrieval_matches(provider, options):
+    from .vector_jobs import _validate_result
 
-    For the same semantic evidence, discount surface text shared by both quotes.
-    This score ranks hypotheses. It is not a probability of user preference.
-    """
-    return -16.906417 + 1.070083 * margin + 19.327989 * cosine - 2.733462 * overlap
+    texts = sorted({text for _, _, left, right, _ in options for text in (left, right)})
+    request = EmbeddingRequest(tuple(texts), purpose="query")
+    result = provider(request)
+    _validate_result(provider, request, result)
+    vectors = dict(zip(texts, result.vectors, strict=True))
+    return [(a, b) for a, b, left, right, threshold in options
+            if _similarity(vectors, left, right) >= threshold]
