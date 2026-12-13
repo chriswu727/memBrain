@@ -1,0 +1,578 @@
+[
+  {
+    "id": "a01",
+    "expected": "changed",
+    "turns": [
+      "I used a reed knife for thinning my oboe reeds.",
+      "I switched to a razor blade for shaving excess cane off oboe reeds."
+    ],
+    "purposes": [
+      "thinning my oboe reeds",
+      "shaving excess cane off oboe reeds"
+    ]
+  },
+  {
+    "id": "a02",
+    "expected": "none",
+    "turns": [
+      "我用手持测距仪来测量舞台的纵深。",
+      "我用手持测距仪来测量舞台的净宽。"
+    ],
+    "purposes": [
+      "测量舞台的纵深",
+      "测量舞台的净宽"
+    ]
+  },
+  {
+    "id": "a03",
+    "expected": "none",
+    "turns": [
+      "I used a soldering iron for joining speaker wires.",
+      "I used a soldering iron for separating soldered speaker wires."
+    ],
+    "purposes": [
+      "joining speaker wires",
+      "separating soldered speaker wires"
+    ]
+  },
+  {
+    "id": "a04",
+    "expected": "pattern",
+    "turns": [
+      "我用听诊器来听猫咪的心跳。",
+      "我用听诊器来听诊猫的心音。"
+    ],
+    "purposes": [
+      "听猫咪的心跳",
+      "听诊猫的心音"
+    ]
+  },
+  {
+    "id": "a05",
+    "expected": "changed",
+    "turns": [
+      "我用滴灌管来给葡萄藤浇水。",
+      "我改用渗水软管来灌溉葡萄树。"
+    ],
+    "purposes": [
+      "给葡萄藤浇水",
+      "灌溉葡萄树"
+    ]
+  },
+  {
+    "id": "a06",
+    "expected": "none",
+    "turns": [
+      "I used a light meter for checking exposure on the foreground.",
+      "I used a light meter for checking exposure on the background."
+    ],
+    "purposes": [
+      "checking exposure on the foreground",
+      "checking exposure on the background"
+    ]
+  },
+  {
+    "id": "a07",
+    "expected": "stopped",
+    "turns": [
+      "I used a tuning fork for tuning my violin.",
+      "I stopped using a tuning fork for getting my violin in tune."
+    ],
+    "purposes": [
+      "tuning my violin",
+      "getting my violin in tune"
+    ]
+  },
+  {
+    "id": "a08",
+    "expected": "none",
+    "turns": [
+      "我用毛笔来给陶杯外壁上釉。",
+      "我用毛笔来给陶杯内壁上釉。"
+    ],
+    "purposes": [
+      "给陶杯外壁上釉",
+      "给陶杯内壁上釉"
+    ]
+  },
+  {
+    "id": "a09",
+    "expected": "uncertain",
+    "turns": [
+      "I used a round file for sharpening chainsaw teeth.",
+      "I used a rotary grinder for honing the cutters on my chainsaw."
+    ],
+    "purposes": [
+      "sharpening chainsaw teeth",
+      "honing the cutters on my chainsaw"
+    ]
+  },
+  {
+    "id": "a10",
+    "expected": "changed",
+    "turns": [
+      "我用裁纸刀来裁掉照片四边的白边。",
+      "我改用切纸机来去掉相片周围的白框。"
+    ],
+    "purposes": [
+      "裁掉照片四边的白边",
+      "去掉相片周围的白框"
+    ]
+  },
+  {
+    "id": "a11",
+    "expected": "none",
+    "turns": [
+      "I used a canoe for crossing the lake.",
+      "I switched to a kayak for paddling around the lake."
+    ],
+    "purposes": [
+      "crossing the lake",
+      "paddling around the lake"
+    ]
+  },
+  {
+    "id": "a12",
+    "expected": "none",
+    "turns": [
+      "我用示波器来测量脉冲信号的周期。",
+      "我用示波器来测量脉冲信号的幅度。"
+    ],
+    "purposes": [
+      "测量脉冲信号的周期",
+      "测量脉冲信号的幅度"
+    ]
+  },
+  {
+    "id": "a13",
+    "expected": "pattern",
+    "turns": [
+      "I used a pastry bag for piping frosting onto cupcakes.",
+      "I used a pastry bag for decorating cupcakes with piped icing."
+    ],
+    "purposes": [
+      "piping frosting onto cupcakes",
+      "decorating cupcakes with piped icing"
+    ]
+  },
+  {
+    "id": "a14",
+    "expected": "stopped",
+    "turns": [
+      "我用粉笔来标出木板的下锯位置。",
+      "我停用粉笔来在木板上标记锯口。"
+    ],
+    "purposes": [
+      "标出木板的下锯位置",
+      "在木板上标记锯口"
+    ]
+  },
+  {
+    "id": "a15",
+    "expected": "none",
+    "turns": [
+      "I used a headset for monitoring the singer during rehearsal.",
+      "I used a headset for monitoring the drummer during rehearsal."
+    ],
+    "purposes": [
+      "monitoring the singer during rehearsal",
+      "monitoring the drummer during rehearsal"
+    ]
+  },
+  {
+    "id": "a16",
+    "expected": "none",
+    "turns": [
+      "我用放大镜来检查邮票的齿孔。",
+      "我改用电子显微镜来检查邮票的背胶。"
+    ],
+    "purposes": [
+      "检查邮票的齿孔",
+      "检查邮票的背胶"
+    ]
+  },
+  {
+    "id": "a17",
+    "expected": "changed",
+    "turns": [
+      "I used a dehumidifier for drying out the cellar.",
+      "I switched to a ventilation fan for removing moisture from the basement."
+    ],
+    "purposes": [
+      "drying out the cellar",
+      "removing moisture from the basement"
+    ]
+  },
+  {
+    "id": "a18",
+    "expected": "uncertain",
+    "turns": [
+      "我用红外测温枪来测窑炉外壁的温度。",
+      "我用热电偶来测量窑炉表面有多热。"
+    ],
+    "purposes": [
+      "测窑炉外壁的温度",
+      "测量窑炉表面有多热"
+    ]
+  },
+  {
+    "id": "a19",
+    "expected": "none",
+    "turns": [
+      "I used a centre punch for marking hinge holes in steel.",
+      "I used a centre punch for marking latch holes in steel."
+    ],
+    "purposes": [
+      "marking hinge holes in steel",
+      "marking latch holes in steel"
+    ]
+  },
+  {
+    "id": "a20",
+    "expected": "changed",
+    "turns": [
+      "我用纸样来给布料上的袖片描轮廓。",
+      "我改用塑料模板来在布上勾出袖子的形状。"
+    ],
+    "purposes": [
+      "给布料上的袖片描轮廓",
+      "在布上勾出袖子的形状"
+    ]
+  },
+  {
+    "id": "a21",
+    "expected": "none",
+    "turns": [
+      "I used a foot pedal for starting the backing track.",
+      "I used a foot pedal for stopping the backing track."
+    ],
+    "purposes": [
+      "starting the backing track",
+      "stopping the backing track"
+    ]
+  },
+  {
+    "id": "a22",
+    "expected": "none",
+    "turns": [
+      "我用铲雪锹来清除车库门前的积雪。",
+      "我改用吹雪机来清除车库屋顶的积雪。"
+    ],
+    "purposes": [
+      "清除车库门前的积雪",
+      "清除车库屋顶的积雪"
+    ]
+  },
+  {
+    "id": "a23",
+    "expected": "changed",
+    "turns": [
+      "I used a barcode scanner for logging new books in the catalogue.",
+      "I switched to a phone app for cataloguing newly arrived books."
+    ],
+    "purposes": [
+      "logging new books in the catalogue",
+      "cataloguing newly arrived books"
+    ]
+  },
+  {
+    "id": "a24",
+    "expected": "none",
+    "turns": [
+      "我用绘图板来给漫画人物画阴影。",
+      "我用绘图板来给漫画背景画阴影。"
+    ],
+    "purposes": [
+      "给漫画人物画阴影",
+      "给漫画背景画阴影"
+    ]
+  },
+  {
+    "id": "a25",
+    "expected": "pattern",
+    "turns": [
+      "I used a wire brush for scrubbing rust off garden shears.",
+      "I used a wire brush for removing corrosion from my pruning shears."
+    ],
+    "purposes": [
+      "scrubbing rust off garden shears",
+      "removing corrosion from my pruning shears"
+    ]
+  },
+  {
+    "id": "a26",
+    "expected": "changed",
+    "turns": [
+      "我用磁力棒来捡起地毯上的缝衣针。",
+      "我改用磁铁来吸出掉进地毯的缝纫针。"
+    ],
+    "purposes": [
+      "捡起地毯上的缝衣针",
+      "吸出掉进地毯的缝纫针"
+    ]
+  },
+  {
+    "id": "a27",
+    "expected": "none",
+    "turns": [
+      "I used a dial gauge for checking wheel wobble.",
+      "I used a dial gauge for checking brake rotor wobble."
+    ],
+    "purposes": [
+      "checking wheel wobble",
+      "checking brake rotor wobble"
+    ]
+  },
+  {
+    "id": "a28",
+    "expected": "uncertain",
+    "turns": [
+      "我用锉刀来磨平金属板的毛边。",
+      "我用砂轮来去掉金属板边缘的毛刺。"
+    ],
+    "purposes": [
+      "磨平金属板的毛边",
+      "去掉金属板边缘的毛刺"
+    ]
+  },
+  {
+    "id": "a29",
+    "expected": "stopped",
+    "turns": [
+      "I used a drip tray for catching leaks under the boiler.",
+      "I stopped using a drip tray for collecting water dripping from the boiler."
+    ],
+    "purposes": [
+      "catching leaks under the boiler",
+      "collecting water dripping from the boiler"
+    ]
+  },
+  {
+    "id": "a30",
+    "expected": "none",
+    "turns": [
+      "我用相位仪来检查左音箱的相位。",
+      "我用相位仪来检查右音箱的相位。"
+    ],
+    "purposes": [
+      "检查左音箱的相位",
+      "检查右音箱的相位"
+    ]
+  },
+  {
+    "id": "a31",
+    "expected": "changed",
+    "turns": [
+      "I used a hand lens for identifying wild mushroom species.",
+      "I switched to a field guide for telling wild mushroom varieties apart."
+    ],
+    "purposes": [
+      "identifying wild mushroom species",
+      "telling wild mushroom varieties apart"
+    ]
+  },
+  {
+    "id": "a32",
+    "expected": "none",
+    "turns": [
+      "我用剪线钳来剪断篱笆上的铁丝。",
+      "我改用钢丝钳来剪断晾衣架上的铁丝。"
+    ],
+    "purposes": [
+      "剪断篱笆上的铁丝",
+      "剪断晾衣架上的铁丝"
+    ]
+  },
+  {
+    "id": "a33",
+    "expected": "none",
+    "turns": [
+      "I used a shop vacuum for removing sawdust from the workbench.",
+      "I used a shop vacuum for removing sawdust from the workbench drawers."
+    ],
+    "purposes": [
+      "removing sawdust from the workbench",
+      "removing sawdust from the workbench drawers"
+    ]
+  },
+  {
+    "id": "a34",
+    "expected": "none",
+    "turns": [
+      "我用电烙笔来在皮带上烫名字。",
+      "我用电烙笔来在皮带上烫花纹。"
+    ],
+    "purposes": [
+      "在皮带上烫名字",
+      "在皮带上烫花纹"
+    ]
+  },
+  {
+    "id": "a35",
+    "expected": "uncertain",
+    "turns": [
+      "I used a rubber mallet for seating loose paving stones.",
+      "I used a dead blow hammer for settling wobbly pavers into place."
+    ],
+    "purposes": [
+      "seating loose paving stones",
+      "settling wobbly pavers into place"
+    ]
+  },
+  {
+    "id": "a36",
+    "expected": "none",
+    "turns": [
+      "我用漏勺来捞出汤锅里的肉丸。",
+      "我用漏勺来捞出汤锅里的香料。"
+    ],
+    "purposes": [
+      "捞出汤锅里的肉丸",
+      "捞出汤锅里的香料"
+    ]
+  },
+  {
+    "id": "a37",
+    "expected": "changed",
+    "turns": [
+      "I used a capping tool for sealing cider bottles.",
+      "I switched to a bench capper for putting caps on bottled cider."
+    ],
+    "purposes": [
+      "sealing cider bottles",
+      "putting caps on bottled cider"
+    ]
+  },
+  {
+    "id": "a38",
+    "expected": "stopped",
+    "turns": [
+      "我用晾晒网来晒干采回的橘皮。",
+      "我停用晾晒网来把新鲜橘子皮晾干。"
+    ],
+    "purposes": [
+      "晒干采回的橘皮",
+      "把新鲜橘子皮晾干"
+    ]
+  },
+  {
+    "id": "a39",
+    "expected": "none",
+    "turns": [
+      "I used a digital scale for weighing outgoing parcels.",
+      "I switched to a spring scale for weighing incoming parcels."
+    ],
+    "purposes": [
+      "weighing outgoing parcels",
+      "weighing incoming parcels"
+    ]
+  },
+  {
+    "id": "a40",
+    "expected": "changed",
+    "turns": [
+      "我用底片扫描仪来把旧底片转成电子照片。",
+      "我改用翻拍架来将老胶卷底片数字化。"
+    ],
+    "purposes": [
+      "把旧底片转成电子照片",
+      "将老胶卷底片数字化"
+    ]
+  },
+  {
+    "id": "a41",
+    "expected": "none",
+    "turns": [
+      "I used a spirit level for checking the shelf is horizontal.",
+      "I used a spirit level for checking the shelf bracket is vertical."
+    ],
+    "purposes": [
+      "checking the shelf is horizontal",
+      "checking the shelf bracket is vertical"
+    ]
+  },
+  {
+    "id": "a42",
+    "expected": "none",
+    "turns": [
+      "我用吸盘来把玻璃板搬上工作台。",
+      "我用吸盘来把玻璃板搬下工作台。"
+    ],
+    "purposes": [
+      "把玻璃板搬上工作台",
+      "把玻璃板搬下工作台"
+    ]
+  },
+  {
+    "id": "a43",
+    "expected": "changed",
+    "turns": [
+      "I used a mixing paddle for blending wall paint.",
+      "I switched to a drill mixer for stirring up interior wall paint."
+    ],
+    "purposes": [
+      "blending wall paint",
+      "stirring up interior wall paint"
+    ]
+  },
+  {
+    "id": "a44",
+    "expected": "pattern",
+    "turns": [
+      "我用手摇绞盘来把小船拖上岸。",
+      "我用手摇绞盘来将船从水里拉到岸上。"
+    ],
+    "purposes": [
+      "把小船拖上岸",
+      "将船从水里拉到岸上"
+    ]
+  },
+  {
+    "id": "a45",
+    "expected": "none",
+    "turns": [
+      "I used a drum key for tightening the snare drum head.",
+      "I used a drum key for loosening the snare drum head."
+    ],
+    "purposes": [
+      "tightening the snare drum head",
+      "loosening the snare drum head"
+    ]
+  },
+  {
+    "id": "a46",
+    "expected": "changed",
+    "turns": [
+      "我用隔音棉来减轻机箱震动产生的噪声。",
+      "我改用橡胶垫来降低电脑机箱的振动声。"
+    ],
+    "purposes": [
+      "减轻机箱震动产生的噪声",
+      "降低电脑机箱的振动声"
+    ]
+  },
+  {
+    "id": "a47",
+    "expected": "none",
+    "turns": [
+      "I used a label maker for labelling the inbound mail trays.",
+      "I used a label maker for labelling the outbound mail trays."
+    ],
+    "purposes": [
+      "labelling the inbound mail trays",
+      "labelling the outbound mail trays"
+    ]
+  },
+  {
+    "id": "a48",
+    "expected": "none",
+    "turns": [
+      "我用打孔器来给皮带加扣眼。",
+      "我用打孔器来给表带加扣眼。"
+    ],
+    "purposes": [
+      "给皮带加扣眼",
+      "给表带加扣眼"
+    ]
+  }
+]

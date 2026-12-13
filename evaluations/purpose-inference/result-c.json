@@ -1,0 +1,181 @@
+{
+  "input_sha256": "15c342ff52790bb0e6cf0a2a74a8fad4b567d44a045a8de321859d6768aa5e6c",
+  "build": "1c5ea6cc16adb6e29003a81437306183db8a07ac93be4a8c652554aef9126765",
+  "model": {
+    "model": "multilingual-e5-small",
+    "model_version": "xenova-onnx-int8-761b726dd34f",
+    "dimensions": 384
+  },
+  "purpose_files_sha256": {
+    "model.onnx": "27c39e884c14b03cf46cfc5485971b6db70ff330220d93dfe729c63fde43af0e",
+    "tokenizer.json": "3aca3ce69a0a35aeb144a52c4f1d41c4246b8785f8f398315cc8fb6b24057810"
+  },
+  "warm_reads_per_case": 3,
+  "summary": {
+    "e5": {
+      "cases": 48,
+      "exact": 36,
+      "positives": 24,
+      "positive_matches": 17,
+      "false_positives": 5,
+      "wrong_state": 0,
+      "missed": 7,
+      "switches": 12,
+      "switch_hits": 8,
+      "false_switches": 2,
+      "raw_id_hits": 96,
+      "raw_id_total": 96,
+      "pairs_with_both_ids": 48,
+      "extracted": 82,
+      "conditional_on_both_indexed": {
+        "cases": 38,
+        "exact": 30,
+        "positives": 20,
+        "positive_matches": 17,
+        "false_positives": 5,
+        "wrong_state": 0,
+        "missed": 3,
+        "switches": 9,
+        "switch_hits": 8,
+        "false_switches": 2
+      },
+      "reference_purposes": {
+        "matches": 36,
+        "tp": 19,
+        "fp": 7,
+        "tn": 17,
+        "fn": 5
+      },
+      "initial_write_ms": 1362.948581,
+      "initial_read_ms": 19.962333,
+      "write_ms": {
+        "n": 48,
+        "median": 26.015938,
+        "p95": 35.353203
+      },
+      "first_ms": {
+        "n": 48,
+        "median": 17.242196,
+        "p95": 24.250413
+      },
+      "warm_ms": {
+        "n": 144,
+        "median": 18.045738,
+        "p95": 24.724384
+      },
+      "purpose_ms": {
+        "n": 48,
+        "median": 3.715746,
+        "p95": 4.934999
+      }
+    },
+    "inference": {
+      "cases": 48,
+      "exact": 37,
+      "positives": 24,
+      "positive_matches": 18,
+      "false_positives": 5,
+      "wrong_state": 0,
+      "missed": 6,
+      "switches": 12,
+      "switch_hits": 8,
+      "false_switches": 2,
+      "raw_id_hits": 96,
+      "raw_id_total": 96,
+      "pairs_with_both_ids": 48,
+      "extracted": 82,
+      "conditional_on_both_indexed": {
+        "cases": 38,
+        "exact": 31,
+        "positives": 20,
+        "positive_matches": 18,
+        "false_positives": 5,
+        "wrong_state": 0,
+        "missed": 2,
+        "switches": 9,
+        "switch_hits": 8,
+        "false_switches": 2
+      },
+      "reference_purposes": {
+        "matches": 37,
+        "tp": 21,
+        "fp": 8,
+        "tn": 16,
+        "fn": 3
+      },
+      "initial_write_ms": 1352.324951,
+      "initial_read_ms": 2558.6332,
+      "write_ms": {
+        "n": 48,
+        "median": 25.9806675,
+        "p95": 31.433166
+      },
+      "first_ms": {
+        "n": 48,
+        "median": 36.8132795,
+        "p95": 62.930205
+      },
+      "warm_ms": {
+        "n": 144,
+        "median": 36.811396,
+        "p95": 51.986081
+      },
+      "purpose_ms": {
+        "n": 48,
+        "median": 20.1874495,
+        "p95": 25.411625
+      }
+    }
+  },
+  "note": "Exploratory run. Per-case timings omitted. Summary includes timings.",
+  "cases": [
+    {"id":"c001","expected":"changed","e5":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"changed","prediction":"changed","purpose_match":true},"inference":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"changed","prediction":"changed","purpose_match":true}},
+    {"id":"c002","expected":"none","inference":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"none","prediction":"none","purpose_match":false},"e5":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"none","prediction":"none","purpose_match":false}},
+    {"id":"c003","expected":"uncertain","e5":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"uncertain","prediction":"uncertain","purpose_match":true},"inference":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"uncertain","prediction":"uncertain","purpose_match":true}},
+    {"id":"c004","expected":"none","inference":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"none","prediction":"none","purpose_match":false},"e5":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"none","prediction":"none","purpose_match":false}},
+    {"id":"c005","expected":"stopped","e5":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"stopped","prediction":"stopped","purpose_match":true},"inference":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"stopped","prediction":"stopped","purpose_match":true}},
+    {"id":"c006","expected":"none","inference":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"none","prediction":"none","purpose_match":false},"e5":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"none","prediction":"none","purpose_match":false}},
+    {"id":"c007","expected":"none","e5":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"uncertain","prediction":"uncertain","purpose_match":true},"inference":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"uncertain","prediction":"uncertain","purpose_match":true}},
+    {"id":"c008","expected":"changed","inference":{"indexed":1,"raw_hits":2,"literal":"none","hypothesis":"none","prediction":"none","purpose_match":false},"e5":{"indexed":1,"raw_hits":2,"literal":"none","hypothesis":"none","prediction":"none","purpose_match":false}},
+    {"id":"c009","expected":"pattern","e5":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"pattern","prediction":"pattern","purpose_match":true},"inference":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"pattern","prediction":"pattern","purpose_match":true}},
+    {"id":"c010","expected":"none","inference":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"none","prediction":"none","purpose_match":false},"e5":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"none","prediction":"none","purpose_match":false}},
+    {"id":"c011","expected":"changed","e5":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"changed","prediction":"changed","purpose_match":true},"inference":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"changed","prediction":"changed","purpose_match":true}},
+    {"id":"c012","expected":"none","inference":{"indexed":0,"raw_hits":2,"literal":"none","hypothesis":"none","prediction":"none","purpose_match":false},"e5":{"indexed":0,"raw_hits":2,"literal":"none","hypothesis":"none","prediction":"none","purpose_match":false}},
+    {"id":"c013","expected":"pattern","e5":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"pattern","prediction":"pattern","purpose_match":true},"inference":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"pattern","prediction":"pattern","purpose_match":true}},
+    {"id":"c014","expected":"none","inference":{"indexed":1,"raw_hits":2,"literal":"none","hypothesis":"none","prediction":"none","purpose_match":true},"e5":{"indexed":1,"raw_hits":2,"literal":"none","hypothesis":"none","prediction":"none","purpose_match":false}},
+    {"id":"c015","expected":"none","e5":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"none","prediction":"none","purpose_match":false},"inference":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"none","prediction":"none","purpose_match":false}},
+    {"id":"c016","expected":"stopped","inference":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"stopped","prediction":"stopped","purpose_match":true},"e5":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"stopped","prediction":"stopped","purpose_match":true}},
+    {"id":"c017","expected":"changed","e5":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"changed","prediction":"changed","purpose_match":true},"inference":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"none","prediction":"none","purpose_match":false}},
+    {"id":"c018","expected":"none","inference":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"none","prediction":"none","purpose_match":false},"e5":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"uncertain","prediction":"uncertain","purpose_match":true}},
+    {"id":"c019","expected":"uncertain","e5":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"uncertain","prediction":"uncertain","purpose_match":true},"inference":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"uncertain","prediction":"uncertain","purpose_match":true}},
+    {"id":"c020","expected":"none","inference":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"none","prediction":"none","purpose_match":false},"e5":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"none","prediction":"none","purpose_match":false}},
+    {"id":"c021","expected":"changed","e5":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"none","prediction":"none","purpose_match":false},"inference":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"changed","prediction":"changed","purpose_match":true}},
+    {"id":"c022","expected":"none","inference":{"indexed":0,"raw_hits":2,"literal":"none","hypothesis":"none","prediction":"none","purpose_match":true},"e5":{"indexed":0,"raw_hits":2,"literal":"none","hypothesis":"none","prediction":"none","purpose_match":true}},
+    {"id":"c023","expected":"none","e5":{"indexed":0,"raw_hits":2,"literal":"none","hypothesis":"none","prediction":"none","purpose_match":false},"inference":{"indexed":0,"raw_hits":2,"literal":"none","hypothesis":"none","prediction":"none","purpose_match":false}},
+    {"id":"c024","expected":"changed","inference":{"indexed":1,"raw_hits":2,"literal":"none","hypothesis":"none","prediction":"none","purpose_match":true},"e5":{"indexed":1,"raw_hits":2,"literal":"none","hypothesis":"none","prediction":"none","purpose_match":true}},
+    {"id":"c025","expected":"none","e5":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"none","prediction":"none","purpose_match":false},"inference":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"none","prediction":"none","purpose_match":false}},
+    {"id":"c026","expected":"changed","inference":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"changed","prediction":"changed","purpose_match":true},"e5":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"changed","prediction":"changed","purpose_match":true}},
+    {"id":"c027","expected":"uncertain","e5":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"uncertain","prediction":"uncertain","purpose_match":true},"inference":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"uncertain","prediction":"uncertain","purpose_match":true}},
+    {"id":"c028","expected":"none","inference":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"none","prediction":"none","purpose_match":false},"e5":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"none","prediction":"none","purpose_match":false}},
+    {"id":"c029","expected":"stopped","e5":{"indexed":1,"raw_hits":2,"literal":"none","hypothesis":"none","prediction":"none","purpose_match":true},"inference":{"indexed":1,"raw_hits":2,"literal":"none","hypothesis":"none","prediction":"none","purpose_match":true}},
+    {"id":"c030","expected":"none","inference":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"none","prediction":"none","purpose_match":false},"e5":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"none","prediction":"none","purpose_match":false}},
+    {"id":"c031","expected":"changed","e5":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"changed","prediction":"changed","purpose_match":true},"inference":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"changed","prediction":"changed","purpose_match":true}},
+    {"id":"c032","expected":"none","inference":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"uncertain","prediction":"uncertain","purpose_match":true},"e5":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"none","prediction":"none","purpose_match":false}},
+    {"id":"c033","expected":"pattern","e5":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"none","prediction":"none","purpose_match":false},"inference":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"none","prediction":"none","purpose_match":false}},
+    {"id":"c034","expected":"none","inference":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"changed","prediction":"changed","purpose_match":true},"e5":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"changed","prediction":"changed","purpose_match":true}},
+    {"id":"c035","expected":"changed","e5":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"changed","prediction":"changed","purpose_match":true},"inference":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"changed","prediction":"changed","purpose_match":true}},
+    {"id":"c036","expected":"none","inference":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"none","prediction":"none","purpose_match":false},"e5":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"none","prediction":"none","purpose_match":false}},
+    {"id":"c037","expected":"none","e5":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"uncertain","prediction":"uncertain","purpose_match":true},"inference":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"uncertain","prediction":"uncertain","purpose_match":true}},
+    {"id":"c038","expected":"stopped","inference":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"stopped","prediction":"stopped","purpose_match":true},"e5":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"none","prediction":"none","purpose_match":false}},
+    {"id":"c039","expected":"none","e5":{"indexed":1,"raw_hits":2,"literal":"none","hypothesis":"none","prediction":"none","purpose_match":false},"inference":{"indexed":1,"raw_hits":2,"literal":"none","hypothesis":"none","prediction":"none","purpose_match":false}},
+    {"id":"c040","expected":"changed","inference":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"changed","prediction":"changed","purpose_match":true},"e5":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"changed","prediction":"changed","purpose_match":true}},
+    {"id":"c041","expected":"pattern","e5":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"pattern","prediction":"pattern","purpose_match":true},"inference":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"pattern","prediction":"pattern","purpose_match":true}},
+    {"id":"c042","expected":"none","inference":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"none","prediction":"none","purpose_match":false},"e5":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"none","prediction":"none","purpose_match":false}},
+    {"id":"c043","expected":"changed","e5":{"indexed":1,"raw_hits":2,"literal":"none","hypothesis":"none","prediction":"none","purpose_match":false},"inference":{"indexed":1,"raw_hits":2,"literal":"none","hypothesis":"none","prediction":"none","purpose_match":true}},
+    {"id":"c044","expected":"none","inference":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"none","prediction":"none","purpose_match":false},"e5":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"none","prediction":"none","purpose_match":false}},
+    {"id":"c045","expected":"uncertain","e5":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"uncertain","prediction":"uncertain","purpose_match":true},"inference":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"uncertain","prediction":"uncertain","purpose_match":true}},
+    {"id":"c046","expected":"none","inference":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"changed","prediction":"changed","purpose_match":true},"e5":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"changed","prediction":"changed","purpose_match":true}},
+    {"id":"c047","expected":"none","e5":{"indexed":0,"raw_hits":2,"literal":"none","hypothesis":"none","prediction":"none","purpose_match":true},"inference":{"indexed":0,"raw_hits":2,"literal":"none","hypothesis":"none","prediction":"none","purpose_match":true}},
+    {"id":"c048","expected":"changed","inference":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"changed","prediction":"changed","purpose_match":true},"e5":{"indexed":2,"raw_hits":2,"literal":"none","hypothesis":"changed","prediction":"changed","purpose_match":true}}
+  ]
+}

@@ -2644,13 +2644,23 @@ def recall_context(client, query: str, *, current_conversation: str | None = Non
         _trace(client, [note_id for note_id, _, _ in note_lines])
         return _wrap(_recall_header(bool(note_lines), workspace, any(place for _, _, place in note_lines)), [],
                      [line for _, line, _ in note_lines], limit)
+    import httpx
+
     from .client import MemoryClient
 
     interpret = deliberate and notes and not include_speech
+    selection = dict(roles=("user", "assistant"), event_ids=[event_id for event_id, _ in sources],
+                     max_characters=200_000, max_item_characters=20_000, limit=len(sources))
     try:
-        found = client.timeline(roles=("user", "assistant"), event_ids=[event_id for event_id, _ in sources],
-                                max_characters=200_000, max_item_characters=20_000, limit=len(sources),
-                                **({"experiences": True} if interpret and isinstance(client, MemoryClient) else {}))
+        if interpret and isinstance(client, MemoryClient):
+            try:
+                found = client.timeline(**selection, experiences=True)
+            except httpx.ReadTimeout:
+                # A cold classifier can outlast the host's read budget. Request just
+                # the original sources under current visibility, without running it again.
+                found = client.timeline(**selection)
+        else:
+            found = client.timeline(**selection)
     except Exception:
         _trace(client, [])  # The fallback lines are statements, not records the map can point to.
         result = response.get('result') or {}

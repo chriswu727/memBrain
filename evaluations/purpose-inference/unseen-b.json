@@ -1,0 +1,482 @@
+[
+  {
+    "id": "b01",
+    "expected": "changed",
+    "turns": [
+      "I used a brush for glazing ceramic bowls.",
+      "I switched to a sponge for applying glaze to pottery bowls."
+    ],
+    "purposes": [
+      "glazing ceramic bowls",
+      "applying glaze to pottery bowls"
+    ]
+  },
+  {
+    "id": "b02",
+    "expected": "changed",
+    "turns": [
+      "I used Hopper to track airfares.",
+      "To monitor flight prices, I switched to Kayak."
+    ],
+    "purposes": [
+      "track airfares",
+      "monitor flight prices"
+    ]
+  },
+  {
+    "id": "b03",
+    "expected": "stopped",
+    "turns": [
+      "I used a red lamp for reading star charts at night.",
+      "I stopped using a red lamp to read maps of the night sky."
+    ],
+    "purposes": [
+      "reading star charts",
+      "read maps of the night sky"
+    ]
+  },
+  {
+    "id": "b04",
+    "expected": "pattern",
+    "turns": [
+      "I used a clicker to train my puppy to sit.",
+      "For teaching my pup the sit command, I used a clicker."
+    ],
+    "purposes": [
+      "train my puppy to sit",
+      "teaching my pup the sit command"
+    ]
+  },
+  {
+    "id": "b05",
+    "expected": "uncertain",
+    "turns": [
+      "I used a ruler to measure seedling height.",
+      "I measured how tall my seedlings had grown with a tape measure."
+    ],
+    "purposes": [
+      "measure seedling height",
+      "measured how tall my seedlings had grown"
+    ]
+  },
+  {
+    "id": "b06",
+    "expected": "none",
+    "turns": [
+      "I use a guidebook to identify local butterflies.",
+      "I use a guidebook to identify local moths."
+    ],
+    "purposes": [
+      "identify local butterflies",
+      "identify local moths"
+    ]
+  },
+  {
+    "id": "b07",
+    "expected": "none",
+    "turns": [
+      "I used a thermometer to check the oven temperature.",
+      "I used a thermometer to check the temperature inside the loaf."
+    ],
+    "purposes": [
+      "check the oven temperature",
+      "check the temperature inside the loaf"
+    ]
+  },
+  {
+    "id": "b08",
+    "expected": "none",
+    "turns": [
+      "I use a GPS watch to measure my swimming distance.",
+      "For measuring my swimming speed, I use a GPS watch."
+    ],
+    "purposes": [
+      "measure my swimming distance",
+      "measuring my swimming speed"
+    ]
+  },
+  {
+    "id": "b09",
+    "expected": "none",
+    "turns": [
+      "I used a crochet hook to add fringe to my scarf.",
+      "I used a crochet hook to remove the fringe from my scarf."
+    ],
+    "purposes": [
+      "add fringe to my scarf",
+      "remove the fringe from my scarf"
+    ]
+  },
+  {
+    "id": "b10",
+    "expected": "none",
+    "turns": [
+      "I use a transit app to find wheelchair-accessible train stations.",
+      "I use a transit app to find wheelchair-accessible bus stops."
+    ],
+    "purposes": [
+      "find wheelchair-accessible train stations",
+      "find wheelchair-accessible bus stops"
+    ]
+  },
+  {
+    "id": "b11",
+    "expected": "changed",
+    "turns": [
+      "我用棉布擦亮银饰。",
+      "给银首饰抛光，我改用羊毛毡了。"
+    ],
+    "purposes": [
+      "擦亮银饰",
+      "给银首饰抛光"
+    ]
+  },
+  {
+    "id": "b12",
+    "expected": "changed",
+    "turns": [
+      "我以前用手摇磨豆机把咖啡豆磨成粉。",
+      "研磨咖啡豆，我改用电动磨豆机了。"
+    ],
+    "purposes": [
+      "把咖啡豆磨成粉",
+      "研磨咖啡豆"
+    ]
+  },
+  {
+    "id": "b13",
+    "expected": "stopped",
+    "turns": [
+      "我用小夜灯给鱼缸照明。",
+      "现在我不再用小夜灯给水族箱打光了。"
+    ],
+    "purposes": [
+      "给鱼缸照明",
+      "给水族箱打光"
+    ]
+  },
+  {
+    "id": "b14",
+    "expected": "pattern",
+    "turns": [
+      "我拿滴管给多肉浇水。",
+      "给多肉植物补水时，我一直用滴管。"
+    ],
+    "purposes": [
+      "给多肉浇水",
+      "给多肉植物补水"
+    ]
+  },
+  {
+    "id": "b15",
+    "expected": "uncertain",
+    "turns": [
+      "我用电子琴练音阶。",
+      "练习弹奏音阶时，我用的是钢琴。"
+    ],
+    "purposes": [
+      "练音阶",
+      "练习弹奏音阶"
+    ]
+  },
+  {
+    "id": "b16",
+    "expected": "none",
+    "turns": [
+      "我用毛刷清理自行车链条。",
+      "我用毛刷给自行车链条涂油。"
+    ],
+    "purposes": [
+      "清理自行车链条",
+      "给自行车链条涂油"
+    ]
+  },
+  {
+    "id": "b17",
+    "expected": "none",
+    "turns": [
+      "我用天文望远镜观察月球表面。",
+      "我用天文望远镜观察火星表面。"
+    ],
+    "purposes": [
+      "观察月球表面",
+      "观察火星表面"
+    ]
+  },
+  {
+    "id": "b18",
+    "expected": "none",
+    "turns": [
+      "我用录音笔录制鸟叫声。",
+      "我用录音笔播放鸟叫声。"
+    ],
+    "purposes": [
+      "录制鸟叫声",
+      "播放鸟叫声"
+    ]
+  },
+  {
+    "id": "b19",
+    "expected": "none",
+    "turns": [
+      "我用烤箱烤面包。",
+      "我用烤箱给面包解冻。"
+    ],
+    "purposes": [
+      "烤面包",
+      "给面包解冻"
+    ]
+  },
+  {
+    "id": "b20",
+    "expected": "none",
+    "turns": [
+      "我用电子地图查从旅馆到机场的路线。",
+      "我用电子地图查从机场到旅馆的路线。"
+    ],
+    "purposes": [
+      "查从旅馆到机场的路线",
+      "查从机场到旅馆的路线"
+    ]
+  },
+  {
+    "id": "b21",
+    "expected": "changed",
+    "turns": [
+      "I used a magnifying glass to examine leaf veins.",
+      "我改用显微镜观察叶脉了。"
+    ],
+    "purposes": [
+      "examine leaf veins",
+      "观察叶脉"
+    ]
+  },
+  {
+    "id": "b22",
+    "expected": "changed",
+    "turns": [
+      "我用粉笔给布料画裁剪线。",
+      "I switched to a fabric marker for marking cutting lines on cloth."
+    ],
+    "purposes": [
+      "给布料画裁剪线",
+      "marking cutting lines on cloth"
+    ]
+  },
+  {
+    "id": "b23",
+    "expected": "changed",
+    "turns": [
+      "I used a hand whisk to whip cream.",
+      "打发奶油，我改用电动打蛋器了。"
+    ],
+    "purposes": [
+      "whip cream",
+      "打发奶油"
+    ]
+  },
+  {
+    "id": "b24",
+    "expected": "changed",
+    "turns": [
+      "我用纸质词典查单词的发音。",
+      "I switched to an online dictionary to look up word pronunciations."
+    ],
+    "purposes": [
+      "查单词的发音",
+      "look up word pronunciations"
+    ]
+  },
+  {
+    "id": "b25",
+    "expected": "stopped",
+    "turns": [
+      "I used Duolingo to practice speaking Spanish.",
+      "练西班牙语口语的时候，我不再用Duolingo了。"
+    ],
+    "purposes": [
+      "practice speaking Spanish",
+      "练西班牙语口语"
+    ]
+  },
+  {
+    "id": "b26",
+    "expected": "stopped",
+    "turns": [
+      "我用Komoot规划骑行路线。",
+      "I stopped using Komoot to plan bicycle routes."
+    ],
+    "purposes": [
+      "规划骑行路线",
+      "plan bicycle routes"
+    ]
+  },
+  {
+    "id": "b27",
+    "expected": "pattern",
+    "turns": [
+      "I use Merlin to identify birds by their calls.",
+      "我用Merlin听叫声辨认鸟类。"
+    ],
+    "purposes": [
+      "identify birds by their calls",
+      "听叫声辨认鸟类"
+    ]
+  },
+  {
+    "id": "b28",
+    "expected": "pattern",
+    "turns": [
+      "我用Anki复习元素符号。",
+      "For reviewing chemical element symbols, I use Anki."
+    ],
+    "purposes": [
+      "复习元素符号",
+      "reviewing chemical element symbols"
+    ]
+  },
+  {
+    "id": "b29",
+    "expected": "uncertain",
+    "turns": [
+      "I used a soft brush to brush my rabbit's fur.",
+      "我拿梳子给兔子梳毛。"
+    ],
+    "purposes": [
+      "brush my rabbit's fur",
+      "给兔子梳毛"
+    ]
+  },
+  {
+    "id": "b30",
+    "expected": "uncertain",
+    "turns": [
+      "我用白板推导物理公式。",
+      "I used a notebook to derive physics formulas."
+    ],
+    "purposes": [
+      "推导物理公式",
+      "derive physics formulas"
+    ]
+  },
+  {
+    "id": "b31",
+    "expected": "none",
+    "turns": [
+      "I use a tide app to check high tide times.",
+      "我用潮汐软件查低潮时间。"
+    ],
+    "purposes": [
+      "check high tide times",
+      "查低潮时间"
+    ]
+  },
+  {
+    "id": "b32",
+    "expected": "none",
+    "turns": [
+      "我用卷尺量狗的颈围。",
+      "I use a tape measure to measure my dog's chest circumference."
+    ],
+    "purposes": [
+      "量狗的颈围",
+      "measure my dog's chest circumference"
+    ]
+  },
+  {
+    "id": "b33",
+    "expected": "none",
+    "turns": [
+      "I used a sewing machine to shorten the sleeves on my jacket.",
+      "我用缝纫机加长夹克的袖子。"
+    ],
+    "purposes": [
+      "shorten the sleeves on my jacket",
+      "加长夹克的袖子"
+    ]
+  },
+  {
+    "id": "b34",
+    "expected": "none",
+    "turns": [
+      "我用手机扫描博物馆门票上的二维码。",
+      "I used my phone to display the QR code on my museum ticket."
+    ],
+    "purposes": [
+      "扫描博物馆门票上的二维码",
+      "display the QR code on my museum ticket"
+    ]
+  },
+  {
+    "id": "b35",
+    "expected": "none",
+    "turns": [
+      "I used a fine brush to paint the background of my miniature landscape.",
+      "我用细毛笔画微型风景画的前景。"
+    ],
+    "purposes": [
+      "paint the background of my miniature landscape",
+      "画微型风景画的前景"
+    ]
+  },
+  {
+    "id": "b36",
+    "expected": "none",
+    "turns": [
+      "我用闪卡背法语动词的过去式。",
+      "I used flashcards to memorize future tense forms of French verbs."
+    ],
+    "purposes": [
+      "背法语动词的过去式",
+      "memorize future tense forms of French verbs"
+    ]
+  },
+  {
+    "id": "b37",
+    "expected": "none",
+    "turns": [
+      "I used my dive watch to record how long I stayed underwater.",
+      "我用潜水表记录潜水深度。"
+    ],
+    "purposes": [
+      "record how long I stayed underwater",
+      "记录潜水深度"
+    ]
+  },
+  {
+    "id": "b38",
+    "expected": "none",
+    "turns": [
+      "我用手机给猫拍视频。",
+      "I use my phone to play videos for my cat."
+    ],
+    "purposes": [
+      "给猫拍视频",
+      "play videos for my cat"
+    ]
+  },
+  {
+    "id": "b39",
+    "expected": "none",
+    "turns": [
+      "I used the thermostat to lower the temperature in my greenhouse.",
+      "我用温控器调高温室里的温度。"
+    ],
+    "purposes": [
+      "lower the temperature in my greenhouse",
+      "调高温室里的温度"
+    ]
+  },
+  {
+    "id": "b40",
+    "expected": "none",
+    "turns": [
+      "我用风扇给帐篷内部通风。",
+      "I used a fan to dry the inside of my tent."
+    ],
+    "purposes": [
+      "给帐篷内部通风",
+      "dry the inside of my tent"
+    ]
+  }
+]
