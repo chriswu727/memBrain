@@ -174,7 +174,9 @@ def download(installation: Path, *, timeout: float = 600.0, transport: httpx.Bas
             except FileExistsError:
                 if not enabled(directory):
                     raise PurposeAssetError("Invalid purpose model activation marker.") from None
-    except (OSError, httpx.HTTPError, httpx.InvalidURL) as error:
+    except PurposeAssetError:
+        raise
+    except (OSError, ValueError, ImportError, httpx.HTTPError, httpx.InvalidURL) as error:
         raise PurposeAssetError(f"Purpose model installation failed ({type(error).__name__}).") from error
     return directory
 

@@ -225,3 +225,15 @@ def test_disabling_preserves_the_verified_weights_and_requires_no_connection(tmp
     assets.disable(tmp_path)
     assert assets.download(tmp_path) == directory and assets.enabled(directory)
     assert not requests
+
+
+@pytest.mark.parametrize("problem", [ValueError, ImportError])
+def test_transport_configuration_errors_do_not_disclose_proxy_details(tmp_path, monkeypatch, capsys, problem):
+    def rejected(url):
+        raise problem("invalid proxy secret-user@private-host")
+
+    monkeypatch.setattr(assets, "provider_transport", rejected)
+    with pytest.raises(SystemExit):
+        run(tmp_path, "--purpose")
+    err = capsys.readouterr().err
+    assert problem.__name__ in err and "secret-user" not in err and "private-host" not in err

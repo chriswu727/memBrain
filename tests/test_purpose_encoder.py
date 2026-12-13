@@ -209,3 +209,42 @@ def test_classifier_reuses_only_the_fixed_instruction_and_abstains_if_busy(tmp_p
     assert tokenizer.encode.call_args.args[0] == "\n".join(sorted(CHINESE)) + purpose_encoder._SUFFIX
     model.close()
     assert model._runtime is None
+
+
+@pytest.mark.parametrize("deliberate", [True, False])
+def test_only_a_timed_out_interpretation_gets_a_plain_source_read(monkeypatch, deliberate):
+    import httpx
+    from test_plugin import _response, _source
+
+    from membrain import host
+    from membrain.client import MemoryClient
+
+    calls = []
+
+    class Slow(MemoryClient):
+        def __init__(self):
+            self.brain_id = "brain"
+
+        def recall(self, query, **options):
+            return _response(_source("user user (direct_statement): I use a diary.", "m"))
+
+        def timeline(self, **options):
+            calls.append(options)
+            if len(calls) == 1:
+                raise httpx.ReadTimeout("cold")
+            return {"items": [{"event_id": "m", "conversation_id": "old", "actor_role": "user",
+                               "text": "I use a diary for tracking work hours.",
+                               "recorded_at": "2026-11-13T10:01:00Z"}], "complete": True}
+
+        def following(self, event_ids):
+            return {"items": []}
+
+    monkeypatch.setattr(host, "_recalled_notes", lambda *args: [])
+    monkeypatch.setattr(host, "_trace", lambda *args: None)
+    context = host.recall_context(Slow(), "diary", boundaries=[], notes=True, deliberate=deliberate)
+    if deliberate:
+        assert len(calls) == 2 and calls[0] == {**calls[1], "experiences": True}
+        assert "experiences" not in calls[1] and calls[1]["event_ids"] == ["m"]
+        assert "tracking work hours" in context
+    else:
+        assert len(calls) == 1 and "experiences" not in calls[0]
