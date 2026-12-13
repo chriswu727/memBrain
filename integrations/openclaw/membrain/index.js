@@ -5,7 +5,7 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const PACKAGE = process.env.MEMBRAIN_PACKAGE ||
-  "membrain-ai[embedded,semantic] @ https://github.com/chriswu727/membrain/archive/58cf54baaaeff662ca01349ff2a21130dee6bc31.zip";
+  "membrain-ai[embedded,semantic] @ https://github.com/chriswu727/membrain/archive/adfa418c536500010b080baba6a8f69bf7e0dabb.zip";
 
 // `missing` runs instead when the command is not on the path.
 function run(command, args, { input, timeoutMs = 12_000, env, missing } = {}) {
