@@ -130,13 +130,7 @@ class LocalEmbeddingProvider:
     model loads on the first request, under a lock.
     """
 
-    def __init__(self, directory: Path, *, threads: int = 2, max_batch_size: int = 64,
-                 purpose_directory: Path | None = None):
-        self.purpose_encoder = None
-        if purpose_directory is not None:
-            from .purpose_encoder import PurposeEncoder
-
-            self.purpose_encoder = PurposeEncoder(purpose_directory, threads)
+    def __init__(self, directory: Path, *, threads: int = 2, max_batch_size: int = 64):
         self._directory = Path(directory)
         self._threads = threads
         self._max_batch_size = max_batch_size
@@ -161,8 +155,6 @@ class LocalEmbeddingProvider:
         return DOCUMENT_INDEX_VERSION
 
     def close(self) -> None:
-        if self.purpose_encoder is not None:
-            self.purpose_encoder.close()
         self._session = self._tokenizer = None
         self._document_tokenizer = None
 
