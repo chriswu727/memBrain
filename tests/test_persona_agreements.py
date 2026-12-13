@@ -146,6 +146,20 @@ def test_shorter_and_longer_state_a_limit_a_reader_can_check():
 
 # On a real service -----------------------------------------------------------------------------------------------
 
+@pytest.mark.parametrize("reset", [False, True])
+def test_random_switch_cannot_recreate_the_current_card_through_its_agreements(brain, reset):
+    current = agree(brain)
+    assert current["based_on"] == "intj" and not current["preset"]
+
+    def prefer_original(ids):
+        return "intj" if "intj" in ids else ids[0]
+
+    saved = (reset_persona(*brain, made_by="user", choose=prefer_original) if reset
+             else switch_preset(*brain, "random", choose=prefer_original))
+    assert not saved["unchanged"] and saved["version"] == current["version"] + 1
+    assert saved["card"] != current["card"] and kept_both(saved["card"])
+
+
 def test_every_switch_and_reset_keeps_the_agreements_in_the_order_they_were_made(brain):
     service, principal, ident = brain
     agree(brain)

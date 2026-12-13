@@ -204,9 +204,22 @@ def _switch_in(service, conn, principal, brain, ident, *, made_by, reason, extra
     versions = _rows(service, conn, principal, brain["id"], limit=1)
     current = versions[0] if versions else None
     now = current.get("preset") if current else None
+    agreements = agreements_in_force(service, conn, principal, brain["id"])
     if ident == RANDOM:
-        ident = (choose or random.choice)(tuple(item for item in IDS if item != now))
-    chosen = with_agreements(card(ident), agreements_in_force(service, conn, principal, brain["id"]))
+        # Accepting an agreement can turn a preset into a custom card. Drawing its
+        # original type would then recreate the same card once the agreements apply.
+        # Draw without replacement so the other types keep equal chances.
+        remaining = [item for item in IDS if item != now]
+        while remaining:
+            ident = (choose or random.choice)(tuple(remaining))
+            remaining.remove(ident)
+            chosen = with_agreements(card(ident), agreements)
+            if current is None or chosen != current["card"]:
+                break
+        else:
+            return {**current, "unchanged": True}
+    else:
+        chosen = with_agreements(card(ident), agreements)
     if current is not None and now == ident and current["card"] == chosen:
         return {**current, "unchanged": True}
     return _save_in(service, conn, principal, brain, lambda find: (chosen, {"preset": ident, **extra}),
