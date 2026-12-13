@@ -5,7 +5,7 @@ or cues, join projects, or follow a chain from one possible paraphrase to anothe
 """
 from collections import Counter
 from itertools import combinations
-from math import dist
+from math import dist, hypot, isclose
 
 from .embeddings import EmbeddingRequest
 
@@ -13,6 +13,8 @@ MAX_PURPOSES = 8
 # Operating points for this specific query encoder. Cosine is not a probability.
 MIN_WORD_SCORE = 0.895
 MIN_HAN_SCORE = 0.915
+# Symmetric paraphrase model, calibrated separately from the retrieval space.
+MIN_PARAPHRASE_SCORE = 0.74
 
 
 def _threshold(left, right):
@@ -59,7 +61,7 @@ def _threshold(left, right):
 
 
 def _similarity(vectors, a, b):
-    # Local E5 returns L2-normalized vectors.
+    # Both encoders return L2-normalized vectors.
     return 1 - dist(vectors[a], vectors[b]) ** 2 / 2
 
 
@@ -81,13 +83,21 @@ def pairs(provider, groups):
     if not isinstance(provider, LocalEmbeddingProvider):
         return []
     texts = sorted({text for _, _, left, right, _ in options for text in (left, right)})
-    request = EmbeddingRequest(tuple(texts), purpose="query")
+    encoder = getattr(provider, "purpose_encoder", None)
     try:
-        result = provider(request)
-        _validate_result(provider, request, result)
-        vectors = dict(zip(texts, result.vectors, strict=True))
+        if encoder is None:
+            request = EmbeddingRequest(tuple(texts), purpose="query")
+            result = provider(request)
+            _validate_result(provider, request, result)
+            rows = result.vectors
+        else:
+            rows = encoder(texts)
+            if any(len(row) != 384 or not isclose(hypot(*row), 1.0, abs_tol=1e-5) for row in rows):
+                return []
+        vectors = dict(zip(texts, rows, strict=True))
         matches = [(a, b) for a, b, left, right, threshold in options
-                   if _similarity(vectors, left, right) >= threshold]
+                   if _similarity(vectors, left, right) >= (
+                       threshold if encoder is None else MIN_PARAPHRASE_SCORE)]
     except Exception:
         return []  # The original messages and literal histories are still available.
     counts = Counter(key for pair in matches for key in pair)

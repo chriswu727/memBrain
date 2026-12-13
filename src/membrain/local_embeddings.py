@@ -130,7 +130,13 @@ class LocalEmbeddingProvider:
     model loads on the first request, under a lock.
     """
 
-    def __init__(self, directory: Path, *, threads: int = 2, max_batch_size: int = 64):
+    def __init__(self, directory: Path, *, threads: int = 2, max_batch_size: int = 64,
+                 purpose_directory: Path | None = None):
+        self.purpose_encoder = None
+        if purpose_directory is not None:
+            from .purpose_encoder import PurposeEncoder
+
+            self.purpose_encoder = PurposeEncoder(purpose_directory, threads)
         self._directory = Path(directory)
         self._threads = threads
         self._max_batch_size = max_batch_size
@@ -155,6 +161,8 @@ class LocalEmbeddingProvider:
         return DOCUMENT_INDEX_VERSION
 
     def close(self) -> None:
+        if self.purpose_encoder is not None:
+            self.purpose_encoder.close()
         self._session = self._tokenizer = None
         self._document_tokenizer = None
 
@@ -171,20 +179,13 @@ class LocalEmbeddingProvider:
             if self._session is None:
                 from tokenizers import Tokenizer
 
-                onnxruntime = _onnxruntime()
                 tokenizer = Tokenizer.from_file(str(self._directory / "tokenizer.json"))
                 document_tokenizer = Tokenizer.from_file(str(self._directory / "tokenizer.json"))
                 document_tokenizer.no_truncation()
                 document_tokenizer.no_padding()
                 tokenizer.enable_truncation(MAX_TOKENS)
                 tokenizer.enable_padding(pad_id=tokenizer.token_to_id("<pad>") or 0, pad_token="<pad>")
-                options = onnxruntime.SessionOptions()
-                options.intra_op_num_threads = max(1, min(self._threads, os.cpu_count() or 1))
-                options.inter_op_num_threads = 1
-                self._session = onnxruntime.InferenceSession(
-                    str(self._directory / "onnx" / "model_quantized.onnx"), options,
-                    providers=["CPUExecutionProvider"])
-                self._inputs = {item.name for item in self._session.get_inputs()}
+                self._session = _cpu_session(str(self._directory / "onnx" / "model_quantized.onnx"), self._threads)
                 self._tokenizer = tokenizer
                 self._document_tokenizer = document_tokenizer
         return self._session, self._tokenizer
@@ -259,14 +260,27 @@ class LocalEmbeddingProvider:
         tokens = int(mask.sum())
         return EmbeddingResult(SPACE, vectors, {"input_tokens": tokens, "total_tokens": tokens}, fingerprint, size)
 
-    def _vectors(self, session, ids, mask):
-        import numpy
+    @staticmethod
+    def _vectors(session, ids, mask):
+        return _normalized_embeddings(session, ids, mask)
 
-        feeds = {"input_ids": ids, "attention_mask": mask}
-        if "token_type_ids" in self._inputs:
-            feeds["token_type_ids"] = numpy.zeros_like(ids)
-        hidden = session.run(None, feeds)[0]
-        weights = mask[..., None].astype(numpy.float32)
-        pooled = (hidden * weights).sum(axis=1) / numpy.maximum(weights.sum(axis=1), 1.0)
-        pooled /= numpy.maximum(numpy.linalg.norm(pooled, axis=1, keepdims=True), 1e-12)
-        return tuple(tuple(float(value) for value in row) for row in pooled)
+
+def _cpu_session(model: str | bytes, threads: int):
+    onnxruntime = _onnxruntime()
+    options = onnxruntime.SessionOptions()
+    options.intra_op_num_threads = max(1, min(threads, os.cpu_count() or 1))
+    options.inter_op_num_threads = 1
+    return onnxruntime.InferenceSession(model, options, providers=["CPUExecutionProvider"])
+
+
+def _normalized_embeddings(session, ids, mask):
+    import numpy
+
+    feeds = {"input_ids": ids, "attention_mask": mask}
+    if "token_type_ids" in {item.name for item in session.get_inputs()}:
+        feeds["token_type_ids"] = numpy.zeros_like(ids)
+    hidden = session.run(None, feeds)[0]
+    weights = mask[..., None].astype(numpy.float32)
+    pooled = (hidden * weights).sum(axis=1) / numpy.maximum(weights.sum(axis=1), 1.0)
+    pooled /= numpy.maximum(numpy.linalg.norm(pooled, axis=1, keepdims=True), 1e-12)
+    return tuple(tuple(float(value) for value in row) for row in pooled)
