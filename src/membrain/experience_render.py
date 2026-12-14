@@ -71,6 +71,14 @@ def _group(history, witnesses):
     return ids, hint
 
 
+def _transition(group):
+    if group.get("state", group.get("possible_state")) in ("changed", "stopped") or group.get("resumed"):
+        return True
+    # Later use can resolve a switch or leave a stop uncertain. Include the
+    # complete trajectory so that an older hit cannot imply a settled choice.
+    return ("state" in group and any(ref.get("mode") in ("switch", "stop") for ref in group["sources"]))
+
+
 def reviewed_changes(page):
     """Allow only host-reviewed transitions into unprompted context. No automatic or vector-based guesses."""
     if page.get("complete") is not True:
@@ -84,10 +92,68 @@ def reviewed_changes(page):
             if not isinstance(group, dict) or (key == "experience_comparisons" and group.get("reviewed_by_host") is not True):
                 continue
             refs = group.get("sources")
-            if (group.get("state", group.get("possible_state")) in ("changed", "stopped") or group.get("resumed")):
-                if isinstance(refs, list) and all(isinstance(ref, dict) and not ref.get("automatic") for ref in refs):
-                    changes.append(group)
+            if (isinstance(refs, list) and all(isinstance(ref, dict) and not ref.get("automatic") for ref in refs)
+                    and _transition(group)):
+                changes.append(group)
     return changes
+
+
+def supplement(context, witnesses, unavailable, allowed):
+    """Every extra original must be cited together with a direct, complete search hit."""
+    from .experience_index import MAX_HISTORY_REPORTS
+
+    paired = "comparison" in context
+    if paired:
+        originals = [context.get("original")]
+        change = context["comparison"]
+        if (not isinstance(change, dict) or change.get("reviewed_by_host") is not True
+                or change.get("possible_state") not in ("changed", "stopped")):
+            return None
+    else:
+        originals = context.get("originals")
+        change = context.get("history")
+        if not isinstance(change, dict) or "state" not in change:
+            return None
+    refs = change.get("sources")
+    if (not isinstance(originals, list) or not isinstance(refs, list)
+            or not 0 < len(originals) < len(refs) <= (2 if paired else MAX_HISTORY_REPORTS)
+            or not all(isinstance(ref, dict) and not ref.get("automatic") for ref in refs)
+            or not _transition(change)):
+        return None
+    additional = {}
+    for item in originals:
+        event = item.get("event_id") if isinstance(item, dict) else None
+        if (not isinstance(event, str) or not event or event in unavailable or event in additional
+                or not isinstance(item.get("text"), str) or not witness(item, item, None) or not allowed(item)):
+            return None
+        additional[event] = item
+    complete = {**witnesses, **additional}
+    group = _group(change, complete)
+    if not group or not additional.keys() <= set(group[0]):
+        return None
+    return change, complete, originals
+
+
+def _return_hint(history, witnesses, positions):
+    """Tie a return to the original choice, intervening stop and two distinct later conversations."""
+    evidence = history["return_evidence"]
+    if not isinstance(evidence, dict):
+        return None
+    refs = {ref["sequence"]: ref for ref in history["sources"]}
+    steps = [evidence.get(key) for key in ("earlier", "stop", "first", "confirmed")]
+    if (not all(type(seq) is int and seq in refs for seq in steps) or sorted(set(steps)) != steps
+            or [refs[s]["mode"] for s in steps[1:]] != ["stop", "use", "use"]
+            or refs[steps[0]]["mode"] not in ("use", "switch")):
+        return None
+    ids = [refs[s]["event_id"] for s in steps]
+    if len({witnesses[e]["conversation_id"] for e in ids[1:]}) != 3:
+        return None
+    values = [witnesses[refs[s]["event_id"]]["text"][slice(*refs[s]["value"])] for s in steps]
+    if values[0] != values[2] or values[0] != values[3] or values[0] == values[1]:
+        return None
+    prior, stop, first, confirmed = (f"E{positions[e] + 1}" for e in ids)
+    return (f"a return to an earlier choice ({prior}). After the stop in {stop}, "
+            f"{first} and {confirmed} report that choice again")
 
 
 def annotate(histories, ordered, witnesses, spare):
@@ -107,8 +173,12 @@ def annotate(histories, ordered, witnesses, spare):
                            for i, ref in zip(indices, history["sources"], strict=True))
         markers = {i: f"E{i + 1} · " for i in indices}
         condition = "If the purposes match, " if "possible_state" in history else ""
-        if history.get("resumed") is True and history.get("state", history.get("possible_state")) == "pattern":
+        if history.get("resumed") is True and history.get("state", history.get("possible_state")) in ("pattern", "exception"):
             hint = "repeated use after an earlier stop"
+            if "return_evidence" in history:
+                hint = _return_hint(history, witnesses, positions)
+                if not hint:
+                    continue
         addition = ("" if notice else _NOTICE) + f" {condition}{labels} suggest {hint}."
         cost = len(addition) + sum(map(len, markers.values())) + (0 if notice else 1)
         if cost > spare:

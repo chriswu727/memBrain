@@ -23,6 +23,7 @@ MODES = ("use", "switch", "stop", "exception")
 MAX_REPORT = 600  # The unabridged default host handout.
 VERSION = 1
 RECENT_EVENTS = 128
+MAX_HISTORY_REPORTS = 8
 
 
 def source_key(params, event_id, sequence):
@@ -99,6 +100,12 @@ def _evidence(event, boundaries, proposal):
         elif literal and literal.value != proposal["value"]:
             return None
         result = {name: [start + left, start + right] for name, (left, right) in spans.items()}
+        # A literal reading may shorten a verified verb phrase in one word
+        # order but leave it intact in another. Preserve the host's end offset
+        # so both readings can be checked against the same original on read.
+        quote_end = result["action"][0] + len(proposal["action"])
+        if quote_end > result["action"][1]:
+            result["quoted_action_end"] = quote_end
     return result
 
 
@@ -281,34 +288,54 @@ def finish_pair(conn, params, update):
 
 def _evolution(ordered):
     """Reconstruct changes from current sources in sequence order. Never persist the projection."""
-    seen, support = set(), set()
-    previous = anchor = stop_session = None
+    seen, support = set(), {}
+    # Keep only the latest unambiguous use of each choice. These sequence
+    # numbers refer to the current verified selection, never a stored summary.
+    used = {}
+    anchor = stop_session = active = earlier = None
     conflict = exception = matched_stop = stopped = False
     changes = []
     for event, fields, value in ordered:
         mode = fields["mode"]
+        sequence = event["sequence"]
         conversation = event["scope"]["conversation_id"]
         if mode == "exception":
             exception = True
         else:
             seen.add(conversation)
             if anchor is None or mode in ("switch", "stop"):
+                # Repeating an unsupported stop must never turn it into proof
+                # of prior use, even if the first stop reset the conflict flag.
+                matched_stop = mode == "stop" and active == value
+                if not matched_stop:
+                    active = None
                 support.clear()
                 anchor = value
                 conflict = exception = False
                 stop_session = conversation if mode == "stop" else None
-                matched_stop = mode == "stop" and previous == value
+                stop_sequence = sequence if mode == "stop" else None
+                earlier = None
+            elif stopped and matched_stop:
+                # A different tool after a stop is ambiguous unless its use is
+                # independently documented before the stopped choice. Only the
+                # first non-exception can open this period. Never skip a conflict.
+                exception = False
+                if value != anchor and value in used:
+                    earlier = used[value]
+                    anchor = value
             stopped = mode == "stop"
             conflict |= anchor != value
-            support.add(conversation)
             if not stopped:
-                previous = value
+                active = None
+                if conversation != stop_session:
+                    support.setdefault(conversation, sequence)
+                if not conflict and (stop_session is None or matched_stop and len(support) >= 2):
+                    active = value
+                    used[value] = sequence
 
         if len(seen) < 2:
             continue
-        # A stop supplies no support for renewed use. A report in the stop's
-        # own conversation cannot independently corroborate a return either.
-        count = len(support) - int(stop_session is not None)
+        count = len(support)
         if stopped and matched_stop:
             state = "stopped"
         elif conflict or (stop_session is not None and (not matched_stop or count < 2)):
@@ -318,10 +345,17 @@ def _evolution(ordered):
         else:
             state = "exception" if exception else "pattern"
         if not changes or state != changes[-1]["state"]:
-            changes.append({"sequence": event["sequence"], "state": state})
-    return {"state": state, "conversations": max(count, 1),
-            **({"evolution": changes} if len(changes) > 1 else {}),
-            **({"resumed": True} if stop_session is not None and state == "pattern" else {})}
+            changes.append({"sequence": sequence, "state": state})
+    result = {"state": state, "conversations": max(count, 1)}
+    if len(changes) > 1:
+        result["evolution"] = changes
+    if stop_session is not None and state in ("pattern", "exception"):
+        result["resumed"] = True
+        if earlier is not None:
+            first, confirmed, *_ = support.values()
+            result["return_evidence"] = {"earlier": earlier, "stop": stop_sequence,
+                                         "first": first, "confirmed": confirmed}
+    return result
 
 
 def _history(reports):
@@ -332,12 +366,17 @@ def _history(reports):
         return None
     # In "I recorded X with Y" the object alone cannot distinguish recording from editing.
     # Apply the same constraint to host interpretations and literal reports.
-    actions = set()
+    actions, quotes = set(), set()
     for event, fields, _ in regular:
         if fields["mode"] == "use":
-            action = event["observed"]["content"]["text"][slice(*fields["action"])].casefold()
+            text = event["observed"]["content"]["text"]
+            start, end = fields["action"]
+            action = text[start:end].casefold()
             actions.add("use" if action in ("use", "used", "使用", "用") else action)
-    if len(actions) > 1:
+            quotes.add(text[start:fields.get("quoted_action_end", end)].casefold())
+    # Require one reading shared by every report. Pairwise matches cannot
+    # transitively connect different actions on the same object.
+    if len(actions) > 1 and len(quotes) > 1:
         return None
     return {**_evolution(ordered),
             "sources": [{**{k: event[k] for k in ("event_id", "revision", "sequence")},
@@ -374,18 +413,18 @@ def _mentions(conn, params, brain, events):
     return mentions
 
 
-def groups_for_read(service, conn, principal, brain, rows, note_overrides, *, singletons=False, allow_one=False):
+def groups_for_read(service, conn, principal, brain, rows, note_overrides, *, singletons=False, incomplete=None):
     """Compare only whole indexed groups visible in this exact source selection."""
     params = service._params(principal, brain["id"])
     events = {row["document"]["event_id"]: row["document"] for row in rows
               if row["document"]["observed"]["actor_role"] == "user"}
-    if len(events) < (1 if singletons or allow_one else 2):
+    if len(events) < (1 if singletons or incomplete is not None else 2):
         return {}, False
     indexed = conn.execute(
         "SELECT event_id,event_revision,experience FROM memory_message_cues "
         "WHERE tenant_id=%s AND owner_id=%s AND brain_id=%s AND experience IS NOT NULL "
         "AND event_id=ANY(%s::text[])", (*params, sorted(events))).fetchall()
-    if len(indexed) < (1 if singletons or allow_one else 2):
+    if len(indexed) < (1 if singletons or incomplete is not None else 2):
         return {}, False
     groups = defaultdict(list)
     for row in indexed:
@@ -393,9 +432,12 @@ def groups_for_read(service, conn, principal, brain, rows, note_overrides, *, si
     from .experience_comparisons import MAX_PURPOSES
 
     compare = not singletons and 2 <= len(groups) <= MAX_PURPOSES and service.embedding_provider is not None
-    candidates = [key for key, group in groups.items()
-                  if singletons or compare or len(group) > 1 or group[0]["experience"].get("review_pair")]
-    if not candidates:
+    candidates = {key for key, group in groups.items()
+                  if singletons or compare or len(group) > 1 or group[0]["experience"].get("review_pair")}
+    targeted = set(candidates)
+    if incomplete is not None:
+        targeted.update(key for key, group in groups.items() if not group[0]["experience"].get("automatic"))
+    if not targeted:
         return {}, False
     # A partial group could omit a stop or switch. One indexed lookup per purpose
     # suffices, even if a popular purpose has thousands of older reports.
@@ -403,7 +445,16 @@ def groups_for_read(service, conn, principal, brain, rows, note_overrides, *, si
         "SELECT key FROM unnest(%s::text[]) AS g(key) WHERE EXISTS ("
         "SELECT 1 FROM memory_message_cues c WHERE c.tenant_id=%s AND c.owner_id=%s AND c.brain_id=%s "
         "AND c.experience IS NOT NULL AND c.experience->>'group'=g.key AND NOT (c.event_id=ANY(%s::text[])))",
-        (candidates, *params, sorted(events)))}
+        (sorted(targeted), *params, sorted(events)))}
+    if incomplete is not None:
+        for key in missing:
+            group = groups[key]
+            if (len(group) < MAX_HISTORY_REPORTS and
+                    all(not (r["experience"].get("automatic") or r["experience"].get("review_pair")) for r in group)):
+                incomplete.append((max(events[r["event_id"]]["sequence"] for r in group), key))
+    candidates.difference_update(missing)
+    if not candidates:
+        return {}, False
     blocked = overruled_messages(service, conn, principal, brain, events, note_overrides=note_overrides)
     blocked.update(_protected(conn, params, events))
     boundaries = _boundary_view(_state(service, conn, principal, brain["id"]))
@@ -411,9 +462,9 @@ def groups_for_read(service, conn, principal, brain, rows, note_overrides, *, si
     if mentions is None:
         return {}, False
     result = {}
-    for key in candidates:
+    for key in sorted(candidates):
         ids = {r["event_id"] for r in groups[key]}
-        if key in missing or ids & blocked:
+        if ids & blocked:
             continue
         reports = []
         for row in groups[key]:
@@ -423,10 +474,17 @@ def groups_for_read(service, conn, principal, brain, rows, note_overrides, *, si
                 break
             text = event["observed"]["content"]["text"]
             quotes = {name: text[slice(*fields[name])] for name in FIELDS}
+            expected = {k: fields[k] for k in FIELDS}
+            if "quoted_action_end" in fields:
+                end = fields["quoted_action_end"]
+                if type(end) is not int or not fields["action"][1] < end <= len(text):
+                    break
+                quotes["action"] = text[fields["action"][0]:end]
+                expected["quoted_action_end"] = end
             spans = _evidence(event, boundaries, {**quotes, "mode": fields["mode"]})
             if fields.get("automatic") and report(text) != {**quotes, "mode": fields["mode"]}:
                 break
-            if _key(event, quotes["purpose"]) != key or spans != {k: fields[k] for k in FIELDS}:
+            if _key(event, quotes["purpose"]) != key or spans != expected:
                 break
             reports.append((event, fields, quotes["value"]))
         else:
@@ -436,6 +494,50 @@ def groups_for_read(service, conn, principal, brain, rows, note_overrides, *, si
                 continue
             result[key] = _scope(event), purpose, reports
     return result, compare and len(result) == len(groups)
+
+
+def _original(event):
+    observed = event["observed"]
+    original = {key: event[key] for key in ("event_id", "revision", "sequence")}
+    original.update(text=observed["content"]["text"], actor_role="user",
+                    conversation_id=event["scope"]["conversation_id"], recorded_at=event["system_time"]["recorded_at"])
+    if observed.get("workspace_ref"):
+        original["workspaces"] = [observed["workspace_ref"]]
+    return original
+
+
+def history_for_read(service, conn, principal, brain, incomplete, selected, remaining):
+    """Fill one already matched task, with no transitive expansion or incomplete projection."""
+    if not incomplete:
+        return None
+    _, key = max(incomplete)
+    params = service._params(principal, brain["id"])
+    # Fetch at most one sentinel beyond the cap from the existing purpose index.
+    # A popular task cannot force a scan of its entire history or a partial answer.
+    rows = conn.execute(
+        "SELECT e.document FROM memory_message_cues c JOIN memory_events e "
+        "ON (e.tenant_id,e.owner_id,e.brain_id,e.id,e.revision)="
+        "(c.tenant_id,c.owner_id,c.brain_id,c.event_id,c.event_revision) "
+        "WHERE c.tenant_id=%s AND c.owner_id=%s AND c.brain_id=%s "
+        "AND c.experience IS NOT NULL AND c.experience->>'group'=%s "
+        "AND e.is_current AND NOT e.deleted AND NOT e.suppressed AND NOT e.retired "
+        "AND e.document IS NOT NULL LIMIT %s", (*params, key, MAX_HISTORY_REPORTS + 1)).fetchall()
+    direct = {r["document"]["event_id"] for r in selected}
+    extra = [r for r in rows if r["document"]["event_id"] not in direct]
+    if len(rows) > MAX_HISTORY_REPORTS or not 0 < len(extra) <= remaining:
+        return None
+    verified, _ = groups_for_read(service, conn, principal, brain, [*selected, *extra], None, singletons=True)
+    if key not in verified:
+        return None
+    reports = verified[key][2]
+    if (len(reports) != len(rows) or any(f.get("automatic") or f.get("review_pair") for _, f, _ in reports)
+            or not any(f["mode"] in ("switch", "stop") for _, f, _ in reports)):
+        return None
+    history = _history(reports)
+    if history:
+        return {"history": history, "originals": [_original(event) for event, _, _ in
+                sorted(reports, key=lambda item: item[0]["sequence"]) if event["event_id"] not in direct]}
+    return None
 
 
 def partner_for_read(service, conn, principal, brain, groups, selected):
@@ -477,14 +579,8 @@ def partner_for_read(service, conn, principal, brain, groups, selected):
         history = _history(ordered)
         if not history or history["state"] not in ("changed", "stopped"):
             continue
-        observed = other["observed"]
-        original = {key: other[key] for key in ("event_id", "revision", "sequence")}
-        original.update(text=observed["content"]["text"], actor_role="user",
-                        conversation_id=other["scope"]["conversation_id"], recorded_at=other["system_time"]["recorded_at"])
-        if observed.get("workspace_ref"):
-            original["workspaces"] = [observed["workspace_ref"]]
-        return {"original": original, "comparison": {"possible_state": history["state"],
-                                                     "sources": history["sources"], "reviewed_by_host": True}}
+        return {"original": _original(other), "comparison": {"possible_state": history["state"],
+                "sources": history["sources"], "reviewed_by_host": True}}
     return None
 
 

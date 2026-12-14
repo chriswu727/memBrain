@@ -1648,10 +1648,14 @@ class MemoryService:
 
                 expand = bool(experience_context and event_ids and "user" in roles and len(rows) < limit
                               and exclude_conversation is None and before_sequence is None and conversation_id is None)
+                incomplete = [] if expand else None
                 reports = experience_index.groups_for_read(self, conn, principal, brain, rows, overruled,
-                                                           allow_one=expand)
+                                                           incomplete=incomplete)
                 if expand:
                     partner = experience_index.partner_for_read(self, conn, principal, brain, reports[0], rows)
+                    if partner is None:
+                        partner = experience_index.history_for_read(
+                            self, conn, principal, brain, incomplete, rows, limit - len(rows))
             if erasure:
                 from .erasure import erased_with
 
@@ -1701,9 +1705,12 @@ class MemoryService:
                   "next_before_sequence": items[-1]["sequence"] if items and not complete else None}
         if reports and complete:
             result.update(experience_index.describe(reports, self.embedding_provider))
-            if partner and (size := len(partner["original"]["text"])) <= min(max_characters - used, max_item_characters):
-                result["experience_context"] = partner
-                result["characters"] += size
+            if partner:
+                originals = partner["originals"] if "originals" in partner else [partner["original"]]
+                sizes = [len(item["text"]) for item in originals]
+                if max(sizes) <= max_item_characters and sum(sizes) <= max_characters - used:
+                    result["experience_context"] = partner
+                    result["characters"] += sum(sizes)
         if erasure:
             result["erasure_snapshot"] = {"expected_scope_generation": brain["scope_generation"],
                                           "expected_durable_sequence": brain["durable_sequence"]}

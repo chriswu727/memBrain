@@ -1,0 +1,34 @@
+[
+  [
+    ["我现在做每日库存快照都用 DuckDB，昨晚刚把退货区漏掉的三排货架补进去。","做每日库存快照","用","DuckDB","use","三排货架"],
+    ["我们把仓库的报表都迁到了线上，我做每日库存快照也跟着改用 BigQuery 了。第一天的账单才两毛钱。","做每日库存快照","改用","BigQuery","switch","两毛钱"],
+    ["周六机房换电，我做每日库存快照临时用了一次 SQLite，数据是从值班员的移动硬盘里拷的。","做每日库存快照","临时用","SQLite","exception","移动硬盘"],
+    ["财务收回了项目额度，我做每日库存快照已经停用 BigQuery 了。今天交班前还得撤掉凌晨两点的定时任务。","做每日库存快照","停用","BigQuery","stop","凌晨两点"],
+    ["我又开始用 DuckDB 做每日库存快照了。今天对账才发现，蓝色周转箱在两个库房各算了一遍。","做每日库存快照","用","DuckDB","use","蓝色周转箱"],
+    ["这个月盘点顺利，我每天还是用 DuckDB 做每日库存快照，连冷库那批贴错标签的黄油也对上了。","做每日库存快照","用","DuckDB","use","黄油"]
+  ],
+  [
+    ["I used ground flaxseed to bind the chickpea patties for our first market lunch. I sold the last one to the florist next door.","bind the chickpea patties","used","ground flaxseed","use","florist next door"],
+    ["I switched to beaten egg to bind the chickpea patties after a batch fell apart on the griddle. The new ones held up all the way to the picnic tables.","bind the chickpea patties","switched to","beaten egg","switch","picnic tables"],
+    ["For the school fair alone, I tried mashed potato to bind the chickpea patties. My niece helped shape them with a green ice cream scoop.","bind the chickpea patties","tried","mashed potato","exception","green ice cream scoop"],
+    ["I stopped using beaten egg to bind the chickpea patties when I made the whole lunch menu vegan. I finally got around to repainting the sandwich board too.","bind the chickpea patties","stopped using","beaten egg","stop","sandwich board"],
+    ["I used ground flaxseed again to bind the chickpea patties for the rowing club order. We packed sixty lunches before nine.","bind the chickpea patties","used","ground flaxseed","use","rowing club"],
+    ["I used ground flaxseed to bind the chickpea patties this morning, same as I've been doing for weeks. The big change was serving them with pickled fennel.","bind the chickpea patties","used","ground flaxseed","use","pickled fennel"]
+  ],
+  [
+    ["我最近画街景速写都用针管笔。昨天在桥下坐了半天，画的是一家修表铺。","画街景速写","用","针管笔","use","修表铺"],
+    ["我画街景速写改用钢笔了，线条粗细好控制些。上周画老邮局门口那对石狮子的时候，墨水蹭了一袖子。","画街景速写","改用","钢笔","switch","石狮子"],
+    ["那天去夜市画街景速写，我破例试了回炭笔，烤栗子摊上方那团烟倒是画得挺像。","画街景速写","破例试了回","炭笔","exception","烤栗子摊"],
+    ["笔帽又裂了，我画街景速写已经不用钢笔了。上次漏出来的墨到现在还留在帆布包底。","画街景速写","不用","钢笔","stop","帆布包底"],
+    ["这阵子我又用针管笔画街景速写了。周三碰巧赶上人家给旧电影院换招牌，画到一半就少了两个字。","画街景速写","用","针管笔","use","旧电影院"],
+    ["今天我用自动铅笔画街景速写，在菜场对面的台阶上把一整排遮阳棚画完了。","画街景速写","用","自动铅笔","use","遮阳棚"]
+  ],
+  [
+    ["I use Komoot to plan my bike routes. Last weekend I found a quiet way out to the old cider mill without having to cross the highway.","plan my bike routes","use","Komoot","use","cider mill"],
+    ["I switched to Ride with GPS to plan my bike routes when I joined the Sunday group. We meet at the bakery with the yellow awning.","plan my bike routes","switched to","Ride with GPS","switch","yellow awning"],
+    ["I borrowed a tablet at the hostel and went with Google Maps to plan my bike routes just for that one weekend on the island. I nearly missed the last ferry back.","plan my bike routes","went with","Google Maps","exception","last ferry"],
+    ["I no longer use Ride with GPS to plan my bike routes. I saved all my old loops on a little red thumb drive before closing my account.","plan my bike routes","no longer use","Ride with GPS","stop","red thumb drive"],
+    ["These days I use cycle.travel to plan my bike routes. It found a stretch of towpath behind the pottery studio that I'd ridden past for years.","plan my bike routes","use","cycle.travel","use","pottery studio"],
+    ["I still use cycle.travel to plan my bike routes, even for short trips. Yesterday I worked a stop at the plum orchard into my ride home.","plan my bike routes","use","cycle.travel","use","plum orchard"]
+  ]
+]

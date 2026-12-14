@@ -266,7 +266,7 @@ class MemoryClient:
         With ``experiences``, selected events or complete session handoffs of at most 100 user messages may include tentative
         ``experience_histories`` over complete indexed reports. Separate ``experience_comparisons``
         are conditional on two differently phrased purposes referring to the same activity.
-        Opt into ``experience_context`` to complete one reviewed change alongside selected originals."""
+        Opt into ``experience_context`` to complete a reviewed pair or a bounded history alongside selected originals."""
         brain = self._scope(brain_id=brain_id)["brain_ref"]
         params = [("role", role) for role in roles] + [
             ("max_characters", max_characters), ("max_item_characters", max_item_characters), ("limit", limit)]

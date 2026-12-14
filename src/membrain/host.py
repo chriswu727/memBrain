@@ -155,6 +155,8 @@ EXPERIENCE_INSTRUCTIONS = (
     ' You interpret memory. Also cue first-person use, even once. Read the WHOLE message before judging any '
     'activity. When the same task recurs, reuse one specific search cue across its reports, including switches '
     'and stops. Add a natural alternate wording if useful. Keep different tasks separate. '
+    'For an ongoing task, annotate each clear report, including temporary exceptions. Use the same precise '
+    'purpose quote when present verbatim. Never invent a matching phrase or drop a qualifier that changes the task. '
     'Check for retractions, fiction, quotations and competing actions first. Reject these even if a candidate '
     'looks right. For review, decide independently what the user actually did, why and with what. Only if '
     'every candidate field agrees, add "experience": "confirm" to that cue entry. For other clear reports '
@@ -2628,8 +2630,13 @@ def recall_context(client, query: str, *, current_conversation: str | None = Non
     interpret = (handoff or (deliberate and notes)) and not include_speech
     try:
         expand = interpret and isinstance(client, MemoryClient)
+        count = len(sources)
+        if expand:
+            from .experience_index import MAX_HISTORY_REPORTS
+
+            count += MAX_HISTORY_REPORTS - 1
         found = client.timeline(roles=("user", "assistant"), event_ids=[event_id for event_id, _ in sources],
-                                max_characters=200_000, max_item_characters=20_000, limit=len(sources) + int(expand),
+                                max_characters=200_000, max_item_characters=20_000, limit=count,
                                 **({"experiences": True, "experience_context": True} if expand else {}))
     except Exception:
         _trace(client, [])  # The fallback lines are statements, not records the map can point to.
@@ -2748,25 +2755,20 @@ def recall_context(client, query: str, *, current_conversation: str | None = Non
     if witnesses:
         spare = limit - used + len(header) - len(final_header)
         notice, lines = experience_render.annotate(histories, ordered, witnesses, spare)
-        # Never displace a direct hit or its annotation. The additional original, both
-        # markers and the conditional reading must fit as a unit, or none are shown.
+        # Never displace a direct hit. The extra originals, markers and
+        # tentative reading must fit as a unit, or none are shown.
         if not notice and isinstance(partner, dict):
-            other = partner.get("original")
-            change = partner.get("comparison")
-            event = other.get("event_id") if isinstance(other, dict) else None
-            refs = change.get("sources") if isinstance(change, dict) else None
-            if (isinstance(event, str) and event and event not in messages and event not in selected
-                    and isinstance(text := other.get("text"), str)
-                    and isinstance(refs, list) and len(refs) == 2
-                    and all(isinstance(ref, dict) and not ref.get("automatic") for ref in refs)
-                    and any(ref.get("event_id") == event for ref in refs)
-                    and change.get("reviewed_by_host") is True and change.get("possible_state") in ("changed", "stopped")
-                    and visible(other) and not mark(other, workspace) and neutralize(text) == text
-                    and experience_render.witness(other, other, None)):
-                line = f"- [{local_date(other['recorded_at']) or 'undated'} · user said] {text}"
-                extended = sorted([*ordered, (other, line, "")], key=by_time)
-                notice, additions = experience_render.annotate(
-                    [change], extended, {**witnesses, event: other}, spare - len(line) - 1)
+            def allowed(item):
+                return visible(item) and not mark(item, workspace) and neutralize(item["text"]) == item["text"]
+
+            supplement = experience_render.supplement(partner, witnesses, messages.keys() | selected.keys(), allowed)
+            if supplement:
+                change, complete, originals = supplement
+                extra_lines = [(item, f"- [{local_date(item['recorded_at']) or 'undated'} · user said] {item['text']}", "")
+                               for item in originals]
+                extended = sorted([*ordered, *extra_lines], key=by_time)
+                cost = sum(len(line) + 1 for _, line, _ in extra_lines)
+                notice, additions = experience_render.annotate([change], extended, complete, spare - cost)
                 if notice:
                     ordered, lines = extended, additions
         if notice:

@@ -1,0 +1,34 @@
+[
+  [
+    ["For the airport kiosk launch, I exported my weekly sales digest as a PDF.", "weekly sales digest", "exported", "PDF", "use", "airport kiosk"],
+    ["As of the spring clearance, I switched my weekly sales digest to HTML.", "weekly sales digest", "switched", "HTML", "switch", "spring clearance"],
+    ["I exported my weekly sales digest as a spreadsheet just for the alumni fundraiser.", "weekly sales digest", "exported", "spreadsheet", "exception", "alumni fundraiser"],
+    ["After the pier festival I dropped HTML for my weekly sales digest.", "weekly sales digest", "dropped", "HTML", "stop", "pier festival"],
+    ["For the bicycle shop review, I exported my weekly sales digest as a PDF again.", "weekly sales digest", "exported", "PDF", "use", "bicycle shop"],
+    ["In a new session I exported my weekly sales digest as a PDF for the coffee roasters.", "weekly sales digest", "exported", "PDF", "use", "coffee roasters"]
+  ],
+  [
+    ["我给古城墙那集的播客配音用了温柔女声。", "播客配音", "用了", "温柔女声", "use", "古城墙"],
+    ["从茶马古道那期起，播客配音改用低沉男声。", "播客配音", "改用", "低沉男声", "switch", "茶马古道"],
+    ["就恐龙化石那一集，播客配音破例用了童声。", "播客配音", "用了", "童声", "exception", "恐龙化石"],
+    ["海岛灯塔这期之后，播客配音停用了低沉男声。", "播客配音", "停用了", "低沉男声", "stop", "海岛灯塔"],
+    ["青花瓷那集的播客配音，我又用了温柔女声。", "播客配音", "用了", "温柔女声", "use", "青花瓷"],
+    ["在新会话里，我给冰川湖那期的播客配音也用了温柔女声。", "播客配音", "用了", "温柔女声", "use", "冰川湖"]
+  ],
+  [
+    ["I sent release alerts via Slack for the cart redesign.", "release alerts", "sent", "Slack", "use", "cart redesign"],
+    ["For the loyalty rollout I switched release alerts to email.", "release alerts", "switched", "email", "switch", "loyalty rollout"],
+    ["I sent release alerts by SMS for the sandbox reset only.", "release alerts", "sent", "SMS", "exception", "sandbox reset"],
+    ["After the calendar patch, I discontinued email for release alerts.", "release alerts", "discontinued", "email", "stop", "calendar patch"],
+    ["For the barcode update I sent release alerts through Slack again.", "release alerts", "sent", "Slack", "use", "barcode update"],
+    ["In another session I sent release alerts via Teams for the map refresh.", "release alerts", "sent", "Teams", "use", "map refresh"]
+  ],
+  [
+    ["端午礼盒那套商品主图，我用了米白背景。", "商品主图", "用了", "米白背景", "use", "端午礼盒"],
+    ["从羊毛围巾那批起，商品主图改用浅灰背景。", "商品主图", "改用", "浅灰背景", "switch", "羊毛围巾"],
+    ["只有竹编果篮那套商品主图破例用了墨绿背景。", "商品主图", "用了", "墨绿背景", "exception", "竹编果篮"],
+    ["保温杯那批之后，我在商品主图里停用了浅灰背景。", "商品主图", "停用了", "浅灰背景", "stop", "保温杯"],
+    ["我给手工香皂的商品主图用了淡蓝背景。", "商品主图", "用了", "淡蓝背景", "use", "手工香皂"],
+    ["另一个会话里，儿童雨靴那套商品主图我也用了淡蓝背景。", "商品主图", "用了", "淡蓝背景", "use", "儿童雨靴"]
+  ]
+]
