@@ -13,9 +13,6 @@ MAX_PURPOSES = 8
 # Operating points for this specific query encoder. Cosine is not a probability.
 MIN_WORD_SCORE = 0.895
 MIN_HAN_SCORE = 0.915
-# Normalized logistic slopes fitted on synthetic activity pairs in evaluations/activity-evidence.
-_ALIGNMENT_WEIGHTS = (1.0, -3.129421, -0.792327, -0.719681, -0.442263)
-MIN_ALIGNMENT = .65
 
 
 def _threshold(left, right):
@@ -66,37 +63,6 @@ def _similarity(vectors, a, b):
     return 1 - dist(vectors[a], vectors[b]) ** 2 / 2
 
 
-def _parts(text):
-    return text.split() if text.isascii() else list(text)
-
-
-def _alignment(left, right, vectors, terms):
-    """Symmetric features. High whole-purpose similarity alone can reflect parallel wording."""
-    import numpy as np
-
-    x, y = (np.asarray(vectors[t]) for t in (left, right))
-    u, v = (np.asarray([terms[w] for w in _parts(t)]) for t in (left, right))
-    # A component that fits its own purpose better than the other can indicate a changed argument.
-    gap = (x - y) @ (u.mean(0) - v.mean(0)) / 2
-    similarity = np.clip((u @ v.T - .88) / .12, 0., 1.)
-    i, j = np.indices(similarity.shape)
-    distance = np.abs((i + .5) / len(u) - (j + .5) / len(v))
-    # Discount continuous runs of shared wording and both loose and close positional alignment.
-    size = len(u) + len(v)
-    loose, close = ((similarity**2 * np.exp(-rate * distance)).sum() / size for rate in (4, 40))
-    runs = (similarity[1:, 1:] * similarity[:-1, :-1]).sum() / size
-    return np.array([x @ y, gap, loose, runs, close])
-
-
-def _query(provider, texts):
-    from .vector_jobs import _validate_result
-
-    request = EmbeddingRequest(tuple(texts), purpose="query")
-    result = provider(request)
-    _validate_result(provider, request, result)
-    return dict(zip(texts, result.vectors, strict=True))
-
-
 def pairs(provider, groups):
     """Return only isolated pairs. Multiple possible matches leave the evidence separate."""
     if not provider or not 2 <= len(groups) <= MAX_PURPOSES:
@@ -109,27 +75,20 @@ def pairs(provider, groups):
             options.append((a, b, left, right, threshold))
     if not options:
         return []
-    from . import activity_semantics
     from .local_embeddings import LocalEmbeddingProvider
+    from .vector_jobs import _validate_result
 
     if not isinstance(provider, LocalEmbeddingProvider):
         return []
     texts = sorted({text for _, _, left, right, _ in options for text in (left, right)})
+    request = EmbeddingRequest(tuple(texts), purpose="query")
     try:
-        vectors = _query(provider, texts)
+        result = provider(request)
+        _validate_result(provider, request, result)
+        vectors = dict(zip(texts, result.vectors, strict=True))
         matches = [(a, b) for a, b, left, right, threshold in options
                    if _similarity(vectors, left, right) >= threshold]
-        counts = Counter(key for pair in matches for key in pair)
-        isolated = [(a, b) for a, b in matches if counts[a] == counts[b] == 1]
-        # A veto cannot turn an ambiguous triangle into an accepted pair.
-        if not isolated or not activity_semantics.enabled(provider):
-            return isolated
-        parts = [_parts(groups[key][1]) for pair in isolated for key in pair]
-        terms = sorted({word for part in parts for word in part})
-        if len(terms) > 64 or any(len(part) > 32 for part in parts):
-            return []
-        components = _query(provider, terms)
-        return [(a, b) for a, b in isolated
-                if _alignment(groups[a][1], groups[b][1], vectors, components) @ _ALIGNMENT_WEIGHTS >= MIN_ALIGNMENT]
     except Exception:
         return []  # The original messages and literal histories are still available.
+    counts = Counter(key for pair in matches for key in pair)
+    return [(a, b) for a, b in matches if counts[a] == counts[b] == 1]

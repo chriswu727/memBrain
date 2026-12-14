@@ -116,6 +116,8 @@ def fit(provider):
 
 
 def main():
+    if decoder.VERSION != 2:
+        raise SystemExit("Use the matching v2 checkout or train the current reader with activity-evidence/train.py.")
     model = local_embeddings.installed(Path.home() / ".cache/membrain/eval-embedding-model")
     with local_embeddings.LocalEmbeddingProvider(model) as provider:
         token, validity, actual = fit(provider)
