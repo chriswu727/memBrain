@@ -1,0 +1,242 @@
+[
+  {
+    "id": "vz01",
+    "text": "我昨天仰仗激光测距仪测出了礼堂的层高。",
+    "report": {
+      "action": "仰仗",
+      "purpose": "测出了礼堂的层高",
+      "value": "激光测距仪",
+      "mode": "use"
+    }
+  },
+  {
+    "id": "vz02",
+    "text": "我今早操作数码显微镜检查了三片叶子的气孔。",
+    "report": {
+      "action": "操作",
+      "purpose": "检查了三片叶子的气孔",
+      "value": "数码显微镜",
+      "mode": "use"
+    }
+  },
+  {
+    "id": "vz03",
+    "text": "我刚才操纵水下机器人拍下了桥墩底部的裂纹。",
+    "report": {
+      "action": "操纵",
+      "purpose": "拍下了桥墩底部的裂纹",
+      "value": "水下机器人",
+      "mode": "use"
+    }
+  },
+  {
+    "id": "vz04",
+    "text": "我抡起木槌敲紧了松动的榫头。",
+    "report": {
+      "action": "抡起",
+      "purpose": "敲紧了松动的榫头",
+      "value": "木槌",
+      "mode": "use"
+    }
+  },
+  {
+    "id": "vz05",
+    "text": "我昨晚架起天文望远镜观测了木星的条纹。",
+    "report": {
+      "action": "架起",
+      "purpose": "观测了木星的条纹",
+      "value": "天文望远镜",
+      "mode": "use"
+    }
+  },
+  {
+    "id": "vz06",
+    "text": "我清晨开动扫雪机清理了院里的积雪。",
+    "report": {
+      "action": "开动",
+      "purpose": "清理了院里的积雪",
+      "value": "扫雪机",
+      "mode": "use"
+    }
+  },
+  {
+    "id": "vz07",
+    "text": "我转动手摇绞盘吊起了码头上的货箱。",
+    "report": {
+      "action": "转动",
+      "purpose": "吊起了码头上的货箱",
+      "value": "手摇绞盘",
+      "mode": "use"
+    }
+  },
+  {
+    "id": "vz08",
+    "text": "我昨晚弹奏电钢琴录完了片尾曲的伴奏。",
+    "report": {
+      "action": "弹奏",
+      "purpose": "录完了片尾曲的伴奏",
+      "value": "电钢琴",
+      "mode": "use"
+    }
+  },
+  {
+    "id": "vz09",
+    "text": "我为剪辑婚礼短片，已经从剪映切换到了达芬奇。",
+    "report": {
+      "action": "切换到了",
+      "purpose": "剪辑婚礼短片",
+      "value": "达芬奇",
+      "mode": "switch"
+    }
+  },
+  {
+    "id": "vz10",
+    "text": "我整理读书笔记的工具已由印象笔记换作了思源笔记。",
+    "report": {
+      "action": "换作了",
+      "purpose": "整理读书笔记",
+      "value": "思源笔记",
+      "mode": "switch"
+    }
+  },
+  {
+    "id": "vz11",
+    "text": "我写技术文档时，早就从语雀转投了飞书文档。",
+    "report": {
+      "action": "转投了",
+      "purpose": "写技术文档",
+      "value": "飞书文档",
+      "mode": "switch"
+    }
+  },
+  {
+    "id": "vz12",
+    "text": "我为托管项目代码，上周从码云迁移到了GitHub。",
+    "report": {
+      "action": "迁移到了",
+      "purpose": "托管项目代码",
+      "value": "GitHub",
+      "mode": "switch"
+    }
+  },
+  {
+    "id": "vz13",
+    "text": "我测量水温的工具已经由玻璃温度计升级为电子温度计。",
+    "report": {
+      "action": "升级为",
+      "purpose": "测量水温",
+      "value": "电子温度计",
+      "mode": "switch"
+    }
+  },
+  {
+    "id": "vz14",
+    "text": "我以前开轿车送菜，这周起改开小货车了。",
+    "report": {
+      "action": "改开",
+      "purpose": "送菜",
+      "value": "小货车",
+      "mode": "switch"
+    }
+  },
+  {
+    "id": "vz15",
+    "text": "我过去弹吉他给合唱团伴奏，上个月起改弹钢琴了。",
+    "report": {
+      "action": "改弹",
+      "purpose": "给合唱团伴奏",
+      "value": "钢琴",
+      "mode": "switch"
+    }
+  },
+  {
+    "id": "vz16",
+    "text": "我拍摄野鸟的设备已经从单反相机换到了微单相机。",
+    "report": {
+      "action": "换到了",
+      "purpose": "拍摄野鸟",
+      "value": "微单相机",
+      "mode": "switch"
+    }
+  },
+  {
+    "id": "vz17",
+    "text": "我已经彻底停掉了原先同步照片的云盘服务。",
+    "report": {
+      "action": "停掉了",
+      "purpose": "同步照片",
+      "value": "云盘服务",
+      "mode": "stop"
+    }
+  },
+  {
+    "id": "vz18",
+    "text": "我上周卸载了以前剪辑视频的快影。",
+    "report": {
+      "action": "卸载了",
+      "purpose": "剪辑视频",
+      "value": "快影",
+      "mode": "stop"
+    }
+  },
+  {
+    "id": "vz19",
+    "text": "我上个月封存了那台专门扫描底片的扫描仪。",
+    "report": {
+      "action": "封存了",
+      "purpose": "扫描底片",
+      "value": "扫描仪",
+      "mode": "stop"
+    }
+  },
+  {
+    "id": "vz20",
+    "text": "我在统计工时这件事上，早已彻底摒弃了纸质表格。",
+    "report": {
+      "action": "摒弃了",
+      "purpose": "统计工时",
+      "value": "纸质表格",
+      "mode": "stop"
+    }
+  },
+  {
+    "id": "vz21",
+    "text": "我从去年起就没再碰过那台缝补衣服的缝纫机。",
+    "report": {
+      "action": "没再碰过",
+      "purpose": "缝补衣服",
+      "value": "缝纫机",
+      "mode": "stop"
+    }
+  },
+  {
+    "id": "vz22",
+    "text": "我从十月起就没再打开过那款记录跑步里程的悦跑圈。",
+    "report": {
+      "action": "没再打开过",
+      "purpose": "记录跑步里程",
+      "value": "悦跑圈",
+      "mode": "stop"
+    }
+  },
+  {
+    "id": "vz23",
+    "text": "我已经永久关停了原先推送天气预报的聊天机器人。",
+    "report": {
+      "action": "关停了",
+      "purpose": "推送天气预报",
+      "value": "聊天机器人",
+      "mode": "stop"
+    }
+  },
+  {
+    "id": "vz24",
+    "text": "我从上月起就不再操作那台切割布料的旧裁床了。",
+    "report": {
+      "action": "不再操作",
+      "purpose": "切割布料",
+      "value": "旧裁床",
+      "mode": "stop"
+    }
+  }
+]

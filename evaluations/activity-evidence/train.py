@@ -117,13 +117,18 @@ def fit(provider):
 
 
 def main():
+    package = HERE.parents[1] / "src/membrain"
+    if Path(reader.__file__).resolve().parent != package or reader.VERSION != 3:
+        raise SystemExit("Training requires this checkout's version 3 reader.")
+    out = package / "resources/activity-readout.json"
+    if out.resolve() != out:
+        raise SystemExit("Refusing a redirected weights path.")
     model = local_embeddings.installed(Path.home() / ".cache/membrain/eval-embedding-model")
     with local_embeddings.LocalEmbeddingProvider(model) as provider:
         token, validity, actual = fit(provider)
     payload = {"version": reader.VERSION, "encoder": local_embeddings.SPACE.model_version, "labels": reader.LABELS,
                "tokens": [t.tolist() for t in token], "report": validity.ravel().round(6).tolist(),
                "action": actual.ravel().round(6).tolist()}
-    out = Path(reader.__file__).parent / "resources/activity-readout.json"
     out.write_text(json.dumps(payload, separators=(",", ":")) + "\n")
 
 

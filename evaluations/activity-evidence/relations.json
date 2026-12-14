@@ -1,0 +1,362 @@
+[
+  {
+    "id": "r01",
+    "purpose": "revoke a trading permit",
+    "same": "withdraw authorization to trade",
+    "other": "grant a trading permit"
+  },
+  {
+    "id": "r02",
+    "purpose": "estimate the stellar mass",
+    "same": "approximate the mass of the star",
+    "other": "estimate the stellar radius"
+  },
+  {
+    "id": "r03",
+    "purpose": "tighten credit requirements",
+    "same": "make lending criteria stricter",
+    "other": "relax credit requirements"
+  },
+  {
+    "id": "r04",
+    "purpose": "widen the garden path",
+    "same": "make the garden path broader",
+    "other": "narrow the garden path"
+  },
+  {
+    "id": "r05",
+    "purpose": "translate French text into Danish",
+    "same": "render French text in Danish",
+    "other": "translate Danish text into French"
+  },
+  {
+    "id": "r06",
+    "purpose": "lower a skirt hem",
+    "same": "let down the hem of a skirt",
+    "other": "raise a skirt hem"
+  },
+  {
+    "id": "r07",
+    "purpose": "thaw the soup",
+    "same": "defrost the soup",
+    "other": "freeze the soup"
+  },
+  {
+    "id": "r08",
+    "purpose": "teach a child to swim",
+    "same": "give a child swimming lessons",
+    "other": "teach an adult to swim"
+  },
+  {
+    "id": "r09",
+    "purpose": "count nesting pairs of puffins",
+    "same": "tally puffin pairs on nests",
+    "other": "count nesting pairs of gulls"
+  },
+  {
+    "id": "r10",
+    "purpose": "increase soil acidity",
+    "same": "lower soil pH",
+    "other": "reduce soil acidity"
+  },
+  {
+    "id": "r11",
+    "purpose": "sort invoices by due date",
+    "same": "order bills by payment deadline",
+    "other": "sort invoices by issue date"
+  },
+  {
+    "id": "r12",
+    "purpose": "increase the font size",
+    "same": "make the lettering larger",
+    "other": "decrease the font size"
+  },
+  {
+    "id": "r13",
+    "purpose": "lower the nursery temperature",
+    "same": "cool the nursery",
+    "other": "raise the nursery temperature"
+  },
+  {
+    "id": "r14",
+    "purpose": "date the volcanic ash",
+    "same": "determine the age of the volcanic ash",
+    "other": "date the lava flow"
+  },
+  {
+    "id": "r15",
+    "purpose": "open a joint bank account",
+    "same": "set up a shared bank account",
+    "other": "close a joint bank account"
+  },
+  {
+    "id": "r16",
+    "purpose": "map coastal retreat",
+    "same": "chart the receding shoreline",
+    "other": "map coastal flooding"
+  },
+  {
+    "id": "r17",
+    "purpose": "assign copyright to the publisher",
+    "same": "transfer copyright to the publishing house",
+    "other": "assign copyright to the illustrator"
+  },
+  {
+    "id": "r18",
+    "purpose": "darken the bedroom",
+    "same": "make the bedroom dimmer",
+    "other": "brighten the bedroom"
+  },
+  {
+    "id": "r19",
+    "purpose": "decrease the musical tempo",
+    "same": "slow the pace of the music",
+    "other": "increase the musical tempo"
+  },
+  {
+    "id": "r20",
+    "purpose": "mail family photos to a cousin",
+    "same": "post family pictures to a cousin",
+    "other": "mail family photos to a sibling"
+  },
+  {
+    "id": "r21",
+    "purpose": "deepen the shipping channel",
+    "same": "increase the depth of the shipping channel",
+    "other": "make the shipping channel shallower"
+  },
+  {
+    "id": "r22",
+    "purpose": "reserve a table for four",
+    "same": "book a table for four diners",
+    "other": "reserve a table for six"
+  },
+  {
+    "id": "r23",
+    "purpose": "measure the salinity of groundwater",
+    "same": "quantify salt concentration in groundwater",
+    "other": "measure the salinity of seawater"
+  },
+  {
+    "id": "r24",
+    "purpose": "exchange dollars for euros",
+    "same": "buy euros with dollars",
+    "other": "exchange euros for dollars"
+  },
+  {
+    "id": "r25",
+    "purpose": "increase the monthly rent",
+    "same": "raise the rent per month",
+    "other": "reduce the monthly rent"
+  },
+  {
+    "id": "r26",
+    "purpose": "reduce cabin pressure",
+    "same": "lower the pressure inside the cabin",
+    "other": "increase cabin pressure"
+  },
+  {
+    "id": "r27",
+    "purpose": "move dinner to an earlier time",
+    "same": "bring dinner forward",
+    "other": "move dinner to a later time"
+  },
+  {
+    "id": "r28",
+    "purpose": "remove wax from linen",
+    "same": "get wax out of linen",
+    "other": "remove wax from wool"
+  },
+  {
+    "id": "r29",
+    "purpose": "remove seeds from grapes",
+    "same": "deseed grapes",
+    "other": "remove seeds from peppers"
+  },
+  {
+    "id": "r30",
+    "purpose": "graft peach onto plum",
+    "same": "use plum rootstock for peach grafts",
+    "other": "graft apricot onto plum"
+  },
+  {
+    "id": "r31",
+    "purpose": "提高每月储蓄额",
+    "same": "每个月多存一点钱",
+    "other": "降低每月储蓄额"
+  },
+  {
+    "id": "r32",
+    "purpose": "按姓氏给宾客排座",
+    "same": "依来宾的姓氏安排座位",
+    "other": "按年龄给宾客排座"
+  },
+  {
+    "id": "r33",
+    "purpose": "提高进口关税税率",
+    "same": "上调进口货物的关税税率",
+    "other": "降低进口关税税率"
+  },
+  {
+    "id": "r34",
+    "purpose": "用酸奶代替牛奶",
+    "same": "把牛奶换成酸奶",
+    "other": "用牛奶代替酸奶"
+  },
+  {
+    "id": "r35",
+    "purpose": "鉴定出土丝织品的年代",
+    "same": "判定出土丝织物属于哪个时期",
+    "other": "鉴定出土丝织品的产地"
+  },
+  {
+    "id": "r36",
+    "purpose": "测定珊瑚的生长速率",
+    "same": "测量珊瑚长得有多快",
+    "other": "测定珊瑚的繁殖速率"
+  },
+  {
+    "id": "r37",
+    "purpose": "预订去苏州的火车票",
+    "same": "订好前往苏州的火车票",
+    "other": "预订去杭州的火车票"
+  },
+  {
+    "id": "r38",
+    "purpose": "推迟婚礼日期",
+    "same": "把婚期往后挪",
+    "other": "提前婚礼日期"
+  },
+  {
+    "id": "r39",
+    "purpose": "把会议纪要交给财务部",
+    "same": "向财务部门递交会议纪要",
+    "other": "把会议纪要交给人事部"
+  },
+  {
+    "id": "r40",
+    "purpose": "加深眉色",
+    "same": "让眉毛的颜色深一些",
+    "other": "淡化眉色"
+  },
+  {
+    "id": "r41",
+    "purpose": "核对货运单上的毛重",
+    "same": "查验运单所列含包装的货物重量",
+    "other": "核对货运单上的净重"
+  },
+  {
+    "id": "r42",
+    "purpose": "升起客厅卷帘",
+    "same": "把客厅的卷帘拉上去",
+    "other": "降下客厅卷帘"
+  },
+  {
+    "id": "r43",
+    "purpose": "估算冰川的厚度",
+    "same": "推算冰川有多厚",
+    "other": "估算冰川的长度"
+  },
+  {
+    "id": "r44",
+    "purpose": "记录候鸟春季抵达日期",
+    "same": "记下候鸟春天到来的日子",
+    "other": "记录候鸟秋季抵达日期"
+  },
+  {
+    "id": "r45",
+    "purpose": "减少陶坯含水量",
+    "same": "降低陶土坯体中的水分比例",
+    "other": "提高陶坯含水量"
+  },
+  {
+    "id": "r46",
+    "purpose": "给枕套绣梅花",
+    "same": "在枕套上刺绣梅花图案",
+    "other": "给枕套绣兰花"
+  },
+  {
+    "id": "r47",
+    "purpose": "替邻居领取包裹",
+    "same": "帮邻居代取包裹",
+    "other": "替同事领取包裹"
+  },
+  {
+    "id": "r48",
+    "purpose": "把幼猫送到寄养家庭",
+    "same": "送小猫去寄养人家",
+    "other": "把幼猫送到救助站"
+  },
+  {
+    "id": "r49",
+    "purpose": "减少果园灌水量",
+    "same": "给果园少浇些水",
+    "other": "增加果园灌水量"
+  },
+  {
+    "id": "r50",
+    "purpose": "加快跑步速度",
+    "same": "跑得更快一些",
+    "other": "放慢跑步速度"
+  },
+  {
+    "id": "r51",
+    "purpose": "将领舞任务交给替补演员",
+    "same": "让替补演员担任领舞",
+    "other": "将领唱任务交给替补演员"
+  },
+  {
+    "id": "r52",
+    "purpose": "扩大自然保护区面积",
+    "same": "让自然保护区占地更广",
+    "other": "缩小自然保护区面积"
+  },
+  {
+    "id": "r53",
+    "purpose": "把毛衣翻到反面",
+    "same": "把毛衣的内侧翻到外面",
+    "other": "把毛衣翻到正面"
+  },
+  {
+    "id": "r54",
+    "purpose": "缩短午休时间",
+    "same": "减少中午休息的时长",
+    "other": "延长午休时间"
+  },
+  {
+    "id": "r55",
+    "purpose": "调低合唱音量",
+    "same": "让合唱的声音小些",
+    "other": "调高合唱音量"
+  },
+  {
+    "id": "r56",
+    "purpose": "绘制古城排水系统分布图",
+    "same": "画出古城排水设施的位置图",
+    "other": "绘制古城供水系统分布图"
+  },
+  {
+    "id": "r57",
+    "purpose": "减小舞台坡度",
+    "same": "让舞台地面更平缓",
+    "other": "增大舞台坡度"
+  },
+  {
+    "id": "r58",
+    "purpose": "清理阳台上的积雪",
+    "same": "把阳台上的雪清掉",
+    "other": "清理屋顶上的积雪"
+  },
+  {
+    "id": "r59",
+    "purpose": "提高塘鱼的养殖密度",
+    "same": "在同样大的池塘里养更多鱼",
+    "other": "降低塘鱼的养殖密度"
+  },
+  {
+    "id": "r60",
+    "purpose": "上调债券信用评级",
+    "same": "调高债券的信用等级",
+    "other": "下调债券信用评级"
+  }
+]
