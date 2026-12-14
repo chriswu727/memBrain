@@ -7,6 +7,22 @@ from test_timeline import brain as brain
 from membrain import host
 
 
+def test_host_exposes_only_the_original_and_keeps_only_its_token_between_calls():
+    client, state = Handout(), {}
+    text = "I made life studies in charcoal."
+    client.offer["anchors"] = [dict(sequence=2, text=text, recorded_at="2026-10-05T09:00:00Z", prior_source="f" * 64)]
+    offer = host.consolidate(client, handed_out=state)
+    assert offer["anchors"][0]["text"] == text and "prior_source" not in str(offer)
+    assert text not in str(state) and "anchors" in offer["instructions"]
+    assert "error" in host.consolidate(client, [{"id": 2, "cues": ["replace"]}], handed_out=state)
+    entries = [dict(id=k, cues=["studio supplies"], experience=dict(USE, same_purpose_as=2)) for k in (7, 9)]
+    host.consolidate(client, entries, handed_out=state)
+    assert not state and len(client.written) == 2
+    for item in client.written:
+        assert item["experience"]["same_purpose_as"] == 2
+        assert item["experience"]["prior_source"] == "f" * 64
+
+
 @pytest.mark.parametrize("stateful", [True, False])
 def test_only_a_current_stateful_handout_can_forward_a_link(stateful):
     client, state = Handout(), {} if stateful else None

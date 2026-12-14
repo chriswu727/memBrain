@@ -287,15 +287,16 @@ def pending(service, principal, brain_id, *, limit=20, max_characters=6000, item
             # Apply display limits only here. A later write must recheck every eligible
             # candidate, including a short report that fit after longer ones were skipped.
             earlier = prior_reports(service, conn, principal, brain, fresh, through) if room > 0 else {}
-            for seq, (event, _, token) in earlier.items():
+            for seq, (event, fields, token) in earlier.items():
                 text = event["observed"]["content"]["text"]
                 if len(text) > min(room, item_characters):
                     continue
-                review.setdefault("earlier", []).append({
+                kind = "anchors" if fields.get("review_pair") else "earlier"
+                review.setdefault(kind, []).append({
                     "sequence": seq, "text": text, "recorded_at": event["system_time"]["recorded_at"],
                     "prior_source": token})
                 room -= len(text)
-                if len(review["earlier"]) == 4 or room == 0:
+                if len(review.get("earlier", [])) + len(review.get("anchors", [])) == 4 or room == 0:
                     break
     return {**review, "items": [item for item in items if item["event_id"] not in overruled],
             "through_sequence": through, "remaining": remaining, "recording_paused": False}

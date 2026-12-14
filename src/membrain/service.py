@@ -1652,10 +1652,8 @@ class MemoryService:
                 reports = experience_index.groups_for_read(self, conn, principal, brain, rows, overruled,
                                                            incomplete=incomplete)
                 if expand:
-                    partner = experience_index.partner_for_read(self, conn, principal, brain, reports[0], rows)
-                    if partner is None:
-                        partner = experience_index.history_for_read(
-                            self, conn, principal, brain, incomplete, rows, limit - len(rows))
+                    partner = experience_index.history_for_read(
+                        self, conn, principal, brain, incomplete, rows, limit - len(rows))
             if erasure:
                 from .erasure import erased_with
 
