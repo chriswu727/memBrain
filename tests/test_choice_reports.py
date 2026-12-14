@@ -76,6 +76,19 @@ def test_do_not_suggest_a_draft_for_literal_mixed_or_competing_statements(text):
     assert review_candidate(text) is None
 
 
+@pytest.mark.parametrize("text,expected", [
+    ("我通勤改坐电车了。", Choice("通勤", "电车", "switch")),
+    ("我值班停用耳麦了。", Choice("值班", "耳麦", "stop")),
+    ("我编曲从木琴改用风琴了。", Choice("编曲", "风琴", "switch", "木琴")),
+    ("我打算通勤改坐地铁。", None),
+    ("我昨天值班停用耳麦。", None),
+])
+def test_compound_predicate_survives_topic_first_order_but_still_requires_review(text, expected):
+    assert choice(text) == expected
+    assert report(text) is None
+    assert review_candidate(text) is None
+
+
 def test_choice_keeps_its_broader_contract():
     assert choice("I now prefer Cloud for backups.") == Choice("backups", "Cloud", "switch", preference=True)
     assert choice("我用铅笔写了日记。") == Choice("写日记", "铅笔", "use")

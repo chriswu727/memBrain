@@ -52,6 +52,7 @@ class SourceMessagesRead(RuntimeBody):
 
 class ExperienceProposal(RuntimeBody):
     same_purpose_as: RuntimeRevision | None = None
+    prior_source: Annotated[str, Field(min_length=64, max_length=64)] | None = None
     purpose: Annotated[str, Field(min_length=1, max_length=60)]
     action: Annotated[str, Field(min_length=1, max_length=60)]
     value: Annotated[str, Field(min_length=1, max_length=60)]
@@ -453,12 +454,13 @@ def create_app(settings: Settings | None = None, service=None, jobs=None, *, aft
                  max_item_characters: int = 1500, limit: int = 200, exclude_conversation: str | None = None,
                  event_id: list[str] = Query(default=[]), conversation_id: str | None = None,
                  before_sequence: int | None = None, erasure: bool = False, experiences: bool = False,
+                 experience_context: bool = False,
                  principal: Principal = Depends(authenticate)):
         return service.timeline(principal, brain_id, roles=role, max_characters=max_characters,
                                 max_item_characters=max_item_characters, limit=limit,
                                 exclude_conversation=exclude_conversation, event_ids=event_id or None,
                                 conversation_id=conversation_id, before_sequence=before_sequence, erasure=erasure,
-                                experiences=experiences)
+                                experiences=experiences, experience_context=experience_context)
 
     from .memory_map import RecallTraces
 
@@ -524,12 +526,12 @@ def create_app(settings: Settings | None = None, service=None, jobs=None, *, aft
     @app.get("/v1/brains/{brain_id}/message-cues/pending")
     def pending_message_cues(brain_id: str, limit: int = Query(20, ge=1, le=100),
                              max_characters: int = Query(6000, ge=200, le=50_000),
-                             whole_conversations: bool = False,
+                             whole_conversations: bool = False, include_prior: bool = False,
                              principal: Principal = Depends(authenticate)):
         from . import message_cues
 
         return message_cues.pending(service, principal, brain_id, limit=limit, max_characters=max_characters,
-                                    whole_conversations=whole_conversations)
+                                    whole_conversations=whole_conversations, include_prior=include_prior)
 
     @app.get("/v1/brains/{brain_id}/recording")
     def get_recording(brain_id: str, principal: Principal = Depends(authenticate)):

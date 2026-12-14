@@ -164,10 +164,10 @@ def write(service, principal, brain_id, items, *, model_version=None, reviewed_t
         # A note can be corrected after the host read its batch, even while cue vectors are computed.
         # Check under the write lock. A stale batch must neither overwrite nor clear an earlier cue.
         overruled = overruled_messages(service, conn, principal, brain, found)
-        experiences = {}
+        experiences, links = {}, {}
         if proposals and not (by_source or by_event):
-            experiences = experience_index.prepare(service, conn, principal, brain, proposals,
-                                                   set(keep) - overruled, previous)
+            experiences, links = experience_index.prepare(
+                service, conn, principal, brain, proposals, set(keep) - overruled, previous, reviewed, by_sequence)
         clear = [event for event in found if event not in keep and (reviewed is None or event not in overruled)]
         if clear:
             conn.execute("DELETE FROM memory_message_cues WHERE tenant_id=%s AND owner_id=%s AND brain_id=%s "
@@ -198,6 +198,8 @@ def write(service, principal, brain_id, items, *, model_version=None, reviewed_t
                  space.model if space else None, space.model_version if space else None,
                  json.dumps(experience) if experience else None, *params, event, revision),
             ).rowcount
+            if affected and event in links:
+                experience_index.finish_pair(conn, params, links[event])
             written += affected
             if experience:
                 indexed += affected
@@ -217,7 +219,7 @@ _UNREVIEWED = (
 
 
 def pending(service, principal, brain_id, *, limit=20, max_characters=6000, item_characters=600,
-            whole_conversations=False) -> dict:
+            whole_conversations=False, include_prior=False) -> dict:
     """The user's messages not yet reviewed for cues, oldest first, for whoever writes cues to read.
 
     ``through_sequence`` is what to pass back to ``write`` as ``reviewed_through_sequence`` once these have been
@@ -249,33 +251,52 @@ def pending(service, principal, brain_id, *, limit=20, max_characters=6000, item
             + _UNREVIEWED + "ORDER BY e.sequence LIMIT %s",
             (whole_conversations, MAX_REPORT, *params, limit)).fetchall()
         overruled = overruled_messages(service, conn, principal, brain, [row["id"] for row in rows])
-    items, used = [], 0
-    for row in rows:
-        text = " ".join((row["text"] or "").split())
-        if len(text) > item_characters:
-            text = text[:item_characters - 1] + "…"
-        if items and used + len(text) > max_characters:
-            break
-        used += len(text)
-        items.append({"event_id": row["id"], "sequence": row["sequence"], "conversation_id": row["conversation_id"],
-                      "recorded_at": row["recorded_at"], "text": text})
-    if whole_conversations and items and (len(items) < len(rows) or remaining > len(items)):
-        # More follows this batch: end it at the last change of conversation, if enough is left before it.
-        ends = [index for index in range(1, len(items))
-                if items[index]["conversation_id"] != items[index - 1]["conversation_id"]]
-        if ends and ends[-1] >= BOUNDARY_MINIMUM:
-            items = items[:ends[-1]]
-    through = items[-1]["sequence"] if items else None
-    review = {}
-    if whole_conversations and items:
-        review["experience_review"] = review_token(brain)
-        for item, row in zip(items, rows):
-            if item["text"] == row["text"] and item["event_id"] not in overruled:
-                item["experience_source"] = source_key(params, item["event_id"], item["sequence"])
-                if not row["report_event"] or not eligible_text(row["report_event"]):
-                    item["experience_eligible"] = False
-                elif candidate := review_candidate(item["text"]):
-                    item["experience_candidate"] = candidate
+        items, used = [], 0
+        for row in rows:
+            text = " ".join((row["text"] or "").split())
+            if len(text) > item_characters:
+                text = text[:item_characters - 1] + "…"
+            if items and used + len(text) > max_characters:
+                break
+            used += len(text)
+            items.append({"event_id": row["id"], "sequence": row["sequence"], "conversation_id": row["conversation_id"],
+                          "recorded_at": row["recorded_at"], "text": text})
+        if whole_conversations and items and (len(items) < len(rows) or remaining > len(items)):
+            # More follows this batch: end it at the last change of conversation, if enough is left before it.
+            ends = [index for index in range(1, len(items))
+                    if items[index]["conversation_id"] != items[index - 1]["conversation_id"]]
+            if ends and ends[-1] >= BOUNDARY_MINIMUM:
+                items = items[:ends[-1]]
+        through = items[-1]["sequence"] if items else None
+        review = {}
+        if whole_conversations and items:
+            review["experience_review"] = review_token(brain)
+            for item, row in zip(items, rows):
+                if item["text"] == row["text"] and item["event_id"] not in overruled:
+                    item["experience_source"] = source_key(params, item["event_id"], item["sequence"])
+                    if not row["report_event"] or not eligible_text(row["report_event"]):
+                        item["experience_eligible"] = False
+                    elif candidate := review_candidate(item["text"]):
+                        item["experience_candidate"] = candidate
+        if whole_conversations and include_prior and through:
+            from .experience_index import prior_reports
+
+            fresh = [row["report_event"] for item, row in zip(items, rows)
+                     if item.get("experience_source") and item.get("experience_eligible") is not False]
+            room = min(1200, max_characters - sum(len(item["text"]) for item in items))
+            # Apply display limits only here. A later write must recheck every eligible
+            # candidate, including a short report that fit after longer ones were skipped.
+            earlier = prior_reports(service, conn, principal, brain, fresh, through) if room > 0 else {}
+            for seq, (event, _, token) in earlier.items():
+                text = event["observed"]["content"]["text"]
+                if len(text) > min(room, item_characters):
+                    continue
+                review.setdefault("earlier", []).append({
+                    "sequence": seq, "text": text, "recorded_at": event["system_time"]["recorded_at"],
+                    "prior_source": token})
+                room -= len(text)
+                if len(review["earlier"]) == 4 or room == 0:
+                    break
     return {**review, "items": [item for item in items if item["event_id"] not in overruled],
             "through_sequence": through, "remaining": remaining, "recording_paused": False}
 

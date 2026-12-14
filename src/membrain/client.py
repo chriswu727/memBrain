@@ -260,12 +260,13 @@ class MemoryClient:
                  max_item_characters: int = 1500, limit: int = 200, exclude_conversation: str | None = None,
                  event_ids: Sequence[str] = (), conversation_id: str | None = None,
                  brain_id: str | None = None, before_sequence: int | None = None,
-                 erasure: bool = False, experiences: bool = False) -> JsonObject:
+                 erasure: bool = False, experiences: bool = False, experience_context: bool = False) -> JsonObject:
         """Original messages, newest first, within a character budget; ``complete`` means nothing was left out.
         With ``erasure`` each item carries ``erased_with``: what deleting it alone would erase as well.
         With ``experiences``, selected events or complete session handoffs of at most 100 user messages may include tentative
         ``experience_histories`` over complete indexed reports. Separate ``experience_comparisons``
-        are conditional on two differently phrased purposes referring to the same activity."""
+        are conditional on two differently phrased purposes referring to the same activity.
+        Opt into ``experience_context`` to complete one reviewed change alongside selected originals."""
         brain = self._scope(brain_id=brain_id)["brain_ref"]
         params = [("role", role) for role in roles] + [
             ("max_characters", max_characters), ("max_item_characters", max_item_characters), ("limit", limit)]
@@ -280,6 +281,8 @@ class MemoryClient:
             params.append(("erasure", "true"))
         if experiences:
             params.append(("experiences", "true"))
+            if experience_context:
+                params.append(("experience_context", "true"))
         return self._request("GET", f"v1/brains/{quote(brain, safe='')}/timeline", params=params)
 
     def memory_map(self, *, max_nodes: int = 200, max_edges: int = 400, include_sensitive: bool = False,
@@ -321,13 +324,14 @@ class MemoryClient:
                              json={"messages": [dict(ref) for ref in references]})
 
     def pending_message_cues(self, *, limit: int = 20, max_characters: int = 6000,
-                             whole_conversations: bool = False) -> JsonObject:
+                             whole_conversations: bool = False, include_prior: bool = False) -> JsonObject:
         """The user's messages not yet reviewed for cues, oldest first, with the ``through_sequence`` to pass back to
         ``write_message_cues`` once they have been read."""
         brain = self._scope()["brain_ref"]
         return self._request("GET", f"v1/brains/{quote(brain, safe='')}/message-cues/pending",
                              params={"limit": limit, "max_characters": max_characters,
-                                     "whole_conversations": "true" if whole_conversations else "false"})
+                                     "whole_conversations": "true" if whole_conversations else "false",
+                                     **({"include_prior": "true"} if include_prior else {})})
 
     def write_message_cues(self, items: Sequence[Mapping[str, Any]], *, model_version: str | None = None,
                            reviewed_through_sequence: int | None = None) -> JsonObject:

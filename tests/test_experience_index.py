@@ -121,6 +121,18 @@ def test_unverifiable_spans_cannot_turn_an_ordinary_cue_into_evidence(brain, tex
     assert result["written"] == 1 and result["experiences_indexed"] == 0
 
 
+def test_longer_verb_quote_can_cover_a_connector_but_no_part_of_the_tool(brain):
+    ids = [brain.say("I used the blue pen for line art."),
+           brain.say("I used the blue pen for line art.", conversation="next")]
+    use = dict(purpose="line art", action="used the", value="blue pen", mode="use")
+    index(brain, use, use)
+    history, = histories(brain, ids)
+    assert [ref["action"] for ref in history["sources"]] == [[2, 6], [2, 6]]
+    brain.say("I used the green pen for line art.", conversation="third")
+    bad = dict(use, action="used the green", value="pen")
+    assert submit(brain, *batch(brain, bad))["experiences_indexed"] == 0
+
+
 @pytest.mark.parametrize("missing", ["sequence", "cues", "through"])
 def test_only_reviewed_sequences_with_nonempty_cues_can_supply_evidence(brain, missing):
     event = brain.say(FIRST)

@@ -1561,7 +1561,7 @@ class MemoryService:
 
     def timeline(self, principal, brain_id, *, roles=("user",), max_characters=8000, max_item_characters=1500,
                  limit=200, exclude_conversation=None, event_ids=None, conversation_id=None, before_sequence=None,
-                 erasure=False, experiences=False):
+                 erasure=False, experiences=False, experience_context=False):
         """Original messages, newest first, within a character budget.
 
         Deleted, suppressed, retired and superseded records are excluded. ``complete`` is true only when every
@@ -1570,6 +1570,9 @@ class MemoryService:
         ``conversation_id`` to one conversation. With ``erasure`` each item carries ``erased_with``: what deleting it
         alone would erase as well (``erasure.erased_with``), for a question asked before deleting it.
         """
+        partner = None
+        if type(experience_context) is not bool:
+            raise DomainError("validation_failed", "experience_context must be a boolean.")
         if type(experiences) is not bool:
             raise DomainError("validation_failed", "experiences must be a boolean.")
         if type(erasure) is not bool:
@@ -1643,7 +1646,12 @@ class MemoryService:
             if experiences and (event_ids or handoff) and not erasure and len(rows) <= limit:
                 from . import experience_index
 
-                reports = experience_index.groups_for_read(self, conn, principal, brain, rows, overruled)
+                expand = bool(experience_context and event_ids and "user" in roles and len(rows) < limit
+                              and exclude_conversation is None and before_sequence is None and conversation_id is None)
+                reports = experience_index.groups_for_read(self, conn, principal, brain, rows, overruled,
+                                                           allow_one=expand)
+                if expand:
+                    partner = experience_index.partner_for_read(self, conn, principal, brain, reports[0], rows)
             if erasure:
                 from .erasure import erased_with
 
@@ -1693,6 +1701,9 @@ class MemoryService:
                   "next_before_sequence": items[-1]["sequence"] if items and not complete else None}
         if reports and complete:
             result.update(experience_index.describe(reports, self.embedding_provider))
+            if partner and (size := len(partner["original"]["text"])) <= min(max_characters - used, max_item_characters):
+                result["experience_context"] = partner
+                result["characters"] += size
         if erasure:
             result["erasure_snapshot"] = {"expected_scope_generation": brain["scope_generation"],
                                           "expected_durable_sequence": brain["durable_sequence"]}

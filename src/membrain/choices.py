@@ -85,14 +85,18 @@ _ZH_UNSAFE = re.compile(
     r"我|他|她|你|它|如果|假如|可能|或|但|和|也|只|还|就|先|不|没|别|除|暂|试|打算|计划|"
     r"明天|以后|下次|想|希望|应该|也许|大概|偶尔|觉得|吗|呢|吧|然后|否则|而|再|据说|来|"
     r"曾经|以前|当时|说过|还是|又|改用|停用|换成|同一次|一次|开玩笑|翻译|假设|请|将会|下周|听说|别人|避|拒绝|讨厌|放弃")
+# Match the entire transition before a shorter use verb in either word order.
+# Otherwise the start of a compound predicate can become part of the topic.
+_ZH_TRANSITION = (
+    r"(?P<stop>不再(?:使用|用|选|坐|喝|吃|买)|停止使用|停用|彻底不用)|"
+    r"(?P<switch>(?:现在|已经)?(?:改用|换成|改成|改坐|改喝|改吃|改选)|现在(?:使用|用)|从(?P<old>.+?)改用)")
 _CHINESE = re.compile(
     r"(?P<front>[\u3400-\u9fffA-Za-z0-9]{0,24}?)[，, ]?我(?:已经|平时|通常|一直|还是|又|也|都)?"
-    r"(?P<action>(?P<stop>不再(?:使用|用|选|坐|喝|吃|买)|停止使用|停用|彻底不用)|"
-    r"(?P<switch>(?:现在|已经)?(?:改用|换成|改成|改坐|改喝|改吃|改选)|现在(?:使用|用)|从(?P<old>.+?)改用)"
+    rf"(?P<action>{_ZH_TRANSITION}"
     r"|选择用|使用|用|选择|选|坐|骑|搭|点|喝|吃|买|穿)了? *(?P<rest>.+)")
 _SUFFIX = re.compile(
     r"我(?:还是|又|也)?(?P<topic>[\u3400-\u9fffA-Za-z0-9]{2,24}?)[，, ]?"
-    r"(?:还是|又|也|都)?(?:用|选|坐|点)(?:了|的是|的还是)? *(?P<value>.+)")
+    rf"(?:还是|又|也|都)?(?:{_ZH_TRANSITION}|用|选|坐|点)(?:了|的是|的还是)? *(?P<value>.+)")
 # Require an explicit connector, a script boundary, a verb followed by 了 or
 # a distinct compound verb. Do not segment arbitrary adjacent Chinese nouns.
 _INSTRUMENT = re.compile(
@@ -107,12 +111,14 @@ def _chinese(body, *, review=False):
     if re.search("以后|今后|将来|未来|明天|下周|打算|计划|以为|认为|猜测|说我|觉得", body):
         return None
     body = re.sub(r"^(?:从今天起|从现在起|从这周起|现在)[，, ]?", "", body)
-    mode, old = "use", ""
-    if match := _CHINESE.fullmatch(body):
-        mode = "stop" if match["stop"] else "switch" if match["switch"] else "use"
-        if mode != "use" and re.search("昨天|前天|上周|昨晚|上次", original):
-            return None
-        old = match["old"] or ""
+    match = _CHINESE.fullmatch(body) or _SUFFIX.fullmatch(body)
+    if not match:
+        return None
+    mode = "stop" if match["stop"] else "switch" if match["switch"] else "use"
+    if mode != "use" and re.search("昨天|前天|上周|昨晚|上次", original):
+        return None
+    old = match["old"] or ""
+    if match.re is _CHINESE:
         rest = re.sub(r"^的(?:还是|是)", "", match["rest"]).removesuffix("了")
         if match["front"]:
             value, topic = rest, match["front"]
@@ -124,10 +130,8 @@ def _chinese(body, *, review=False):
             value, topic = split.groups()
         else:
             return None
-    elif match := _SUFFIX.fullmatch(body):
-        topic, value = match["topic"], match["value"].removesuffix("了")
     else:
-        return None
+        topic, value = match["topic"], match["value"].removesuffix("了")
     value, topic = value.strip(), topic.strip()
     parts = [value] + ([old] if old else []) + ([] if review else [topic])
     if old == value or any(not _ZH_PART.fullmatch(part) or _ZH_UNSAFE.search(part) for part in parts):
