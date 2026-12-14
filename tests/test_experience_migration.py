@@ -32,6 +32,13 @@ def test_existing_cues_keep_their_contents_and_have_no_interpretation(monkeypatc
             conn.execute("INSERT INTO memory_message_cues(tenant_id,owner_id,brain_id,event_id,event_revision,"
                          "cue_text,rule_version) VALUES(%s,%s,%s,'event',1,'user hobbies; 业余爱好','message-cue-v1')", params)
             before = conn.execute(query, (brain,)).fetchone()
+        # The first public PR build had a redundant expression index at 038.
+        with monkeypatch.context() as patch:
+            patch.setattr(storage, "MIGRATIONS", tuple(item for item in MIGRATIONS if item[0] < "039_"))
+            database.migrate()
+        with database.transaction(principal) as conn:
+            conn.execute("CREATE INDEX memory_message_cues_han ON memory_message_cues "
+                         "USING gin (memory_cue_han_pairs(cue_text))")
         database.migrate()
         database.migrate()
         with database.transaction(principal) as conn:

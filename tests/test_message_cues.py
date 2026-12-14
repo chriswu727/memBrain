@@ -121,16 +121,24 @@ def test_cues_are_bounded_scrubbed_and_only_for_current_messages(turns):
         assert raised.value.code == "validation_failed"
 
 
+def _han_pairs(turns):
+    with turns.database.transaction(turns.principal) as conn:
+        return [row["term"] for row in conn.execute(
+            "SELECT term FROM memory_cue_han WHERE brain_id=%s", (turns.brain,))]
+
+
 @pytest.mark.parametrize("mode", ["erase_content", "suppress_recall"])
 def test_hiding_or_erasing_a_message_removes_its_cues(turns, mode):
     pottery = turns.observe(POTTERY, conversation="earlier")
     other = turns.observe(OTHER, conversation="earlier")
     _elsewhere(turns)
     message_cues.write(turns.service, turns.principal, turns.brain, [
-        {"event_id": pottery["event_id"], "cues": ["Melanie hobbies and activities"]},
-        {"event_id": other["event_id"], "cues": ["Melanie travel plans"]}])
+        {"event_id": pottery["event_id"], "cues": ["Melanie hobbies and activities", "陶艺", "陶艺"]},
+        {"event_id": other["event_id"], "cues": ["Melanie travel plans", "旅行"]}])
+    assert set(_han_pairs(turns)) == {"陶艺", "旅行"}
     turns.action("forget", {"idempotency_key": uid(), "selector": {"kind": "events", "ids": [pottery["event_id"]]},
                             "mode": mode, "expected_scope_generation": _generation(turns)})
+    assert _han_pairs(turns) == ["旅行"]
     assert [row["event_id"] for row in _cue_rows(turns)] == [other["event_id"]]
     assert not any("pottery" in statement for statement in _statements(_recalled(turns, "What are Melanie's hobbies?")))
 
@@ -139,10 +147,11 @@ def test_a_corrected_message_is_not_reached_through_the_cues_of_its_earlier_revi
     first = turns.observe("I play the cello in a quartet.", source_key="turn-3", conversation="earlier")
     _elsewhere(turns)
     message_cues.write(turns.service, turns.principal, turns.brain, [
-        {"event_id": first["event_id"], "cues": ["Melanie hobbies and activities"]}])
+        {"event_id": first["event_id"], "cues": ["Melanie hobbies and activities", "陶艺", "陶艺"]}])
     turns.conversation = "earlier"
     turns.observe("The dentist moved my appointment to Friday.", source_key="turn-3", revision=2)
     _elsewhere(turns)
+    assert not _han_pairs(turns)
     assert _cue_rows(turns) == []  # The cues described what the message said before.
     assert _statements(_recalled(turns, "What are Melanie's hobbies?")) == []
 
@@ -195,9 +204,11 @@ def test_the_cue_table_is_isolated_by_owner(turns):
     assert row == {"relrowsecurity": True, "relforcerowsecurity": True}
     pottery = turns.observe(POTTERY, conversation="earlier")
     message_cues.write(turns.service, turns.principal, turns.brain, [
-        {"event_id": pottery["event_id"], "cues": ["Melanie hobbies and activities"]}])
+        {"event_id": pottery["event_id"], "cues": ["Melanie hobbies and activities", "陶艺", "陶艺"]}])
+    assert _han_pairs(turns) == ["陶艺"]
     with turns.database.transaction(Principal(turns.principal.tenant_id, uid())) as conn:
         assert conn.execute("SELECT count(*) AS n FROM memory_message_cues").fetchone()["n"] == 0
+        assert conn.execute("SELECT count(*) AS n FROM memory_cue_han").fetchone()["n"] == 0
 
 
 def _pending(turns, **options):

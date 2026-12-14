@@ -297,22 +297,26 @@ def ranked_events(conn, params, text, query_embedding, *, limit) -> list[tuple[s
         from .lexical_candidates import _prefixes
 
         terms = [" | ".join(_prefixes([term])) for term in words] + pairs
-        predicates = []
-        if words:
-            predicates.append("c.cue_lexemes @@ to_tsquery('simple',q.term)")
-        if pairs:
-            predicates.append(r"""c.cue_text COLLATE "C" ~ U&'[\3400-\9fff]{2}'
-                                  AND memory_cue_han_pairs(c.cue_text) @> ARRAY[q.term]""")
-        # Keep both indexed predicates separate so English-only requests never touch the Han index.
-        rows = conn.execute(
-            "WITH queries AS (SELECT term,term_id FROM unnest(%s::text[]) WITH ORDINALITY t(term,term_id)) "
-            "SELECT q.term_id,m.event_id,m.event_revision,count(*) OVER (PARTITION BY q.term_id) AS frequency,"
-            "(SELECT count(*) FROM memory_message_cues WHERE tenant_id=%s AND owner_id=%s AND brain_id=%s) AS total "
-            "FROM queries q CROSS JOIN LATERAL (SELECT c.event_id,c.event_revision FROM memory_message_cues c "
-            "WHERE c.tenant_id=%s AND c.owner_id=%s AND c.brain_id=%s AND ("
-            + " OR ".join(predicates) + ") ORDER BY c.event_id LIMIT %s) m",
-            (terms, *params, *params, TERM_ROWS),
-        ).fetchall()
+        rows = []
+        for offset, inputs, lookup in (
+            (0, terms[:len(words)], "memory_message_cues c WHERE c.cue_lexemes @@ to_tsquery('simple',q.term)"),
+            (len(words), pairs, "memory_cue_han c WHERE c.term=q.term"),
+        ):
+            if not inputs:
+                continue
+            # Keep the established word weights. Han-only lookups use the durable sequence as
+            # the frequency ceiling so a rare pair never requires counting all cues.
+            total_sql = ("SELECT count(*) FROM memory_message_cues WHERE tenant_id=%s AND owner_id=%s "
+                         "AND brain_id=%s" if words else
+                         "SELECT durable_sequence FROM memory_brains WHERE tenant_id=%s AND owner_id=%s AND id=%s")
+            rows.extend(conn.execute(
+                "WITH queries AS (SELECT term,term_id FROM unnest(%s::text[]) WITH ORDINALITY t(term,term_id)) "
+                "SELECT q.term_id+%s AS term_id,m.event_id,m.event_revision,"
+                "count(*) OVER (PARTITION BY q.term_id) AS frequency,(" + total_sql + ") AS total "
+                "FROM queries q CROSS JOIN LATERAL (SELECT c.event_id,c.event_revision FROM " + lookup +
+                " AND c.tenant_id=%s AND c.owner_id=%s AND c.brain_id=%s ORDER BY c.event_id LIMIT %s) m",
+                (inputs, offset, *params, *params, TERM_ROWS),
+            ).fetchall())
         if rows:
             total = max(rows[0]["total"], 1)
             frequency = {row["term_id"]: row["frequency"] for row in rows}
