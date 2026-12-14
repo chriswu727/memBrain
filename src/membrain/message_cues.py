@@ -225,6 +225,8 @@ def pending(service, principal, brain_id, *, limit=20, max_characters=6000, item
     ``BOUNDARY_MINIMUM`` messages: a reader names what a message is about better with the rest of its
     conversation in front of it than with a conversation cut in two.
     """
+    from .choices import review_candidate
+    from .experience_index import MAX_REPORT, eligible_text, review_token, source_key
     from .service import reading
 
     for value, low, high in ((limit, 1, 100), (max_characters, 200, 50_000), (item_characters, 50, 5_000)):
@@ -238,8 +240,10 @@ def pending(service, principal, brain_id, *, limit=20, max_characters=6000, item
         remaining = conn.execute("SELECT count(*) AS n " + _UNREVIEWED, params).fetchone()["n"]
         rows = conn.execute(
             "SELECT e.id,e.sequence,e.conversation_id,e.document #>> '{observed,content,text}' AS text,"
-            "e.document #>> '{system_time,recorded_at}' AS recorded_at " + _UNREVIEWED + "ORDER BY e.sequence LIMIT %s",
-            (*params, limit)).fetchall()
+            "e.document #>> '{system_time,recorded_at}' AS recorded_at, "
+            "CASE WHEN %s AND length(e.document #>> '{observed,content,text}') <= %s THEN e.document END AS report_event "
+            + _UNREVIEWED + "ORDER BY e.sequence LIMIT %s",
+            (whole_conversations, MAX_REPORT, *params, limit)).fetchall()
         overruled = overruled_messages(service, conn, principal, brain, [row["id"] for row in rows])
     items, used = [], 0
     for row in rows:
@@ -260,12 +264,14 @@ def pending(service, principal, brain_id, *, limit=20, max_characters=6000, item
     through = items[-1]["sequence"] if items else None
     review = {}
     if whole_conversations and items:
-        from .experience_index import review_token, source_key
-
         review["experience_review"] = review_token(brain)
         for item, row in zip(items, rows):
             if item["text"] == row["text"] and item["event_id"] not in overruled:
                 item["experience_source"] = source_key(params, item["event_id"], item["sequence"])
+                if not row["report_event"] or not eligible_text(row["report_event"]):
+                    item["experience_eligible"] = False
+                elif candidate := review_candidate(item["text"]):
+                    item["experience_candidate"] = candidate
     return {**review, "items": [item for item in items if item["event_id"] not in overruled],
             "through_sequence": through, "remaining": remaining, "recording_paused": False}
 

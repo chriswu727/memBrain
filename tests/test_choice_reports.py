@@ -1,7 +1,7 @@
 """A literal use report has three independent quotes in the user's own words."""
 import pytest
 
-from membrain.choices import Choice, choice, report, report_spans
+from membrain.choices import Choice, choice, report, report_spans, review_candidate
 
 
 @pytest.mark.parametrize(("text", "purpose", "action", "value", "mode"), [
@@ -42,6 +42,38 @@ def test_actual_use_has_literal_quotes(text, purpose, action, value, mode):
 ])
 def test_unclear_or_unquotable_claims_have_no_proposal(text):
     assert report(text) is None
+
+
+@pytest.mark.parametrize(("text", "action", "purpose"), [
+    ("I used brushes for unused frames.", "used", "unused frames"),
+    ("我用手机来计算费用。", "用", "计算费用"),
+])
+def test_only_a_whole_action_outside_its_arguments_can_match(text, action, purpose):
+    proposal = report(text)
+    assert (proposal["action"], proposal["purpose"]) == (action, purpose)
+    assert report_spans(text, proposal)["action"][0] == text.index(action)
+    assert report_spans(text + " " + action, proposal) is None
+
+
+@pytest.mark.parametrize(("text", "purpose"), [
+    ("I used a timer to see how long each practice session lasted.", "see how long each practice session lasted"),
+    ("我用手表来计算我每天的步数。", "计算我每天的步数"),
+    ("It was quiet. I used a pencil for journaling.", "journaling"),
+])
+def test_a_free_form_purpose_or_extra_context_always_needs_review(text, purpose):
+    assert report(text) is None
+    assert review_candidate(text)["purpose"] == purpose
+
+
+@pytest.mark.parametrize("text", [
+    "I used Ink for writing.",
+    "I used Ink for writing. I stopped using Ink for writing.",
+    "I used Ink for writing. Will you take a look?",
+    "I used Ink for writing. Please write to me.",
+    "I used Ink for writing. I prefer a pen for letters.",
+])
+def test_do_not_suggest_a_draft_for_literal_mixed_or_competing_statements(text):
+    assert review_candidate(text) is None
 
 
 def test_choice_keeps_its_broader_contract():
