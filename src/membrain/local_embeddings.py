@@ -130,7 +130,9 @@ class LocalEmbeddingProvider:
     model loads on the first request, under a lock.
     """
 
-    def __init__(self, directory: Path, *, threads: int = 2, max_batch_size: int = 64):
+    def __init__(self, directory: Path, *, threads: int = 2, max_batch_size: int = 64,
+                 activity_inference: bool = False):
+        self.activity_inference = activity_inference
         self._directory = Path(directory)
         self._threads = threads
         self._max_batch_size = max_batch_size
@@ -259,13 +261,18 @@ class LocalEmbeddingProvider:
         tokens = int(mask.sum())
         return EmbeddingResult(SPACE, vectors, {"input_tokens": tokens, "total_tokens": tokens}, fingerprint, size)
 
-    def _vectors(self, session, ids, mask):
+    def _hidden(self, session, ids, mask):
         import numpy
 
         feeds = {"input_ids": ids, "attention_mask": mask}
         if "token_type_ids" in self._inputs:
             feeds["token_type_ids"] = numpy.zeros_like(ids)
-        hidden = session.run(None, feeds)[0]
+        return session.run(None, feeds)[0]
+
+    def _vectors(self, session, ids, mask):
+        import numpy
+
+        hidden = self._hidden(session, ids, mask)
         weights = mask[..., None].astype(numpy.float32)
         pooled = (hidden * weights).sum(axis=1) / numpy.maximum(weights.sum(axis=1), 1.0)
         pooled /= numpy.maximum(numpy.linalg.norm(pooled, axis=1, keepdims=True), 1e-12)

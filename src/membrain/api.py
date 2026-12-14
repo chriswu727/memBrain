@@ -69,8 +69,12 @@ class ExperienceConfirmation(ExperienceSource):
     confirmation: Annotated[str, Field(min_length=64, max_length=64)]
 
 
+class ActivityRequest(ExperienceSource):
+    semantic: bool
+
+
 class MessageCueItem(RuntimeBody):
-    experience: ExperienceProposal | ExperienceConfirmation | ExperienceSource | None = None
+    experience: ExperienceProposal | ExperienceConfirmation | ActivityRequest | ExperienceSource | None = None
     event_id: RuntimeIdentifier | None = None
     sequence: RuntimeRevision | None = None
     producer_ref: RuntimeIdentifier | None = None

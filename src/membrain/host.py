@@ -179,6 +179,11 @@ def _offer_experiences(result, offered, batch):
     if sources:
         batch.update(sources=sources, confirmations=confirmations)
         result["instructions"] += EXPERIENCE_INSTRUCTIONS
+        if offered.get("activity_inference") is True:
+            batch["activity_inference"] = True
+            result["instructions"] += (
+                ' Local activity inference is enabled. A cue with no experience field also allows a tentative '
+                'reading of less literal statements. Send "experience": null to decline both readers.')
 
 
 def _experience_proposal(entry, item, batch):
@@ -191,6 +196,8 @@ def _experience_proposal(entry, item, batch):
         return
     if "experience" not in entry:
         item["experience"] = {"source": source, **batch["experience_review"]}
+        if batch.get("activity_inference"):
+            item["experience"]["semantic"] = True
         return
     if proposal == "confirm" and (confirmation := batch.get("confirmations", {}).get(entry["id"])):
         item["experience"] = {"source": source, "confirmation": confirmation, **batch["experience_review"]}

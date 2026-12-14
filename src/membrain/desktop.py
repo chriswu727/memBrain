@@ -24,7 +24,7 @@ import httpx
 
 from . import __version__
 from .build_identity import BUILD_ID, SCHEMA_ID
-from .config import configured_service
+from .config import activity_inference_enabled, configured_service
 from .helpers import Principal
 from .local_profile import (
     LocalProfileBusy,
@@ -173,6 +173,7 @@ def _fingerprint(profile, *, settings=None) -> str:
     from .recovery_profile import load_binding
 
     values = {"database_port": profile.database_port, "api_port": profile.api_port,
+              "activity_inference": settings.activity_inference if settings is not None else activity_inference_enabled(),
               "recovery_binding": load_binding(profile), "version": __version__, "build_id": BUILD_ID}
     return hashlib.sha256(json.dumps(values, sort_keys=True).encode()).hexdigest()
 

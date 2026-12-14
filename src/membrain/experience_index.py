@@ -4,7 +4,7 @@ Literal spans verify the words, not their interpretation. Never promote these hi
 """
 from collections import defaultdict
 
-from . import cognition
+from . import activity_semantics, cognition
 from .choices import attributed_request, choice, report, report_spans, review_candidate
 from .helpers import digest
 from .note_lineage import overruled_messages
@@ -104,41 +104,132 @@ def _protected(conn, params, keys):
         (*params, sorted(keys), NOTES_CONVERSATION))}
 
 
-def prepare(service, conn, principal, brain, by_sequence, keys, previous):
-    """Called inside the cue write lock, after vector calculation and correction checks."""
+def _reviewable(service, conn, principal, brain, by_sequence, keys, previous):
+    """The initial read and locked write apply the same eligibility and source checks."""
     if not keys:
-        return {}
+        return
     params = service._params(principal, brain["id"])
     keys = keys - _protected(conn, params, keys)
     boundaries = _boundary_view(_state(service, conn, principal, brain["id"]))
-    result = {}
+    if not keys:
+        return
     for event in service._events(conn, principal, brain, event_ids=sorted(keys), limit=len(keys)):
         proposal = by_sequence.get(event["sequence"])
         if not proposal or event["sequence"] <= previous:
             continue
         if any(type(proposal.get(k)) is not int or proposal[k] != v for k, v in review_token(brain).items()):
             continue
-        automatic = "source" in proposal and "confirmation" not in proposal
         if "source" in proposal:
             source = source_key(params, event["event_id"], event["sequence"])
-            if proposal["source"] != source or set(proposal) - {"source", "confirmation", *review_token(brain)}:
+            allowed = {"source", "confirmation", "semantic", *review_token(brain)}
+            if proposal["source"] != source or set(proposal) - allowed:
                 continue
+            if "semantic" in proposal and ("confirmation" in proposal or type(proposal["semantic"]) is not bool):
+                continue
+        elif "semantic" in proposal or "confirmation" in proposal:
+            continue
+        yield event, proposal, boundaries
+
+
+def inference_inputs(service, conn, principal, brain, proposals, found):
+    """Snapshot only authorized cue-only sources. Never send raw text to an arbitrary embedding provider."""
+    requests = {n: p for n, p in proposals.items() if p.get("semantic") is True and "source" in p}
+    if not requests or not activity_semantics.enabled(service.embedding_provider):
+        return {}
+    params = service._params(principal, brain["id"])
+    cursor = conn.execute("SELECT reviewed_through_sequence FROM memory_cue_progress "
+                          "WHERE tenant_id=%s AND owner_id=%s AND brain_id=%s", params).fetchone()
+    previous = cursor["reviewed_through_sequence"] if cursor else 0
+    keys = {key for key, (_, cue) in found.items() if cue}
+    keys -= overruled_messages(service, conn, principal, brain, keys)
+    inputs = {}
+    for event, _, boundaries in _reviewable(service, conn, principal, brain, requests, keys, previous):
+        text = eligible_text(event)
+        if (not text or kept_out(text, boundaries) or report(text)
+                or any(part["act"] != "direct_statement" for part in cognition.evidence_segments(event))):
+            continue
+        inputs[event["event_id"]] = (event["revision"], text)
+        if len(inputs) >= activity_semantics.MAX_REPORTS:
+            break
+    return inputs
+
+
+def prepare(service, conn, principal, brain, by_sequence, keys, previous, inferred):
+    """Recheck original event, revision and policy under the write lock after all inference."""
+    result = {}
+    for event, proposal, boundaries in _reviewable(service, conn, principal, brain, by_sequence, keys, previous):
+        automatic = "source" in proposal and "confirmation" not in proposal
+        version = VERSION
+        if automatic:
             text = event["observed"]["content"].get("text")
-            if automatic:
-                proposal = report(text)
+            literal = report(text)
+            prediction = inferred.get(event["event_id"])
+            if (not literal and proposal.get("semantic") is True and prediction
+                    and activity_semantics.enabled(service.embedding_provider)
+                    and prediction[:2] == (event["revision"], text)):
+                version = activity_semantics.VERSION
+                proposal = prediction[2]
             else:
-                candidate = review_candidate(text) if eligible_text(event) else None
-                if not candidate or proposal["confirmation"] != digest([source, candidate]):
-                    continue
-                proposal = candidate  # Explicitly reviewed by the host. No automatic fallback.
+                proposal = literal
+        elif "source" in proposal:
+            text = eligible_text(event)
+            candidate = review_candidate(text) if text else None
+            if not candidate or proposal["confirmation"] != digest([proposal["source"], candidate]):
+                continue
+            proposal = candidate
         if not proposal or proposal.get("mode") not in MODES:
             continue
         spans = _evidence(event, boundaries, proposal)
         if spans:
             result[event["event_id"]] = {
-                "version": VERSION, "mode": proposal["mode"], "group": _key(event, proposal["purpose"]), **spans,
+                "version": version, "mode": proposal["mode"], "group": _key(event, proposal["purpose"]), **spans,
                 **({"automatic": True} if automatic else {})}
     return result
+
+
+def _evolution(ordered):
+    """Reconstruct changes from current sources in sequence order. Never persist the projection."""
+    seen, support = set(), set()
+    previous = anchor = stop_session = None
+    conflict = exception = matched_stop = stopped = False
+    changes = []
+    for event, fields, value in ordered:
+        mode = fields["mode"]
+        conversation = event["scope"]["conversation_id"]
+        if mode == "exception":
+            exception = True
+        else:
+            seen.add(conversation)
+            if anchor is None or mode in ("switch", "stop"):
+                support.clear()
+                anchor = value
+                conflict = exception = False
+                stop_session = conversation if mode == "stop" else None
+                matched_stop = mode == "stop" and previous == value
+            stopped = mode == "stop"
+            conflict |= anchor != value
+            support.add(conversation)
+            if not stopped:
+                previous = value
+
+        if len(seen) < 2:
+            continue
+        # A stop supplies no support for renewed use. A report in the stop's
+        # own conversation cannot independently corroborate a return either.
+        count = len(support) - int(stop_session is not None)
+        if stopped and matched_stop:
+            state = "stopped"
+        elif conflict or (stop_session is not None and (not matched_stop or count < 2)):
+            state = "uncertain"
+        elif count < 2:
+            state = "changed"
+        else:
+            state = "exception" if exception else "pattern"
+        if not changes or state != changes[-1]["state"]:
+            changes.append({"sequence": event["sequence"], "state": state})
+    return {"state": state, "conversations": max(count, 1),
+            **({"evolution": changes} if len(changes) > 1 else {}),
+            **({"resumed": True} if stop_session is not None and state == "pattern" else {})}
 
 
 def _history(reports):
@@ -156,25 +247,20 @@ def _history(reports):
             actions.add("use" if action in ("use", "used", "使用", "用") else action)
     if len(actions) > 1:
         return None
-    start = max((i for i, (_, f, _) in enumerate(regular) if f["mode"] in ("switch", "stop")), default=0)
-    period = regular[start:]
-    count = len({event["scope"]["conversation_id"] for event, _, _ in period})
-    _, first, value = period[0]
-    if first["mode"] == "stop":
-        prior_match = start and regular[start - 1][2] == value
-        state = "stopped" if len(period) == 1 and prior_match else "uncertain"
-    elif any(v != value for _, _, v in period):
-        state = "uncertain"
-    elif count < 2:
-        state = "changed"
-    elif any(f["mode"] == "exception" and e["sequence"] > period[0][0]["sequence"] for e, f, _ in ordered):
-        state = "exception"
-    else:
-        state = "pattern"
-    return {"state": state, "conversations": count,
+    # A semantic span can include incidental context or drop a qualifier.
+    # Neither equate nested names nor infer a conflict from that difference.
+    values = {value.casefold() for _, _, value in regular}
+    for _, fields, value in regular:
+        if fields["version"] == activity_semantics.VERSION:
+            term = value.casefold()
+            if any(term != other and (term in other or other in term) for other in values):
+                return None
+    return {**_evolution(ordered),
             "sources": [{**{k: event[k] for k in ("event_id", "revision", "sequence")},
                          **{k: fields[k] for k in ("mode", *FIELDS)},
-                         **({"automatic": True} if fields.get("automatic") else {})} for event, fields, _ in ordered]}
+                         **({"automatic": True} if fields.get("automatic") else {}),
+                         **({"semantic": True} if fields["version"] == activity_semantics.VERSION else {})}
+                        for event, fields, _ in ordered]}
 
 
 def _mentions(conn, params, brain, events):
@@ -249,12 +335,15 @@ def groups_for_read(service, conn, principal, brain, rows, note_overrides):
         reports = []
         for row in groups[key]:
             event, fields = events[row["event_id"]], row["experience"]
-            if row["event_revision"] != event["revision"] or fields["version"] != VERSION:
+            inferred = fields["version"] == activity_semantics.VERSION
+            if (row["event_revision"] != event["revision"]
+                    or (inferred and not (fields.get("automatic") and activity_semantics.enabled(service.embedding_provider)))
+                    or (not inferred and fields["version"] != VERSION)):
                 break
             text = event["observed"]["content"]["text"]
             quotes = {name: text[slice(*fields[name])] for name in FIELDS}
             spans = _evidence(event, boundaries, {**quotes, "mode": fields["mode"]})
-            if fields.get("automatic") and report(text) != {**quotes, "mode": fields["mode"]}:
+            if fields.get("automatic") and not inferred and report(text) != {**quotes, "mode": fields["mode"]}:
                 break
             if _key(event, quotes["purpose"]) != key or spans != {k: fields[k] for k in FIELDS}:
                 break
@@ -281,7 +370,8 @@ def describe(snapshot, provider):
         comparisons = []
         for a, b in pairs(provider, groups):
             if history := _history(groups[a][2] + groups[b][2]):
-                comparisons.append({"possible_state": history["state"], "sources": history["sources"]})
+                comparisons.append({"possible_state": history["state"], "sources": history["sources"],
+                                    **{k: history[k] for k in ("evolution", "resumed") if k in history}})
         if comparisons:
             result["experience_comparisons"] = sorted(
                 comparisons, key=lambda h: h["sources"][-1]["sequence"], reverse=True)

@@ -88,6 +88,11 @@ def annotate(histories, ordered, witnesses, spare):
                            for i, ref in zip(indices, history["sources"], strict=True))
         markers = {i: f"E{i + 1} · " for i in indices}
         condition = "If the purposes match, " if "possible_state" in history else ""
+        if any(ref.get("semantic") for ref in history["sources"]):
+            condition = ("If the inferred activities and purposes match, " if "possible_state" in history
+                         else "If the local activity reading is correct, ")
+        if history.get("resumed") is True and history.get("state", history.get("possible_state")) == "pattern":
+            hint = "repeated use after an earlier stop"
         addition = ("" if notice else _NOTICE) + f" {condition}{labels} suggest {hint}."
         cost = len(addition) + sum(map(len, markers.values())) + (0 if notice else 1)
         if cost > spare:
