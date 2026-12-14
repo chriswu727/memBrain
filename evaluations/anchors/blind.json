@@ -1,0 +1,34 @@
+[
+  [
+    ["I use Audacity to remove the mains hum from Meridian podcast recordings. It's loudest when the kettle's on.", "remove the mains hum from Meridian podcast recordings", "use", "Audacity", "use", "kettle"],
+    ["我给 Meridian 播客的录音去电流声时，已经换成了 Reaper。连耳机里那点嗡嗡声也听不到了。", "给 Meridian 播客的录音去电流声", "换成了", "Reaper", "switch", "耳机"],
+    ["I tried Ocenaudio just this once to clean the electrical hum out of Meridian episodes. I was editing on a borrowed laptop.", "clean the electrical hum out of Meridian episodes", "tried", "Ocenaudio", "exception", "laptop"],
+    ["我不再用 Reaper 滤掉 Meridian 播客音轨里的电流嗡声了，调起来太费劲，尤其是嘉宾说悄悄话的时候。", "滤掉 Meridian 播客音轨里的电流嗡声", "不再用", "Reaper", "stop", "悄悄话"],
+    ["I use Audacity to strip the electrical buzz from Meridian podcast tracks. I saved a preset for the basement studio.", "strip the electrical buzz from Meridian podcast tracks", "use", "Audacity", "use", "basement"],
+    ["现在我还是用 Audacity 消除 Meridian 播客录音里的电流杂音，片头有一小段静音，刚好能采样。", "消除 Meridian 播客录音里的电流杂音", "用", "Audacity", "use", "片头"]
+  ],
+  [
+    ["我用 Photoshop 给 Atlas 网店的商品照片抠掉背景，最难处理的是藤椅。", "给 Atlas 网店的商品照片抠掉背景", "用", "Photoshop", "use", "藤椅"],
+    ["I switched to PhotoRoom for removing the backgrounds from Atlas store photos. The edges on the teapots look cleaner.", "removing the backgrounds from Atlas store photos", "switched to", "PhotoRoom", "switch", "teapots"],
+    ["我这回破例用了 Canva 给 Atlas 店里的商品图去背景，正好碰上围巾上新。", "给 Atlas 店里的商品图去背景", "破例用了", "Canva", "exception", "围巾"],
+    ["After the fiasco with the glassware, I stopped using PhotoRoom to erase the backdrop in Atlas product shots.", "erase the backdrop in Atlas product shots", "stopped using", "PhotoRoom", "stop", "glassware"],
+    ["Atlas 商城的产品照要做透明底抠图，我又用 Photoshop 了。昨天刚处理完一批台灯。", "Atlas 商城的产品照要做透明底抠图", "用", "Photoshop", "use", "台灯"],
+    ["I still use Photoshop to cut out products for the Atlas shop on transparent layers. I can even keep the fringe on the rugs.", "cut out products for the Atlas shop on transparent layers", "use", "Photoshop", "use", "rugs"]
+  ],
+  [
+    ["Before the Friday deadline I use Grammarly to catch spelling errors in the Lark newsletter.", "catch spelling errors in the Lark newsletter", "use", "Grammarly", "use", "Friday"],
+    ["我检查 Lark 简报里的单词拼写时改用 LanguageTool 了，主要是看中了它的自定义词典。", "检查 Lark 简报里的单词拼写", "改用", "LanguageTool", "switch", "词典"],
+    ["For the solstice issue alone I went with ProWritingAid to flag misspellings in the Lark bulletin.", "flag misspellings in the Lark bulletin", "went with", "ProWritingAid", "exception", "solstice"],
+    ["我不再用 LanguageTool 给 Lark 简报查拼写错误了，它老把地名标红。", "给 Lark 简报查拼写错误", "不再用", "LanguageTool", "stop", "地名"],
+    ["I use Grammarly again for the spelling pass on each edition of Lark. It caught a typo in a recipe yesterday.", "the spelling pass on each edition of Lark", "use", "Grammarly", "use", "recipe"],
+    ["我现在用 Word 给 Lark 电子简报做拼写检查，连页脚也一起扫一遍。", "给 Lark 电子简报做拼写检查", "用", "Word", "use", "页脚"]
+  ],
+  [
+    ["我用 Aegisub 给 Orchard 培训视频的西语字幕对时间轴，遇到掌声就得多听几次。", "给 Orchard 培训视频的西语字幕对时间轴", "用", "Aegisub", "use", "掌声"],
+    ["I switched to Subtitle Edit to sync Spanish captions with speech in Orchard tutorials. The waveform helps a lot.", "sync Spanish captions with speech in Orchard tutorials", "switched to", "Subtitle Edit", "switch", "waveform"],
+    ["我只在讲园艺的那期临时用了 Amara，把 Orchard 教学片的西班牙语字幕跟人声对齐。", "把 Orchard 教学片的西班牙语字幕跟人声对齐", "临时用了", "Amara", "exception", "园艺"],
+    ["I stopped using Subtitle Edit to style the Spanish subtitles for Orchard training videos. The new font looked wrong in italics.", "style the Spanish subtitles for Orchard training videos", "stopped using", "Subtitle Edit", "stop", "italics"],
+    ["I use Aegisub again to time the Spanish subtitles in Orchard lessons. I set up a shortcut for fine adjustments.", "time the Spanish subtitles in Orchard lessons", "use", "Aegisub", "use", "shortcut"],
+    ["现在我还是用 Aegisub 调整 Orchard 培训片西语字幕的出入点，让字幕跟上说话节奏。旁白换人后语速快了不少。", "调整 Orchard 培训片西语字幕的出入点", "用", "Aegisub", "use", "旁白"]
+  ]
+]
