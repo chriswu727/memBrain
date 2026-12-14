@@ -36,7 +36,7 @@ _UNSAFE = re.compile(
     r"used|use|switched|stopped|trial|temporarily|again|same|said|remember|remembered|joke|formerly|previously|apparently)\b", re.I)
 
 
-def _english(body, *, keep_verb=False):
+def _english(body, *, keep_verb=False, review=False):
     original = body.replace("\u2019", "'")
     body = re.sub(rf"^{_DAY},? | {_DAY}$", "", original, flags=re.I)
     body = re.sub(r" again$", "", body, flags=re.I)
@@ -66,7 +66,9 @@ def _english(body, *, keep_verb=False):
     else:
         return None
     value, topic, old = (_ARTICLE.sub("", part) for part in (value, topic, old))
-    parts = (value, topic, old) if old else (value, topic)
+    # A host can judge a free-form purpose in context. Keep the literal reader
+    # and the choice itself conservative, even when proposing a draft.
+    parts = [value] + ([old] if old else []) + ([] if review else [topic])
     if old == value or any(not _PHRASE.fullmatch(part) or _UNSAFE.search(part) for part in parts):
         return None
     return Choice(topic, value, mode, old, preference), match["action"]
@@ -94,7 +96,7 @@ _INSTRUMENT = re.compile(
     r"(?P<object>.+)")
 
 
-def _chinese(body):
+def _chinese(body, *, review=False):
     original = body
     body = re.sub(rf"^(我?){_ZH_DAY}[，, ]?", r"\1", body)
     if re.search("以后|今后|将来|未来|明天|下周|打算|计划|以为|认为|猜测|说我|觉得", body):
@@ -122,20 +124,22 @@ def _chinese(body):
     else:
         return None
     value, topic = value.strip(), topic.strip()
-    parts = (value, topic, old) if old else (value, topic)
+    parts = [value] + ([old] if old else []) + ([] if review else [topic])
     if old == value or any(not _ZH_PART.fullmatch(part) or _ZH_UNSAFE.search(part) for part in parts):
         return None
     # In the suffix form the free text after 我 can name another person or an intention.
     return Choice(topic, value, mode, old), match["action"] if match.re is _CHINESE else None
 
 
-def _parse(text: str, *, keep_verb=False) -> tuple[Choice, str | None] | None:
+def _parse(text: str, *, keep_verb=False, review=False) -> tuple[Choice, str | None] | None:
     if not 1 <= len(text) <= 180 or "\n" in text or "\r" in text:
         return None
     body = " ".join(text.split())
     if body.endswith((".", "。")):
         body = body[:-1]
-    return _chinese(body) if re.search(r"[\u3400-\u9fff]", body) else _english(body, keep_verb=keep_verb)
+    if re.search(r"[\u3400-\u9fff]", body):
+        return _chinese(body, review=review)
+    return _english(body, keep_verb=keep_verb, review=review)
 
 
 def choice(text: str) -> Choice | None:
@@ -146,20 +150,26 @@ def choice(text: str) -> Choice | None:
 def report_spans(text: str, proposal: dict) -> dict | None:
     """Unicode code point offsets in the original. Neither guess nor take a partial token."""
     spans = {}
-    for name in ("purpose", "action", "value"):
+    for name in ("purpose", "value", "action"):
         quote = proposal.get(name)
-        if not isinstance(quote, str) or not 1 <= len(quote) <= 60 or quote != quote.strip():
+        if (not isinstance(quote, str) or not 1 <= len(quote) <= 60 or quote != quote.strip()
+                or not any(c.isalnum() for c in quote)):
             return None
-        start = text.find(quote)
-        stop = start + len(quote)
-        if start < 0 or text.find(quote, start + 1) >= 0 or not any(c.isalnum() for c in quote):
-            return None
-        if any(start < right and stop > left for left, right in spans.values()):
-            return None
-        for pos in (start, stop):
-            if 0 < pos < len(text) and all(c.isascii() and c.isalnum() for c in text[pos - 1:pos + 1]):
+        start = -1
+        while (start := text.find(quote, start + 1)) >= 0:
+            stop = start + len(quote)
+            if any(0 < i < len(text) and all(c.isascii() and c.isalnum() for c in text[i - 1:i + 1])
+                   for i in (start, stop)):
+                continue
+            # An action inside a quoted argument cannot also be the predicate.
+            # Keep repeated arguments ambiguous, even if one contains the other.
+            if name == "action" and any(left <= start and stop <= right for left, right in spans.values()):
+                continue
+            if name in spans or any(start < right and stop > left for left, right in spans.values()):
                 return None
-        spans[name] = [start, stop]
+            spans[name] = [start, stop]
+        if name not in spans:
+            return None
     return spans
 
 
@@ -174,8 +184,14 @@ def attributed_request(text: str) -> bool:
 
 
 def report(text: str) -> dict | None:
-    """Propose literal quotes, never a reconstructed phrase. The caller still checks the source and its scope."""
-    if not isinstance(text, str) or not (parsed := _parse(text, keep_verb=True)) or text != " ".join(text.split()):
+    """Literal reading for an unannotated cue. Never use a draft as an automatic report."""
+    return _report(text, review=False)
+
+
+def _report(text: str, *, review: bool) -> dict | None:
+    if not isinstance(text, str) or len(text) > 180 or text != " ".join(text.split()):
+        return None
+    if not (parsed := _parse(text, keep_verb=True, review=review)):
         return None
     selected, action = parsed
     if attributed_request(text) or _WHEN.fullmatch(selected.topic):
@@ -193,3 +209,32 @@ def report(text: str) -> dict | None:
         action = text[start:start + len(action)]
     proposal = {"purpose": selected.topic, "action": action, "value": selected.value, "mode": selected.mode}
     return proposal if report_spans(text, proposal) else None
+
+
+def review_candidate(text: str) -> dict | None:
+    """A single possible reading, for a host that can check the entire message.
+
+    The free-form purpose can include qualifying or even contradictory language.
+    It is never sufficient evidence on its own.
+    """
+    from .cognition import classify_segments
+
+    if report(text):
+        return None
+    candidate, context = None, []
+    for part in classify_segments({"media_type": "text/plain", "text": text}):
+        if part["act"] != "direct_statement" or "span" not in part:
+            return None
+        span = part["span"]
+        sentence = text[span["start"]:span["end"]]
+        if draft := _report(sentence, review=True):
+            if candidate:
+                return None
+            candidate = draft
+        elif choice(sentence):
+            return None  # Do not select one of several choices.
+        else:
+            context.append(sentence.casefold())
+    if candidate and any(candidate["purpose"].casefold() in other for other in context):
+        return None
+    return candidate

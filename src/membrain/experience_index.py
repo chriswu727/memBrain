@@ -5,7 +5,7 @@ Literal spans verify the words, not their interpretation. Never promote these hi
 from collections import defaultdict
 
 from . import cognition
-from .choices import attributed_request, choice, report, report_spans
+from .choices import attributed_request, choice, report, report_spans, review_candidate
 from .helpers import digest
 from .note_lineage import overruled_messages
 from .privacy import CONTACT_MARK, NUMBER_MARK, PRIVATE_MARK, SECRET_MARK, scrub
@@ -27,7 +27,8 @@ def review_token(brain):
     return {key: brain[key] for key in ("scope_generation", "recording_revision")}
 
 
-def _evidence(event, boundaries, proposal):
+def eligible_text(event):
+    """Source checks common to the handout, write and read. Policy is checked again under the lock."""
     from .host import is_command
 
     observed, scope = event["observed"], event["scope"]
@@ -41,23 +42,44 @@ def _evidence(event, boundaries, proposal):
             or scope["conversation_id"].startswith("membrain-") or not text or len(text) > MAX_REPORT
             or text != " ".join(text.split()) or scrub(text) != text or is_command(text) or attributed_request(text)
             or any(mark in text for mark in (CONTACT_MARK, NUMBER_MARK, PRIVATE_MARK, SECRET_MARK))
-            or kept_out(text, boundaries) or cognition._world(observed, text) != "real_world"):
+            or cognition._world(observed, text) != "real_world"):
         return None
-    spans = report_spans(text, proposal)
-    if not spans:
+    return text
+
+
+def _evidence(event, boundaries, proposal):
+    text = eligible_text(event)
+    if not text or kept_out(text, boundaries) or not isinstance(proposal.get("purpose"), str):
         return None
-    parts = cognition.evidence_segments(event)
-    if not all(part["act"] == "direct_statement" and "span" in part for part in parts):
-        return None
-    if not any(all(p["span"]["start"] <= left < right <= p["span"]["end"] for left, right in spans.values())
-               for p in parts):
-        return None
-    # If the literal reader already recognizes the report, do not let an annotation
-    # turn a preference into actual use, reverse a stop or select the old choice.
-    literal = choice(text)
-    if literal and (literal.preference or literal.mode != proposal["mode"] or literal.value != proposal["value"]):
-        return None
-    return spans
+    # Locate all three roles together. A repeated value in surrounding prose
+    # is fine, but another mention of the purpose can contradict the chosen sentence.
+    result = None
+    for part in cognition.evidence_segments(event):
+        if part["act"] != "direct_statement" or "span" not in part:
+            return None
+        start = part["span"]["start"]
+        sentence = text[start:part["span"]["end"]]
+        if not (spans := report_spans(sentence, proposal)):
+            if proposal["purpose"].casefold() in sentence.casefold():
+                return None
+            continue
+        if result:
+            return None
+        # Check the matched sentence even when the whole message is not a literal choice.
+        literal = choice(sentence)
+        if literal and (literal.preference or literal.mode != proposal["mode"]):
+            return None
+        if reading := report(sentence):
+            # The host can separate the activity and tool from incidental context.
+            # A refinement must stay inside each original role, including the NEW
+            # choice on a switch. Never move words between roles.
+            bounds = report_spans(sentence, reading)
+            if any(not bounds[k][0] <= left < right <= bounds[k][1] for k, (left, right) in spans.items()):
+                return None
+        elif literal and literal.value != proposal["value"]:
+            return None
+        result = {name: [start + left, start + right] for name, (left, right) in spans.items()}
+    return result
 
 
 def _scope(event):
@@ -96,12 +118,19 @@ def prepare(service, conn, principal, brain, by_sequence, keys, previous):
             continue
         if any(type(proposal.get(k)) is not int or proposal[k] != v for k, v in review_token(brain).items()):
             continue
-        automatic = "source" in proposal
-        if automatic:
-            if (set(proposal) != {"source", *review_token(brain)}
-                    or proposal["source"] != source_key(params, event["event_id"], event["sequence"])):
+        automatic = "source" in proposal and "confirmation" not in proposal
+        if "source" in proposal:
+            source = source_key(params, event["event_id"], event["sequence"])
+            if proposal["source"] != source or set(proposal) - {"source", "confirmation", *review_token(brain)}:
                 continue
-            proposal = report(event["observed"]["content"].get("text"))
+            text = event["observed"]["content"].get("text")
+            if automatic:
+                proposal = report(text)
+            else:
+                candidate = review_candidate(text) if eligible_text(event) else None
+                if not candidate or proposal["confirmation"] != digest([source, candidate]):
+                    continue
+                proposal = candidate  # Explicitly reviewed by the host. No automatic fallback.
         if not proposal or proposal.get("mode") not in MODES:
             continue
         spans = _evidence(event, boundaries, proposal)
@@ -119,13 +148,12 @@ def _history(reports):
     if len({event["scope"]["conversation_id"] for event, _, _ in regular}) < 2:
         return None
     # In "I recorded X with Y" the object alone cannot distinguish recording from editing.
-    # Never infer repeated use when automatic reports disagree on the activity itself.
+    # Apply the same constraint to host interpretations and literal reports.
     actions = set()
     for event, fields, _ in regular:
-        if fields.get("automatic") and fields["mode"] == "use":
+        if fields["mode"] == "use":
             action = event["observed"]["content"]["text"][slice(*fields["action"])].casefold()
-            if action not in ("use", "used", "使用", "用"):
-                actions.add(action)
+            actions.add("use" if action in ("use", "used", "使用", "用") else action)
     if len(actions) > 1:
         return None
     start = max((i for i, (_, f, _) in enumerate(regular) if f["mode"] in ("switch", "stop")), default=0)

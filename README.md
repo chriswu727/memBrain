@@ -192,6 +192,7 @@ flowchart LR
 | Selective forgetting | Adjusts accessibility using age, representation, retention priority, and recorded use. Important memories can be protected. Lower accessibility is separate from deleting data. |
 | Detail on demand | Can present a verified short expression of an older memory and expand full detail for specific cues or explicit inspection. Original records remain stored; optional summaries are selected by the configured model. |
 | Cue-based recall | Uses lexical retrieval, optional semantic embeddings, and bounded contextual links to find candidates. Relevant short replies can be reached through adjacent sources. |
+| [Learning from reported use](evaluations/activity-review/README.md) | During indexing, a host can check a suggested activity against the whole message or quote the user's words itself. Deliberate recall can show tentative changes across conversations with their sources. The host can misread the context. |
 | Revision and uncertainty | Keeps source versions, conditions, conflicts, and applicability labels so new information can qualify older memories. |
 | Traceable learning | Retains supporting source references and checks proposed memories before publication. Model judgments remain fallible. |
 | Persistent identity | Keeps the brain separate from the reply model and process, with explicit scope, restart, and recovery handling. |

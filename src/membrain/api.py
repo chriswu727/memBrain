@@ -65,8 +65,12 @@ class ExperienceSource(RuntimeBody):
     scope_generation: RuntimeCounter
 
 
+class ExperienceConfirmation(ExperienceSource):
+    confirmation: Annotated[str, Field(min_length=64, max_length=64)]
+
+
 class MessageCueItem(RuntimeBody):
-    experience: ExperienceProposal | ExperienceSource | None = None
+    experience: ExperienceProposal | ExperienceConfirmation | ExperienceSource | None = None
     event_id: RuntimeIdentifier | None = None
     sequence: RuntimeRevision | None = None
     producer_ref: RuntimeIdentifier | None = None
