@@ -17,6 +17,7 @@ def pinned_revisions() -> set[str]:
     for path in pin_runtime.LAUNCHERS:
         contents = path.read_text()
         assert 'git+https://' not in contents, path
+        assert re.findall(r"membrain-ai\[[^]]+\]", contents) == ["membrain-ai[embedded]"], path
         matches = ARCHIVE.findall(contents)
         assert matches and all(len(revision) == 40 for revision in matches), path
         revisions.update(matches)

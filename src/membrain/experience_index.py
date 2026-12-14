@@ -2,10 +2,17 @@
 
 Literal spans verify the words, not their interpretation. Never promote these hints into facts.
 """
-from collections import defaultdict
+from collections import Counter, defaultdict
 
-from . import activity_semantics, cognition
-from .choices import attributed_request, choice, report, report_spans, review_candidate
+from . import cognition
+from .choices import (
+    argument_text,
+    attributed_request,
+    choice,
+    report,
+    report_spans,
+    review_candidate,
+)
 from .helpers import digest
 from .note_lineage import overruled_messages
 from .privacy import CONTACT_MARK, NUMBER_MARK, PRIVATE_MARK, SECRET_MARK, scrub
@@ -74,8 +81,16 @@ def _evidence(event, boundaries, proposal):
             # A refinement must stay inside each original role, including the NEW
             # choice on a switch. Never move words between roles.
             bounds = report_spans(sentence, reading)
-            if any(not bounds[k][0] <= left < right <= bounds[k][1] for k, (left, right) in spans.items()):
-                return None
+            for key, (left, right) in spans.items():
+                start_of_role, end_of_role = bounds[key]
+                if start_of_role <= left < right <= end_of_role:
+                    continue
+                # The host may quote the entire argument, including a prefix the literal
+                # reader omits. Both spans must end at the same place in the same sentence.
+                if (key == "action" or right != end_of_role
+                        or argument_text(sentence[left:right]) != reading[key]):
+                    return None
+                spans[key] = bounds[key]
         elif literal and literal.value != proposal["value"]:
             return None
         result = {name: [start + left, start + right] for name, (left, right) in spans.items()}
@@ -105,7 +120,7 @@ def _protected(conn, params, keys):
 
 
 def _reviewable(service, conn, principal, brain, by_sequence, keys, previous):
-    """The initial read and locked write apply the same eligibility and source checks."""
+    """Verify the original source and recording authority under the cue write lock."""
     if not keys:
         return
     params = service._params(principal, brain["id"])
@@ -131,46 +146,14 @@ def _reviewable(service, conn, principal, brain, by_sequence, keys, previous):
         yield event, proposal, boundaries
 
 
-def inference_inputs(service, conn, principal, brain, proposals, found):
-    """Snapshot only authorized cue-only sources. Never send raw text to an arbitrary embedding provider."""
-    requests = {n: p for n, p in proposals.items() if p.get("semantic") is True and "source" in p}
-    if not requests or not activity_semantics.enabled(service.embedding_provider):
-        return {}
-    params = service._params(principal, brain["id"])
-    cursor = conn.execute("SELECT reviewed_through_sequence FROM memory_cue_progress "
-                          "WHERE tenant_id=%s AND owner_id=%s AND brain_id=%s", params).fetchone()
-    previous = cursor["reviewed_through_sequence"] if cursor else 0
-    keys = {key for key, (_, cue) in found.items() if cue}
-    keys -= overruled_messages(service, conn, principal, brain, keys)
-    inputs = {}
-    for event, _, boundaries in _reviewable(service, conn, principal, brain, requests, keys, previous):
-        text = eligible_text(event)
-        if (not text or kept_out(text, boundaries) or report(text)
-                or any(part["act"] != "direct_statement" for part in cognition.evidence_segments(event))):
-            continue
-        inputs[event["event_id"]] = (event["revision"], text)
-        if len(inputs) >= activity_semantics.MAX_REPORTS:
-            break
-    return inputs
-
-
-def prepare(service, conn, principal, brain, by_sequence, keys, previous, inferred):
-    """Recheck original event, revision and policy under the write lock after all inference."""
-    result = {}
+def prepare(service, conn, principal, brain, by_sequence, keys, previous):
+    """Recheck original event, revision and policy under the write lock after cue preparation."""
+    result, checked = {}, {}
     for event, proposal, boundaries in _reviewable(service, conn, principal, brain, by_sequence, keys, previous):
         automatic = "source" in proposal and "confirmation" not in proposal
-        version = VERSION
         if automatic:
-            text = event["observed"]["content"].get("text")
-            literal = report(text)
-            prediction = inferred.get(event["event_id"])
-            if (not literal and proposal.get("semantic") is True and prediction
-                    and activity_semantics.enabled(service.embedding_provider)
-                    and prediction[:2] == (event["revision"], text)):
-                version = activity_semantics.VERSION
-                proposal = prediction[2]
-            else:
-                proposal = literal
+            # Legacy semantic requests are compatible only with the literal fallback.
+            proposal = report(event["observed"]["content"].get("text"))
         elif "source" in proposal:
             text = eligible_text(event)
             candidate = review_candidate(text) if text else None
@@ -181,10 +164,33 @@ def prepare(service, conn, principal, brain, by_sequence, keys, previous, inferr
             continue
         spans = _evidence(event, boundaries, proposal)
         if spans:
+            purpose = event["observed"]["content"]["text"][slice(*spans["purpose"])]
             result[event["event_id"]] = {
-                "version": version, "mode": proposal["mode"], "group": _key(event, proposal["purpose"]), **spans,
+                "version": VERSION, "mode": proposal["mode"], "group": _key(event, purpose), **spans,
                 **({"automatic": True} if automatic else {})}
+            if "source" not in by_sequence[event["sequence"]]:
+                checked[event["sequence"]] = event, result[event["event_id"]]
+    _link_reviewed(checked, by_sequence)
     return result
+
+
+def _link_reviewed(checked, proposals):
+    """Bind one independently reviewed pair, never an alias or transitive cluster."""
+    edges = [(older, newer) for newer in checked
+             if type(older := proposals[newer].get("same_purpose_as")) is int
+             and older < newer and older in checked]
+    counts = Counter(key for edge in edges for key in edge)
+    for left, right in edges:
+        if counts[left] != 1 or counts[right] != 1:
+            continue
+        a, old = checked[left]
+        b, new = checked[right]
+        if (_scope(a) != _scope(b) or a["scope"]["conversation_id"] == b["scope"]["conversation_id"]
+                or old["group"] == new["group"] or "exception" in (old["mode"], new["mode"])):
+            continue
+        # A surviving half cannot name, retrieve or stand in for a removed message.
+        old["review_pair"] = new["review_pair"] = digest(
+            [[event["event_id"], event["revision"]] for event in (a, b)])
 
 
 def _evolution(ordered):
@@ -247,21 +253,10 @@ def _history(reports):
             actions.add("use" if action in ("use", "used", "使用", "用") else action)
     if len(actions) > 1:
         return None
-    # A semantic span can include incidental context or drop a qualifier.
-    # Neither equate nested names nor infer a conflict from that difference.
-    values = {value.casefold() for _, _, value in regular}
-    for _, fields, value in regular:
-        if fields["version"] in activity_semantics.VERSIONS:
-            term = value.casefold()
-            if any(term != other and (term in other or other in term) for other in values):
-                return None
     return {**_evolution(ordered),
             "sources": [{**{k: event[k] for k in ("event_id", "revision", "sequence")},
                          **{k: fields[k] for k in ("mode", *FIELDS)},
-                         **({"automatic": True} if fields.get("automatic") else {}),
-                         **({"semantic": True, "reader_version": fields["version"]}
-                            if fields["version"] in activity_semantics.VERSIONS else {})}
-                        for event, fields, _ in ordered]}
+                         **({"automatic": True} if fields.get("automatic") else {})} for event, fields, _ in ordered]}
 
 
 def _mentions(conn, params, brain, events):
@@ -312,7 +307,8 @@ def groups_for_read(service, conn, principal, brain, rows, note_overrides):
     from .experience_comparisons import MAX_PURPOSES
 
     compare = 2 <= len(groups) <= MAX_PURPOSES and service.embedding_provider is not None
-    candidates = [key for key in groups if compare or len(groups[key]) > 1]
+    candidates = [key for key, group in groups.items()
+                  if compare or len(group) > 1 or group[0]["experience"].get("review_pair")]
     if not candidates:
         return {}, False
     # A partial group could omit a stop or switch. One indexed lookup per purpose
@@ -336,15 +332,13 @@ def groups_for_read(service, conn, principal, brain, rows, note_overrides):
         reports = []
         for row in groups[key]:
             event, fields = events[row["event_id"]], row["experience"]
-            inferred = fields["version"] in activity_semantics.VERSIONS
-            if (row["event_revision"] != event["revision"]
-                    or (inferred and not (fields.get("automatic") and activity_semantics.enabled(service.embedding_provider)))
-                    or (not inferred and fields["version"] != VERSION)):
+            # Preserve old inferred offsets on disk. They cannot count as host-reviewed evidence.
+            if row["event_revision"] != event["revision"] or fields["version"] != VERSION:
                 break
             text = event["observed"]["content"]["text"]
             quotes = {name: text[slice(*fields[name])] for name in FIELDS}
             spans = _evidence(event, boundaries, {**quotes, "mode": fields["mode"]})
-            if fields.get("automatic") and not inferred and report(text) != {**quotes, "mode": fields["mode"]}:
+            if fields.get("automatic") and report(text) != {**quotes, "mode": fields["mode"]}:
                 break
             if _key(event, quotes["purpose"]) != key or spans != {k: fields[k] for k in FIELDS}:
                 break
@@ -367,13 +361,25 @@ def describe(snapshot, provider):
     histories = [history for _, _, reports in groups.values() if (history := _history(reports))]
     if histories:
         result["experience_histories"] = sorted(histories, key=lambda h: h["sources"][-1]["sequence"], reverse=True)
+    reviewed = defaultdict(list)
+    for key, (_, _, reports) in groups.items():
+        if len(reports) == 1 and (pair := reports[0][1].get("review_pair")):
+            reviewed[pair].append(key)
+    comparisons = []
+    links = [(*members, True) for members in reviewed.values() if len(members) == 2]
     if compare:
-        comparisons = []
-        for a, b in pairs(provider, groups):
-            if history := _history(groups[a][2] + groups[b][2]):
-                comparisons.append({"possible_state": history["state"], "sources": history["sources"],
-                                    **{k: history[k] for k in ("evolution", "resumed") if k in history}})
-        if comparisons:
-            result["experience_comparisons"] = sorted(
-                comparisons, key=lambda h: h["sources"][-1]["sequence"], reverse=True)
+        unpaired = {key: group for key, group in groups.items()
+                    if not any(fields.get("review_pair") for _, fields, _ in group[2])}
+        if len(unpaired) >= 2:
+            links.extend((a, b, False) for a, b in pairs(provider, unpaired))
+    for a, b, by_host in links:
+        if groups[a][0] != groups[b][0]:
+            continue
+        if history := _history(groups[a][2] + groups[b][2]):
+            comparisons.append({"possible_state": history["state"], "sources": history["sources"],
+                                **({"reviewed_by_host": True} if by_host else {}),
+                                **{k: history[k] for k in ("evolution", "resumed") if k in history}})
+    if comparisons:
+        result["experience_comparisons"] = sorted(
+            comparisons, key=lambda h: h["sources"][-1]["sequence"], reverse=True)
     return result

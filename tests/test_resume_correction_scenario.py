@@ -7,11 +7,9 @@ install" (or "set up my dev machine", or the same request in Chinese). The agent
 user explaining again, never bring back "PostgreSQL everywhere", and the user should be able to see the basis.
 
 Played on a real local installation through the plugin's hooks and MCP tools, on the scenario clock, with no model
-(``resume_correction_world``). The host's part is played twice: a diligent host that saves and replaces notes, indexes
-messages when asked and searches; and a lazy host that calls no memBrain tool. A short history (only the scenario's
-messages, as in a user's first week) and a busy one (thirty more messages of other project talk on days 4, 6 and 7)
-are both measured, the busy one with keyword recall only (a fresh installation before the embedding model arrives)
-and with the local embedding model.
+(``resume_correction_world``). The host is scripted in three ways. One writes notes, indexes messages and searches.
+Another only supplies cues. The third calls no tool. The busy week adds thirty turns of unrelated project talk.
+The wording of the cues is controlled, so this tests retrieval given host input, not the agent's judgment.
 
 Tests pass where today's behaviour is right. Where it is wrong or missing they are strict xfails naming why, so a
 change that fixes one turns it into a failure that has to be looked at. Whether a host model then answers correctly
@@ -59,24 +57,24 @@ def lazy(tmp_path_factory):
 
 
 @pytest.fixture(scope="module")
-def lazy_busy_keywords(tmp_path_factory):
-    with built_world(tmp_path_factory, "lazy", busy=True) as world:
+def indexed_busy(tmp_path_factory):
+    with built_world(tmp_path_factory, "indexer", busy=True) as world:
         yield world
 
 
 @pytest.fixture(scope="module")
 def lazy_busy(tmp_path_factory):
-    with built_world(tmp_path_factory, "lazy", busy=True, model=True) as world:
+    with built_world(tmp_path_factory, "lazy", busy=True) as world:
         yield world
 
 
 @pytest.fixture(scope="module")
 def diligent_busy(tmp_path_factory):
-    with built_world(tmp_path_factory, "diligent", busy=True, model=True) as world:
+    with built_world(tmp_path_factory, "diligent", busy=True) as world:
         yield world
 
 
-WORLDS = ["diligent", "lazy", "lazy_busy_keywords", "lazy_busy", "diligent_busy"]
+WORLDS = ["diligent", "lazy", "lazy_busy", "indexed_busy", "diligent_busy"]
 
 
 @pytest.fixture
@@ -194,8 +192,8 @@ def test_a_short_history_is_given_whole_with_both_messages_dated_and_the_correct
     *(pytest.param(world, marks=pytest.mark.xfail(strict=True, reason=(
         "A lazy host saves no notes, so no note replaced the decision: a message is marked only when a current note "
         "overruled it (note_lineage.superseded), never by reading its text. Only the order and a generic header "
-        "sentence tell this host the day-1 decision was corrected."))) for world in ("lazy", "lazy_busy_keywords",
-                                                                                   "lazy_busy"))], indirect=True)
+        "sentence tell this host the day-1 decision was corrected."))) for world in ("lazy", "lazy_busy",
+                                                                                   "indexed_busy"))], indirect=True)
 def test_the_earlier_decision_is_marked_as_superseded_wherever_it_is_shown(world):
     shown = [line for capture in world.captures["day8"].values()
              for line in history_lines(capture["session_start"]) + memory_lines(capture["user_prompt"])
@@ -205,8 +203,8 @@ def test_the_earlier_decision_is_marked_as_superseded_wherever_it_is_shown(world
     assert shown and all(re.search(r"supersed|correct|replac", line, re.IGNORECASE) for line in shown)
 
 
-@pytest.mark.parametrize("world", ["lazy", "lazy_busy_keywords", "lazy_busy"], indirect=True)
-def test_a_lazy_host_gets_no_notes_at_all(world):
+@pytest.mark.parametrize("world", ["lazy", "lazy_busy", "indexed_busy"], indirect=True)
+def test_a_host_that_writes_no_notes_gets_none(world):
     for capture in world.captures["day8"].values():
         assert "<membrain-notes>" not in received(capture)
     assert world.notes() == []
@@ -214,7 +212,7 @@ def test_a_lazy_host_gets_no_notes_at_all(world):
 
 # 4. A busy week: the history block no longer reaches day 1 or day 3 ----------------------------------------------
 
-@pytest.mark.parametrize("world", ["lazy_busy_keywords", "lazy_busy", "diligent_busy"], indirect=True)
+@pytest.mark.parametrize("world", ["lazy_busy", "indexed_busy", "diligent_busy"], indirect=True)
 def test_after_a_busy_week_the_session_history_holds_neither_message(world):
     for capture in world.captures["day8"].values():
         opening = capture["session_start"]
@@ -225,9 +223,9 @@ def test_after_a_busy_week_the_session_history_holds_neither_message(world):
 
 # What the prompt hook recalls for each wording, by world: True where the day-3 correction arrives unasked.
 CORRECTION_RECALLED = {
-    ("lazy_busy_keywords", "finish"): True, ("lazy_busy_keywords", "dev_machine"): False,
-    ("lazy_busy_keywords", "chinese"): False,
-    ("lazy_busy", "finish"): True, ("lazy_busy", "dev_machine"): True, ("lazy_busy", "chinese"): True,
+    ("lazy_busy", "finish"): True, ("lazy_busy", "dev_machine"): False,
+    ("lazy_busy", "chinese"): False,
+    ("indexed_busy", "finish"): True, ("indexed_busy", "dev_machine"): True, ("indexed_busy", "chinese"): True,
     ("diligent_busy", "finish"): True, ("diligent_busy", "dev_machine"): True, ("diligent_busy", "chinese"): True,
 }
 MISSES = {key for key, value in CORRECTION_RECALLED.items() if not value}
@@ -235,7 +233,7 @@ MISSES = {key for key, value in CORRECTION_RECALLED.items() if not value}
 
 @pytest.mark.parametrize(("world", "variant"), [
     pytest.param(world, variant, marks=pytest.mark.xfail(strict=True, reason=(
-        "Keyword recall only (no embedding model yet): the wording shares no word with the correction, and no "
+        "No agent cues or matching terms: the wording shares no word with the correction, and no "
         "note exists for a lazy host, so the correction does not reach this session.")) if (world, variant) in MISSES
         else ()) for world, variant in CORRECTION_RECALLED], indirect=["world"])
 def test_after_a_busy_week_the_prompt_hook_recalls_the_correction_with_its_date(world, variant):
@@ -243,16 +241,15 @@ def test_after_a_busy_week_the_prompt_hook_recalls_the_correction_with_its_date(
     assert line_with(lines, CORRECTION) == f"- [{DATE[3]} · user said] {CORRECTION}"
 
 
-@pytest.mark.parametrize("world", ["lazy_busy_keywords", "lazy_busy"], indirect=True)
-def test_a_lazy_host_is_asked_on_day8_to_index_what_it_never_indexed(world):
+def test_a_lazy_host_is_asked_on_day8_to_index_what_it_never_indexed(lazy_busy):
     """The cue phrases that help keyword recall come from the host (memory_consolidate); a host that ignores the
     request leaves every earlier message unindexed."""
-    notice = block(world.captures["day8"]["finish"]["session_start"], "notice")
+    notice = block(lazy_busy.captures["day8"]["finish"]["session_start"], "notice")
     found = re.search(r"(\d+) earlier messages have not been indexed by memory yet", notice)
     assert found and int(found.group(1)) >= 39
 
 
-@pytest.mark.parametrize("world", ["lazy_busy_keywords", "lazy_busy", "diligent_busy"], indirect=True)
+@pytest.mark.parametrize("world", ["lazy_busy", "indexed_busy", "diligent_busy"], indirect=True)
 def test_when_both_messages_are_recalled_the_correction_comes_after_the_decision(world):
     for capture in world.captures["day8"].values():
         lines = memory_lines(capture["user_prompt"])
@@ -262,11 +259,12 @@ def test_when_both_messages_are_recalled_the_correction_comes_after_the_decision
             assert lines.index(decision) < lines.index(correction)
 
 
-def test_a_diligent_host_after_a_busy_week_is_shown_the_stale_decision_beside_the_corrected_note(diligent_busy):
-    """The notes block holds the corrected note; the prompt's recall, below it, holds the day-1 message as well."""
+def test_local_setup_uses_the_correction_without_the_unrelated_earlier_decision(diligent_busy):
+    """The old vector route also recalled the superseded decision. Direct database searches still reach it."""
     capture = diligent_busy.captures["day8"]["finish"]
     assert line_with(note_lines(capture["session_start"]), NOTE_CORRECTED)
-    assert line_with(memory_lines(capture["user_prompt"]), DECISION)
+    assert line_with(memory_lines(capture["user_prompt"]), CORRECTION)
+    assert not line_with(memory_lines(capture["user_prompt"]), DECISION)
 
 
 # 5. memory_recall, as a diligent host would search ------------------------------------------------------------------
@@ -297,8 +295,8 @@ def test_a_search_for_the_database_returns_the_current_note(world):
     assert line_with(lines, DECISION).startswith(f"- [{DATE[1]} · user said · superseded by your note of {DATE[3]}] ")
 
 
-@pytest.mark.parametrize("world", ["lazy", "lazy_busy_keywords", "lazy_busy"], indirect=True)
-def test_a_lazy_hosts_search_has_no_note_and_marks_nothing(world):
+@pytest.mark.parametrize("world", ["lazy", "lazy_busy", "indexed_busy"], indirect=True)
+def test_without_notes_search_marks_nothing(world):
     for context in world.captures["recall"].values():
         assert " · note] " not in context and "superseded" not in context
 

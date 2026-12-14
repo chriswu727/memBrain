@@ -17,8 +17,11 @@ from membrain.helpers import digest, uid
 pytestmark = pytest.mark.integration
 HEX = re.compile(r"(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])")
 ZERO = "0" * 64
-SECRET = "My passport number ends in 7741 and it lives in the blue drawer."
-REPLY = "Noted: the passport ending 7741 is in the blue drawer."
+# A four-digit substring alone can match the tenant UUID on every row, even before recording.
+# A non-hex prefix distinguishes the synthetic secret from control IDs, timestamps and hashes.
+SUFFIX = "ZX7741"
+SECRET = f"My passport number ends in {SUFFIX} and it lives in the blue drawer."
+REPLY = f"Noted: the passport ending {SUFFIX} is in the blue drawer."
 CONTROL = "I water the fig tree on Sundays."
 
 
@@ -43,6 +46,21 @@ def rows(harness):
             found[table] = [row["value"] for row in conn.execute(
                 f"SELECT t::text AS value FROM {table} t WHERE {condition}", values)]
     return found
+
+
+def assert_erased(harness):
+    stored = rows(harness)
+    assert not [table for table, values in stored.items() for value in values
+                if SUFFIX in value or "blue drawer" in value]
+    # This principal has no other Han cues. Even a single surviving posting is a leak.
+    assert stored["memory_cue_han"] == []
+
+
+def index_secret(harness, secret):
+    harness.memory.write_message_cues([{"event_id": secret, "cues": ["passport location", "护照存放位置"]}])
+    stored = rows(harness)
+    assert any(SUFFIX in value for value in stored["memory_events"])
+    assert any("护照" in value for value in stored["memory_cue_han"])
 
 
 def digests(harness):
@@ -73,7 +91,7 @@ def record(harness):
                            branch_id="main", source_event_key="secret-reply", producer_ref="service-test",
                            parent_source_event_keys=["secret"])
     drain(harness)
-    harness.memory.write_message_cues([{"event_id": secret, "cues": ["passport location"]}])
+    index_secret(harness, secret)
     harness.memory.write_note("The passport is in the blue drawer.", source_event_ids=[secret])
     harness.memory.recall(SECRET, conversation_id="chat", branch_id="main")
     harness.memory.prepare("turn-" + uid(), conversation_id="chat", branch_id="main",
@@ -117,9 +135,7 @@ def test_erasing_a_message_leaves_no_digest_of_it_or_of_anything_derived_from_it
             (harness.principal.tenant_id,))}
     left = {value: sorted(after[value]) for value in captured & set(after) if value not in set(ALLOWED) | job_ids}
     assert left == {}
-    text = rows(harness)
-    assert not [table for table, values in text.items() for value in values
-                if "7741" in value or "blue drawer" in value]
+    assert_erased(harness)
     # The control message keeps its own digests.
     assert digest({"media_type": "text/plain", "text": CONTROL}) in after
 
@@ -137,6 +153,7 @@ def test_an_older_archive_restored_after_the_erasure_keeps_the_message_erased(ha
     harness.observe(CONTROL, source_key="control")
     secret = harness.observe(SECRET, source_key="secret")["accepted_event_ids"][0]
     drain(harness)
+    index_secret(harness, secret)
     exported = harness.memory.export(conversation_id="chat", branch_id="main")["result"]
     with harness.database.transaction(harness.principal) as conn:
         saved = conn.execute("SELECT manifest_hash,document FROM memory_archives WHERE tenant_id=%s AND id=%s",
@@ -162,4 +179,4 @@ def test_an_older_archive_restored_after_the_erasure_keeps_the_message_erased(ha
         assert counts["excluded_deleted_count"] >= 1 and counts["quarantined_event_count"] == 0
         timeline = harness.memory.timeline(roles=("user", "assistant"), conversation_id="chat")["items"]
         assert [item["text"] for item in timeline] == [CONTROL]
-    assert not [table for table, values in rows(harness).items() for value in values if "7741" in value]
+        assert_erased(harness)

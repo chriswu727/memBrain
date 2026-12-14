@@ -134,7 +134,7 @@ def test_setup_opens_a_single_use_guided_page_without_provider_configuration(tmp
     parser = argparse.ArgumentParser()
     plugin_cli.add_commands(parser.add_subparsers(dest="command"))
     args = parser.parse_args(["plugin", "setup", "--directory", str(tmp_path), "--no-browser"])
-    monkeypatch.setattr(plugin, "start", lambda directory: {"semantic_recall": "downloading", "recording": "on"})
+    monkeypatch.setattr(plugin, "start", lambda directory: {"semantic_recall": "host", "recording": "on"})
     monkeypatch.setattr(local_profile, "load_profile", lambda directory: SimpleNamespace(base_url="http://127.0.0.1:8788"))
     plugin_cli.dispatch(args)
     output = capsys.readouterr().out
@@ -143,35 +143,22 @@ def test_setup_opens_a_single_use_guided_page_without_provider_configuration(tmp
     assert host.consume_ui_code(tmp_path, code) and not host.consume_ui_code(tmp_path, code)
 
 
-def test_model_download_failure_is_visible_and_can_be_retried_without_saving_error_content(tmp_path, monkeypatch):
-    from membrain import local_embeddings
-
-    monkeypatch.setattr(local_embeddings, "runtime_available", lambda: True)
-    monkeypatch.setattr(local_embeddings, "installed", lambda directory: None)
-    def fail(directory):
-        raise OSError("private proxy credentials must not be written")
-    monkeypatch.setattr(local_embeddings, "download", fail)
-    with pytest.raises(OSError):
-        host.fetch_model(tmp_path)
-    assert host.semantic_state(tmp_path) == "download_failed"
-    assert "credentials" not in (tmp_path / "plugin" / "model-download-error.json").read_text()
-    launched = []
-    monkeypatch.setattr(host, "_detached", launched.append)
-    host._fetch_in_background(tmp_path)
-    host._fetch_in_background(tmp_path)
-    assert len(launched) == 1 and host.semantic_state(tmp_path) == "downloading"
+def test_plugin_cli_cannot_launch_a_download(capsys):
+    parser = argparse.ArgumentParser()
+    plugin_cli.add_commands(parser.add_subparsers(dest="command"))
+    with pytest.raises(SystemExit) as exc:
+        parser.parse_args(["plugin", "fetch-model"])
+    assert exc.value.code == 2
+    assert "fetch-model" in capsys.readouterr().err
 
 
-def test_a_failed_download_launcher_does_not_leave_a_false_downloading_state(tmp_path, monkeypatch):
-    from membrain import local_embeddings
-
-    monkeypatch.setattr(local_embeddings, "runtime_available", lambda: True)
-    monkeypatch.setattr(local_embeddings, "installed", lambda directory: None)
-    def fail(arguments):
-        raise OSError("cannot spawn")
-    monkeypatch.setattr(host, "_detached", fail)
-    host._fetch_in_background(tmp_path)
-    assert host.semantic_state(tmp_path) == "download_failed"
+def test_legacy_download_error_is_ignored_and_preserved(tmp_path):
+    marker = host.state_directory(tmp_path) / "model-download-error.json"
+    marker.write_text('{"type": "OSError"}')
+    status = host.installation_status(tmp_path)
+    assert status["semantic_recall"] == "host"
+    assert "OSError" not in json.dumps(status)
+    assert marker.read_text() == '{"type": "OSError"}'
 
 
 @pytest.mark.skipif(not embedded_database.available(), reason="embedded PostgreSQL binaries are not installed")

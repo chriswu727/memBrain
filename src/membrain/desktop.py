@@ -24,7 +24,7 @@ import httpx
 
 from . import __version__
 from .build_identity import BUILD_ID, SCHEMA_ID
-from .config import activity_inference_enabled, configured_service
+from .config import configured_service
 from .helpers import Principal
 from .local_profile import (
     LocalProfileBusy,
@@ -173,7 +173,6 @@ def _fingerprint(profile, *, settings=None) -> str:
     from .recovery_profile import load_binding
 
     values = {"database_port": profile.database_port, "api_port": profile.api_port,
-              "activity_inference": settings.activity_inference if settings is not None else activity_inference_enabled(),
               "recovery_binding": load_binding(profile), "version": __version__, "build_id": BUILD_ID}
     return hashlib.sha256(json.dumps(values, sort_keys=True).encode()).hexdigest()
 
@@ -608,23 +607,13 @@ class LocalSupervisor:
             authenticate(authorization)
             path = self.profile.directory / "plugin" / "spool.jsonl"
             pending = host.host_queue.pending(path)
-            semantic = host.semantic_state(self.profile.directory)
-            if semantic == "ready" and getattr(app.state.service, "embedding_provider", None) is None:
-                # Installed but not yet picked up by this service's provider; it activates in place.
-                semantic = "activating"
-            return {**self.snapshot(), "semantic_recall": semantic, "pending_records": pending}
+            return {**self.snapshot(), "semantic_recall": host.semantic_state(self.profile.directory),
+                    "pending_records": pending}
 
         @app.post("/v1/local/semantic-model")
-        def prepare_semantic_model(authorization: str | None = Header(default=None)):
-            from . import host
-
+        def retired_model_endpoint(authorization: str | None = Header(default=None)):
             authenticate(authorization)
-            state = host.semantic_state(self.profile.directory)
-            if state == "unavailable":
-                raise HTTPException(409, "Local model support is missing. Reinstall with the semantic extra.")
-            if state != "ready":
-                host._fetch_in_background(self.profile.directory)
-            return {"semantic_recall": host.semantic_state(self.profile.directory)}
+            raise HTTPException(410, "Your agent interprets memory. The plugin no longer downloads models.")
 
         @app.get("/v1/local/status")
         def local_status(authorization: str | None = Header(default=None)):

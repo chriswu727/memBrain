@@ -204,9 +204,9 @@ def test_status_lists_where_everything_is_and_what_runs(machine, monkeypatch):
     assert sorted(item["role"] for item in found["processes"]) == ["database", "service"]
     assert found["agents"] == [{"host": "claude-code", "plugin": str(plugin_root), "plugin_data": None}]
     lines = lifecycle.status_lines(json.loads(result.stdout))
-    assert lines[0] == "Service: running. Recording: on. Semantic recall: not downloaded."
+    assert lines[0] == "Service: running. Recording: on. Interpretation by host agent."
     assert lines[1] == "memBrain on this computer:"
-    assert lines[2].startswith(f"  Your memory (messages, notes, database, local model, logs): {machine.data}, ")
+    assert lines[2].startswith(f"  Your memory (messages, notes, database, logs): {machine.data}, ")
     assert f"  Claude Code's copy of the plugin: {plugin_root}" in lines
     assert lines[-2].startswith("  Running: the memory service (process ")
     assert lines[-1] == ("Stop for now: membrain plugin stop. Remove: membrain plugin uninstall (asks first; "
@@ -512,7 +512,7 @@ def test_uninstall_keeps_records_that_arrive_during_export(sandbox, monkeypatch)
     (["/u/tools/membrain-ai/bin/python", "-m", "membrain.cli", "plugin", "mcp", "--directory", "/d"], "tool server"),
     (["/u/bin/python", "/u/bin/membrain", "plugin", "hook", "user-prompt"], None),
     (["/u/bin/python", "/u/bin/membrain", "plugin", "start"], "command"),
-    (["uv", "tool", "install", "--quiet", "--python", "3.12", "membrain-ai[embedded,semantic] @ https://x/a.zip"],
+    (["uv", "tool", "install", "--quiet", "--python", "3.12", "membrain-ai[embedded] @ https://x/a.zip"],
      "installer"),
     (["uv", "tool", "run", "--from", "membrain-ai", "membrain", "plugin", "mcp"], None),  # Its child is counted.
     (["/usr/bin/python3", "-m", "pytest"], None),

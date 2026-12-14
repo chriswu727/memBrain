@@ -11,9 +11,8 @@ plays the host's part in one of two ways:
 - ``lazy``: it calls no memBrain tool at all. Only the hooks record the conversation.
 
 ``busy`` adds ordinary project talk on days 4, 6 and 7, enough that a new session's history block no longer holds
-every earlier message, as it would not after a working week. ``model`` copies the local embedding model into the
-installation (``MEMBRAIN_TEST_EMBEDDING_MODEL``), as the plugin downloads it after the first start; without it recall is
-by keywords only, as on a fresh installation before the download finishes.
+every earlier message. The third host, ``indexer``, supplies cues during consolidation but never saves notes.
+The cue phrases are authored host inputs. This does not measure whether any particular agent will supply them.
 
 Everything the host receives on day 8 before it answers is kept verbatim in ``World.captures``. With
 ``RESUME_CORRECTION_DUMP`` set to a directory, each world also writes its captures there as JSON (for the report).
@@ -38,7 +37,6 @@ from membrain import embedded_database, evaluation_clock, host, plugin
 from membrain.notes import list_notes
 
 ROOT = Path(__file__).resolve().parents[1]
-MODEL = os.environ.get("MEMBRAIN_TEST_EMBEDDING_MODEL")
 UTC = datetime.UTC
 
 
@@ -144,7 +142,8 @@ DAY8_REPLY = "Finishing the local install on SQLite now; PostgreSQL stays on the
 # Cue phrases the diligent host writes when the session notice asks it to index earlier messages: the category of
 # each lasting fact, as CONSOLIDATION_INSTRUCTIONS asks. Only the correction itself is about the local setup.
 CUES = {DECISION: ["user Tidepool database choice"],
-        CORRECTION: ["user Tidepool database choice", "user Tidepool local and server setup"],
+        CORRECTION: ["user Tidepool database choice", "user Tidepool local and server setup",
+                     "development machine configuration", "本地环境与服务器数据库选择"],
         **{text: ["user frontend package manager preference"] for text in PNPM.values()},
         DISK: ["user laptop disk space"]}
 
@@ -191,9 +190,8 @@ def call(server, name: str, arguments: dict):
 
 @dataclass
 class World:
-    host_kind: str  # "diligent" or "lazy"
+    host_kind: str  # "diligent", "indexer" or "lazy"
     busy: bool
-    model: bool
     chain: bool = False
     memory: object = None
     note_ids: dict = field(default_factory=dict)
@@ -203,7 +201,7 @@ class World:
 
     @property
     def name(self) -> str:
-        return (f"{self.host_kind}-{'busy' if self.busy else 'short'}-{'model' if self.model else 'keywords'}"
+        return (f"{self.host_kind}-{'busy' if self.busy else 'short'}"
                 + ("-chain" if self.chain else ""))
 
     @property
@@ -226,7 +224,7 @@ class World:
         return result
 
     def _consolidate(self, server, notice: str) -> None:
-        """What the session notice asks: fetch a batch, then answer it with cues (diligent host only)."""
+        """What the session notice asks: fetch a batch, then answer it with cues."""
         if "memory_consolidate tool without arguments" not in notice:
             return
         batch = self._call(server, "memory_consolidate", {})
@@ -246,10 +244,10 @@ class World:
 
     def conversation(self, session: str, turns: list) -> None:
         diligent = self.host_kind == "diligent"
-        client, server = self._server() if diligent else (None, None)
+        client, server = self._server() if self.host_kind != "lazy" else (None, None)
         try:
             notice = plugin.session_start({"session_id": session}, self.directory) or ""
-            if diligent:
+            if server is not None:
                 self._consolidate(server, notice)
             for index, (text, reply) in enumerate(turns):
                 context = plugin.user_prompt({"session_id": session, "prompt": text, "prompt_id": f"t{index}"},
@@ -331,18 +329,13 @@ class World:
 
 
 @contextmanager
-def built_world(tmp_path_factory, host_kind: str, *, busy: bool = False, model: bool = False, chain: bool = False):
+def built_world(tmp_path_factory, host_kind: str, *, busy: bool = False, chain: bool = False):
     """A world played through day 8, then stopped. Skipped (as the other service tests are) without the embedded
-    database, or for ``model`` without the test embedding model. ``chain`` adds a second change on day 5."""
+    database. ``chain`` adds a second change on day 5."""
     if not embedded_database.available():
         pytest.skip("embedded PostgreSQL binaries are not installed")
-    from membrain import local_embeddings
-
-    if model and not (MODEL and local_embeddings.runtime_available() and local_embeddings.installed(Path(MODEL))):
-        pytest.skip("set MEMBRAIN_TEST_EMBEDDING_MODEL to an installation directory containing the model")
-    world = World(host_kind, busy, model, chain)
+    world = World(host_kind, busy, chain)
     patch = pytest.MonkeyPatch()
-    patch.setenv("MEMBRAIN_SEMANTIC", "0")  # Never download; the model, when wanted, is copied in.
     patch.setenv("PYTHON_DOTENV_DISABLED", "1")
     patch.setenv(evaluation_clock.ENV, "")  # Restored afterwards; the harness sets it for its profile.
     patch.setattr(harness, "STUB", True)
@@ -350,7 +343,7 @@ def built_world(tmp_path_factory, host_kind: str, *, busy: bool = False, model: 
     patch.setenv("PATH", str(host._entry_point().parent) + os.pathsep + os.environ.get("PATH", ""))
     directory = tmp_path_factory.mktemp(world.name) / "brain"
     try:
-        world.memory = harness.Memory(directory, Path(MODEL) if model else None, (free_port(), free_port()), DAY[1])
+        world.memory = harness.Memory(directory, None, (free_port(), free_port()), DAY[1])
         # The hook functions use the default tool names when the plugin's host is Claude Code.
         assert plugin.HOST_TOOLS["claude-code"]["note"] == "memory_note"
         conversations = list(CONVERSATIONS)
@@ -391,7 +384,7 @@ def received(capture: dict) -> str:
     return "\n\n".join(part for part in (capture.get("session_start"), capture.get("user_prompt")) if part)
 
 
-__all__ = ["CONVERSATIONS", "CORRECTION", "DATE", "DAY", "DAY8_REPLY", "DECISION", "DISK", "INFERRED_AFFECT", "MODEL",
+__all__ = ["CONVERSATIONS", "CORRECTION", "DATE", "DAY", "DAY8_REPLY", "DECISION", "DISK", "INFERRED_AFFECT",
            "NOTE_CORRECTED", "NOTE_DECISION", "NOTE_INFERRED", "NOTE_PNPM", "NOTE_THIRD", "PNPM", "PROMPTS", "QUERIES",
            "THIRD", "World",
            "block", "blocks", "built_world", "call", "harness", "history_lines", "host", "note_lines", "received"]

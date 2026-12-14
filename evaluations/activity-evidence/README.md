@@ -1,5 +1,7 @@
 # Does a report describe something the user actually did?
 
+> Historical experiment at `ec3fa4bd261d37fdb388f697c3aa3b4b59ff90d8`. Use that revision to reproduce this report. The plugin now relies on its host and no longer ships this reader or its weights.
+
 Keep the revised reader **opt-in**. It recognized more English accounts and completed more histories, lost two Chinese accounts, and still missed most unfamiliar actions. We rejected a separate attempt to filter misleading task comparisons.
 
 ## Fresh paired reports

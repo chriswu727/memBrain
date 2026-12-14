@@ -296,6 +296,17 @@ def test_baseline_setup_waits_for_download_and_service_readiness(runner, tmp_pat
     assert len(observed) == 3
 
 
+def test_host_only_baseline_needs_no_download_marker(runner, tmp_path, monkeypatch, capsys):
+    state = {"ready": True, "semantic_recall": "host"}
+    fake = SimpleNamespace(profile_directory=lambda value: tmp_path, installation_status=lambda directory: state)
+    monkeypatch.setitem(sys.modules, "membrain", SimpleNamespace(host=fake))
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps({"calls": [["wait_model_activation", [], {}]]})))
+    with pytest.raises(SystemExit) as exited:
+        exec(runner.SDK_SCRIPT, {})
+    assert exited.value.code == 0
+    assert json.loads(capsys.readouterr().out) == {"results": [state]}
+
+
 def test_baseline_activation_timeout_remains_a_failed_check(runner, tmp_path, monkeypatch, capsys):
     fake = SimpleNamespace(profile_directory=lambda value: tmp_path,
                            installation_status=lambda directory: {"ready": False},

@@ -1,77 +1,73 @@
-"""Exercise the actual opt-in path from the desktop supervisor through MCP, HTTP and E5."""
-import os
-import shutil
+"""Run a controlled handoff through MCP, the desktop service, SQL and the actual session hook."""
+import time
 from contextlib import suppress
-from pathlib import Path
 
 import pytest
 from test_memory_consolidation import _call, _turn
 
-from membrain import (
-    activity_semantics,
-    desktop,
-    embedded_database,
-    host,
-    local_embeddings,
-    local_profile,
-)
-from membrain.config import Settings
+from membrain import desktop, embedded_database, host, local_profile, plugin
 from membrain.mcp_server import create_server
 
-MODEL = os.environ.get("MEMBRAIN_TEST_EMBEDDING_MODEL")
 
-
-def test_local_profile_and_server_require_an_explicit_opt_in(tmp_path, monkeypatch):
+def test_plugin_never_inherits_operator_embedding_settings(tmp_path, monkeypatch):
     profile = local_profile.ensure_profile(tmp_path / "profile")
-    monkeypatch.delenv("MEMBRAIN_ACTIVITY_INFERENCE", raising=False)
-    before = profile.settings()
-    assert not before.activity_inference and not activity_semantics.enabled(None)
     fingerprint = desktop._fingerprint(profile)
     monkeypatch.setenv("MEMBRAIN_ACTIVITY_INFERENCE", "1")
-    assert Settings(database_url="unused").activity_inference
-    assert profile.settings().activity_inference
-    assert desktop._environment()["MEMBRAIN_ACTIVITY_INFERENCE"] == "1"
-    assert desktop._fingerprint(profile) != fingerprint
-    assert desktop._fingerprint(profile, settings=before) == fingerprint
-    monkeypatch.setenv("MEMBRAIN_ACTIVITY_INFERENCE", "unknown")
-    assert not profile.settings().activity_inference
+    monkeypatch.setenv("MEMBRAIN_SEMANTIC", "1")
+    monkeypatch.setenv("MEMORY_EMBEDDING_LOCAL_DIRECTORY", str(tmp_path))
+    assert profile.settings().embedding_local_directory is None
+    assert "MEMORY_EMBEDDING_LOCAL_DIRECTORY" not in desktop._environment()
+    assert desktop._fingerprint(profile) == fingerprint
 
 
-@pytest.mark.skipif(not MODEL or not embedded_database.available() or not local_embeddings.runtime_available(),
-                    reason="local E5 and embedded database required")
-def test_local_consolidation_can_infer_a_change_without_role_annotations(tmp_path, monkeypatch):
-    monkeypatch.setenv("MEMBRAIN_ACTIVITY_INFERENCE", "1")
-    monkeypatch.setenv("MEMBRAIN_SEMANTIC", "0")  # No downloads.
+@pytest.mark.skipif(not embedded_database.available(), reason="embedded database required")
+@pytest.mark.parametrize("linked", [False, True])
+def test_agent_supplied_link_is_required_for_a_cross_language_change(tmp_path, linked):
     directory = tmp_path / "brain"
-    host.ensure_installation(directory)
-    source = local_embeddings.installed(Path(MODEL))
-    target = local_embeddings.model_directory(directory)
-    for file in local_embeddings.FILES:
-        (target / file).parent.mkdir(parents=True, exist_ok=True)
-        try:
-            (target / file).hardlink_to(source / file)
-        except OSError:
-            shutil.copyfile(source / file, target / file)
+    texts = ["I used charcoal for figure drawing.", "我改用粉笔来画人体速写。"]
+    roles = [dict(purpose="figure drawing", action="used", value="charcoal", mode="use"),
+             dict(purpose="画人体速写", action="改用", value="粉笔", mode="switch")]
     try:
-        host.start(directory)
+        assert host.start(directory)["semantic_recall"] == "host"
         with host.ready_client(directory) as client:
             server = create_server(client, directory=directory)
-            texts = ["The paper arrived. I used chalk for lettering.", "I switched to ink for lettering."]
             for n, text in enumerate(texts):
                 _turn(directory, f"day-{n}", text, "Thanks.", str(n))
             batch = _call(server, "memory_consolidate", {})
-            assert "Local activity inference is enabled" in batch["instructions"]
-            entries = [{"id": m["id"], "cues": ["user activity"]} for m in batch["messages"]]
-            saved = _call(server, "memory_consolidate", {"cues": entries})
+            assert "same_purpose_as" in batch["instructions"]
+            assert [m["text"] for m in batch["messages"]] == texts
+            # Identical quotations, modes, search cues and queries. Only the agent's link differs.
+            if linked:
+                roles[1]["same_purpose_as"] = batch["messages"][0]["id"]
+            cues = [{"id": m["id"], "cues": ["studio sketch materials", "人物素描工具"],
+                     "experience": role} for m, role in zip(batch["messages"], roles, strict=True)]
+            saved = _call(server, "memory_consolidate", {"cues": cues})
             assert saved["experiences_indexed"] == 2
             ids = [m["event_id"] for m in client.timeline()["items"]]
-            history, = client.timeline(event_ids=ids, experiences=True)["experience_histories"]
-            assert history["state"] == "changed"
-            first, second = history["sources"]
-            assert first["semantic"] and first["automatic"] and "semantic" not in second
-            assert texts[0][slice(*first["value"])] == "chalk"
-            context = _call(server, "memory_recall", {"query": "lettering"})["context"]
-            assert "If the local activity reading is correct" in context and "a switch" in context
+            page = client.timeline(event_ids=ids, experiences=True)
+            assert not page.get("experience_histories")
+            assert bool(page.get("experience_comparisons")) is linked
+            if linked:
+                comparison, = page["experience_comparisons"]
+                assert comparison["reviewed_by_host"] and comparison["possible_state"] == "changed"
+            # Wait for the normal indexing worker, so both arms start with the same visible originals.
+            deadline = time.monotonic() + 60
+            while True:
+                status = client.dashboard()["status"]
+                if not status["pending_jobs"] and not status.get("index_lag"):
+                    break
+                assert time.monotonic() < deadline
+                time.sleep(0.2)
+            opening = plugin.session_start({"session_id": "new"}, directory)
+            recall = host.recall_context(client, "studio sketch materials", current_conversation="later")
+            for context in (opening, recall):
+                assert all(text in context for text in texts), context
+                for hint in ("If the purposes match", "a switch", "Current choice unconfirmed", "E1", "E2"):
+                    assert (hint in context) is linked, context
+            assert len(opening) <= host.SESSION_CONTEXT_CHARACTERS
+            _call(server, "memory_boundary", {"topic": "charcoal"})
+            hidden = plugin.session_start({"session_id": "private"}, directory) or ""
+            assert texts[0] not in hidden and "a switch" not in hidden  # The boundary itself names its topic.
     finally:
         with suppress(desktop.DesktopError):
             desktop.stop(directory)

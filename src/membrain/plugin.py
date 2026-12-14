@@ -32,7 +32,6 @@ from .host import (  # noqa: F401  (re-exported for callers of the previous plug
     SESSION_CONTEXT_CHARACTERS,
     compact_message,
     ensure_installation,
-    fetch_model,
     profile_directory,
     recall,
     recall_budget,

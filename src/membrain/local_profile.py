@@ -272,20 +272,8 @@ class DesktopProfile:
             migration_database_url=self.migration_database_url,
             api_keys={hashlib.sha256(self.api_key.encode()).hexdigest(): Principal(self.tenant_id, self.principal_id)},
             allowed_hosts=("localhost", "127.0.0.1"),
-            embedding_local_directory=_local_embeddings(self.directory),
             **profile_settings(self),
         )
-
-
-def _local_embeddings(directory: Path) -> str | None:
-    """The local model directory whenever the runtime is installed, whether or not the model is downloaded yet.
-
-    The setting must not change when the download finishes: the service's provider reports itself not ready until
-    the verified files are in place and is then used in place, so finishing the download never needs a restart.
-    """
-    from .local_embeddings import model_directory, runtime_available
-
-    return str(model_directory(directory)) if runtime_available() else None
 
 
 def _cognition(value) -> dict | None:

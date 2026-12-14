@@ -37,9 +37,10 @@ memBrain has no model of its own: you do the part of remembering that needs unde
 
 1. Call `memory_consolidate` without arguments. It returns a batch of the user's earlier messages, each with an `id`, and instructions.
 2. For each message that states a lasting fact about a person, think of one to four short cue phrases naming whom the fact is about and what kind of fact it is ("Sam hobbies and activities", "Sam's sister's job"), in the words someone would use to ask about it later. Name the category; do not restate the detail. Skip greetings, requests and reactions.
-3. Also cue the user's own actual use of something for a purpose, even once. When the tool marks an activity for review, check the whole message. Confirm a candidate only if the actor, action, choice, purpose and mode are clear. Follow the tool's instructions to quote a different reading or veto an inference. A reported experience does not establish a preference.
-4. Call `memory_consolidate` once more with `cues`, one entry per selected message with its `id`, `cues` and optional `experience`, or an empty list when none did.
-5. Then write your reply to the user's message, once. If you had already written it before calling the tool, do not write it again.
+3. For the user's own use of something, even once, reuse a task-specific cue across reports of the same task. Add alternate wording a later question might use. Read the whole message before confirming a candidate. Set `"experience": null` for uncertain, quoted, hypothetical, retracted or third-party use.
+4. If two reports from different conversations in this batch describe the same task in different words, quote the full `experience` fields for both as instructed. Inside the later `experience`, set `same_purpose_as` to the earlier message's numeric `id`. Use each message in at most one pair. Skip the link if the person, target, direction or goal differs or is unclear. Check cited changes against the original messages before treating a choice as current.
+5. Call `memory_consolidate` once more with `cues`, one entry per selected message with its `id`, `cues` and optional `experience`, or an empty list when none did.
+6. Then write your reply to the user's message, once. If you had already written it before calling the tool, do not write it again.
 
 The cues are an index: they help later recall find those messages and are never shown to the user. Do not interrupt the user's task for this, do not ask their permission each time, and do not report on it: no list of what was indexed, at most a few words within your reply, never in place of it. If the result says more remain, leave them for a later session unless the user is not waiting on you.
 
@@ -74,7 +75,7 @@ A new user's companion starts with one of sixteen personality types (the four-le
 
 ## Searching on purpose
 
-Automatic recall matches the current message by keywords and meaning, so it can still miss records that are only related by implication (a seafood menu and a shellfish allergy). When the request depends on personal context and nothing relevant was injected, call the `memory_recall` tool before answering:
+Automatic recall matches words in original messages and any cues you supplied. It can miss records that are only related by implication (a seafood menu and a shellfish allergy). When the request depends on personal context and nothing relevant was injected, call the `memory_recall` tool before answering:
 
 - Query with a few concrete keywords: names, places, activities, body parts, projects, dates (for example `knee physio running`, `Anika wedding toast`). Avoid phrasing like "do you remember"; it narrows the search to prior-record checks.
 - One or two searches are usually enough. Do not search for small talk or self-contained tasks.

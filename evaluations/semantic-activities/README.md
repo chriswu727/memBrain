@@ -1,5 +1,7 @@
 # Inferring activities and tracking returns after a stop
 
+> Historical experiment at `3ed79384`. Use that revision to reproduce this report. The plugin retains source-based history reconstruction and no longer ships the optional reader.
+
 Two questions need separate controls. Can memBrain recover more first-person reports without a host supplying their meaning? Can a history distinguish repeated use after a stop from a single return, given the same reports?
 
 **Decision.** Leave local activity inference off by default. The new reader recovered 15 additional reports exactly but made 10 other new extractions with an error or no supporting account. Five more histories were correct and three new histories were misleading. The history change works independently of inference and is enabled for ordinary reports.

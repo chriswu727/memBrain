@@ -53,13 +53,13 @@ def named(tmp_path_factory):
 
 @pytest.fixture(scope="module")
 def unnamed(tmp_path_factory):
-    with built_world(tmp_path_factory, "diligent", named=False, busy=True, model=True) as world:
+    with built_world(tmp_path_factory, "diligent", named=False, busy=True) as world:
         yield world
 
 
 @pytest.fixture(scope="module")
 def lazy(tmp_path_factory):
-    with built_world(tmp_path_factory, "lazy", named=False, busy=True, model=True) as world:
+    with built_world(tmp_path_factory, "lazy", named=False, busy=True) as world:
         yield world
 
 
@@ -211,10 +211,18 @@ def test_the_prompt_hook_marks_what_it_recalls_from_the_other_project(request, n
     world = request.getfixturevalue(name)
     prompt = world.captures["day8"]["harbor"]["user_prompt"]
     assert "· in Tidepool" in line_with(prompt, "membrain-memory", CORRECTION)
-    assert "· in" not in line_with(prompt, "membrain-memory", HARBOR_DB)
     assert workspace.notice("Harbor") in prompt
     tidepool = world.captures["day8"]["tidepool"]["user_prompt"]
     assert "· in" not in line_with(tidepool, "membrain-memory", CORRECTION)
+
+
+@pytest.mark.parametrize("name", ["unnamed", pytest.param("lazy", marks=pytest.mark.xfail(
+    strict=True, reason="Without a host cue, 'local install' misses the project's 'locally' message."))])
+def test_the_prompt_also_reaches_the_current_projects_database(request, name):
+    world = request.getfixturevalue(name)
+    prompt = world.captures["day8"]["harbor"]["user_prompt"]
+    found = line_with(prompt, "membrain-memory", HARBOR_DB)
+    assert found and "· in" not in found
 
 
 @pytest.mark.parametrize("name", WORLDS)

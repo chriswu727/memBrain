@@ -117,9 +117,8 @@ def write(service, principal, brain_id, items, *, model_version=None, reviewed_t
     cutoff = () if reviewed is None else (reviewed,)
     if cutoff:
         current += "AND sequence<=%s "
-    from . import activity_semantics, experience_index
+    from . import experience_index
 
-    inputs = {}
     with service.database.transaction(principal) as conn:
         brain = service._brain(conn, principal, brain_id)
         require_recording(brain)
@@ -143,17 +142,6 @@ def write(service, principal, brain_id, items, *, model_version=None, reviewed_t
                     + current, (*params, [producer for producer, _ in by_source], [key for _, key in by_source],
                                 *cutoff)):
                 found[row["id"]] = (row["revision"], by_source[(row["producer_ref"], row["source_key"])])
-        if proposals and not (by_source or by_event):
-            inputs = experience_index.inference_inputs(service, conn, principal, brain, proposals, found)
-    # Do not hold a database transaction while running the local encoder.
-    inferred = {}
-    for key, (revision, content) in inputs.items():
-        try:
-            guess = activity_semantics.infer(service.embedding_provider, content)
-        except Exception:
-            break  # A local inference failure must not interrupt indexing or retry the batch.
-        if isinstance(guess, dict) and guess.get("mode") in activity_semantics.MODES:
-            inferred[key] = (revision, content, guess)
     keep = {event: value for event, value in found.items() if value[1] is not None}
     embedded = _vectors(service, [text for _, text in keep.values()]) if keep else None
     written = indexed = 0
@@ -179,7 +167,7 @@ def write(service, principal, brain_id, items, *, model_version=None, reviewed_t
         experiences = {}
         if proposals and not (by_source or by_event):
             experiences = experience_index.prepare(service, conn, principal, brain, proposals,
-                                                   set(keep) - overruled, previous, inferred)
+                                                   set(keep) - overruled, previous)
         clear = [event for event in found if event not in keep and (reviewed is None or event not in overruled)]
         if clear:
             conn.execute("DELETE FROM memory_message_cues WHERE tenant_id=%s AND owner_id=%s AND brain_id=%s "
@@ -241,7 +229,6 @@ def pending(service, principal, brain_id, *, limit=20, max_characters=6000, item
     ``BOUNDARY_MINIMUM`` messages: a reader names what a message is about better with the rest of its
     conversation in front of it than with a conversation cut in two.
     """
-    from . import activity_semantics
     from .choices import review_candidate
     from .experience_index import MAX_REPORT, eligible_text, review_token, source_key
     from .service import reading
@@ -282,8 +269,6 @@ def pending(service, principal, brain_id, *, limit=20, max_characters=6000, item
     review = {}
     if whole_conversations and items:
         review["experience_review"] = review_token(brain)
-        if activity_semantics.enabled(service.embedding_provider):
-            review["activity_inference"] = True
         for item, row in zip(items, rows):
             if item["text"] == row["text"] and item["event_id"] not in overruled:
                 item["experience_source"] = source_key(params, item["event_id"], item["sequence"])
@@ -303,22 +288,35 @@ def ranked_events(conn, params, text, query_embedding, *, limit) -> list[tuple[s
     that shares only a person's name with the question is found, and counts for little. The other, when the query
     was embedded in the cues' space, is by distance. It is a ranking score and not a probability.
     """
-    words = sorted(cognition._terms(text)[0])
-    terms = [word for word in words if len(word) <= 256][:128]
+    words, pairs, _ = cognition._terms(text)
+    # Share the existing 128-term ceiling. A mixed query must not crowd out either script.
+    words = sorted(word for word in words if len(word) <= 256)[:128 - min(64, len(pairs))]
+    pairs = sorted(pairs)[:128 - len(words)]
     score = {}
-    if terms and limit > 0 and KEYWORD_WEIGHT > 0:
+    if (words or pairs) and limit > 0 and KEYWORD_WEIGHT > 0:
         from .lexical_candidates import _prefixes
 
-        rows = conn.execute(
-            "WITH queries AS (SELECT term_id,to_tsquery('simple',query) AS query "
-            "FROM unnest(%s::text[]) WITH ORDINALITY term(query,term_id)) "
-            "SELECT q.term_id,m.event_id,m.event_revision,count(*) OVER (PARTITION BY q.term_id) AS frequency,"
-            "(SELECT count(*) FROM memory_message_cues WHERE tenant_id=%s AND owner_id=%s AND brain_id=%s) AS total "
-            "FROM queries q CROSS JOIN LATERAL (SELECT c.event_id,c.event_revision FROM memory_message_cues c "
-            "WHERE c.tenant_id=%s AND c.owner_id=%s AND c.brain_id=%s AND c.cue_lexemes @@ q.query "
-            "ORDER BY c.event_id LIMIT %s) m",
-            ([" | ".join(_prefixes([term])) for term in terms], *params, *params, TERM_ROWS),
-        ).fetchall()
+        terms = [" | ".join(_prefixes([term])) for term in words] + pairs
+        rows = []
+        for offset, inputs, lookup in (
+            (0, terms[:len(words)], "memory_message_cues c WHERE c.cue_lexemes @@ to_tsquery('simple',q.term)"),
+            (len(words), pairs, "memory_cue_han c WHERE c.term=q.term"),
+        ):
+            if not inputs:
+                continue
+            # Keep the established word weights. Han-only lookups use the durable sequence as
+            # the frequency ceiling so a rare pair never requires counting all cues.
+            total_sql = ("SELECT count(*) FROM memory_message_cues WHERE tenant_id=%s AND owner_id=%s "
+                         "AND brain_id=%s" if words else
+                         "SELECT durable_sequence FROM memory_brains WHERE tenant_id=%s AND owner_id=%s AND id=%s")
+            rows.extend(conn.execute(
+                "WITH queries AS (SELECT term,term_id FROM unnest(%s::text[]) WITH ORDINALITY t(term,term_id)) "
+                "SELECT q.term_id+%s AS term_id,m.event_id,m.event_revision,"
+                "count(*) OVER (PARTITION BY q.term_id) AS frequency,(" + total_sql + ") AS total "
+                "FROM queries q CROSS JOIN LATERAL (SELECT c.event_id,c.event_revision FROM " + lookup +
+                " AND c.tenant_id=%s AND c.owner_id=%s AND c.brain_id=%s ORDER BY c.event_id LIMIT %s) m",
+                (inputs, offset, *params, *params, TERM_ROWS),
+            ).fetchall())
         if rows:
             total = max(rows[0]["total"], 1)
             frequency = {row["term_id"]: row["frequency"] for row in rows}

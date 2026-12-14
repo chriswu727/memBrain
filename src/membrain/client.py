@@ -263,7 +263,7 @@ class MemoryClient:
                  erasure: bool = False, experiences: bool = False) -> JsonObject:
         """Original messages, newest first, within a character budget; ``complete`` means nothing was left out.
         With ``erasure`` each item carries ``erased_with``: what deleting it alone would erase as well.
-        With ``experiences`` an explicit selection of event IDs may include tentative
+        With ``experiences``, selected events or complete session handoffs of at most 100 user messages may include tentative
         ``experience_histories`` over complete indexed reports. Separate ``experience_comparisons``
         are conditional on two differently phrased purposes referring to the same activity."""
         brain = self._scope(brain_id=brain_id)["brain_ref"]

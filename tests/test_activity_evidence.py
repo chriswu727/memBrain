@@ -1,53 +1,63 @@
-"""Actor, factuality and provenance checks on the optional activity path."""
-from pathlib import Path
-
+"""Older clients and stored interpretations never acquire host review by implication."""
 import pytest
-from test_activity_semantics import LEFT, RIGHT, semantic_batch
-from test_activity_semantics import encoder as encoder
-from test_activity_semantics import infer as infer
-from test_experience_comparisons import MODEL
-from test_experience_index import histories, submit
+from test_automatic_reports import Handout, automatic_batch
+from test_experience_index import FIRST, SECOND, USE, batch, histories, submit
 from test_timeline import brain as brain
 
-from membrain import activity_semantics as reader
-from membrain import local_embeddings
+from membrain import host
 
 
-def test_reader_rejects_mismatched_weights(monkeypatch):
-    pytest.importorskip("numpy")
-    reader._weights.cache_clear()
-    with monkeypatch.context() as mismatch:
-        mismatch.setattr(reader, "VERSION", 4)
-        with pytest.raises(ValueError, match="version"):
-            reader._weights()
-    assert len(reader._weights()[0]) == 2
+@pytest.mark.parametrize("stateful", [True, False])
+def test_only_a_current_stateful_handout_can_forward_a_link(stateful):
+    client, state = Handout(), {} if stateful else None
+    client.offer["items"][1]["text"] = "I used charcoal for life drawing."
+    offer = host.consolidate(client, handed_out=state)
+    assert ("same_purpose_as" in offer["instructions"]) is stateful
+    proposal = {**USE, "purpose": "life drawing", "same_purpose_as": 7}
+    cues = [{"id": 7, "cues": ["art tools"], "experience": USE},
+            {"id": 9, "cues": ["art tools"], "experience": proposal}]
+    host.consolidate(client, cues, offer.get("reviewed_through"), handed_out=state)
+    first, second = client.written
+    if stateful:
+        assert second["experience"]["same_purpose_as"] == first["sequence"]
+        assert state == {}
+    else:
+        assert "experience" not in first and "experience" not in second
 
 
 @pytest.mark.integration
-def test_mixed_versions_keep_their_original_sources_on_read(brain, infer, monkeypatch):
-    first = brain.say(LEFT)
-    with monkeypatch.context() as old:
-        old.setattr(reader, "VERSION", 2)
-        assert submit(brain, *semantic_batch(brain))["experiences_indexed"] == 1
-    second = brain.say(RIGHT, conversation="next")
-    assert submit(brain, *semantic_batch(brain))["experiences_indexed"] == 1
-    infer.reset_mock()
-    history, = histories(brain, [first, second])
-    assert history["state"] == "pattern"
-    assert [r["reader_version"] for r in history["sources"]] == [2, 3]
-    assert all(r["automatic"] and r["semantic"] for r in history["sources"])
-    infer.assert_not_called()
+def test_old_semantic_requests_can_only_supply_literal_evidence(brain):
+    literal = brain.say(FIRST)
+    other = brain.say("At art school I used charcoal for figure drawing.", conversation="second")
+    items, end = automatic_batch(brain)
+    for item in items:
+        item["experience"]["semantic"] = True
+    result = submit(brain, items, end)
+    assert (result["written"], result["experiences_indexed"]) == (2, 1)
+    assert not histories(brain, [literal, other])
+    assert len(brain.timeline(event_ids=[literal, other])["items"]) == 2
 
 
-@pytest.mark.skipif(not MODEL or not local_embeddings.runtime_available(), reason="local E5 fixture needed")
-def test_local_reader_checks_the_actor_and_whether_the_report_happened():
-    with local_embeddings.LocalEmbeddingProvider(local_embeddings.installed(Path(MODEL))) as provider:
-        assert provider.warm_up()
-        first = "The paper arrived. I used chalk for lettering."
-        assert not reader.infer(provider, first)
-        provider.activity_inference = True
-        assert reader.infer(provider, first) == dict(purpose="lettering", action="used", value="chalk", mode="use")
-        assert reader.infer(provider, "My neighbor said she used chalk for lettering.") is None
-        assert reader.infer(provider, "I used chalk for lettering. I was just making that up.") is None
-        assert reader.infer(provider, "我只是想用刻刀来雕刻竹简。") is None
-        assert reader.infer(provider, "我用刻刀来雕刻竹简。") == dict(purpose="雕刻竹简", action="用", value="刻刀", mode="use")
+@pytest.mark.integration
+@pytest.mark.parametrize("versions", [(2, 3), (2, 1), (1, 3)])
+def test_legacy_offsets_survive_without_supplying_a_vote_or_being_upgraded(brain, versions):
+    ids = [brain.say(FIRST), brain.say(SECOND, conversation="second")]
+    items, end = batch(brain, USE, USE)
+    assert submit(brain, items, end)["experiences_indexed"] == 2
+    assert histories(brain, ids)[0]["state"] == "pattern"
+    # Simulate older installations. Even if the offsets would pass the current
+    # literal reader, they were produced by a different reader, without review.
+    with brain.service.database.transaction(brain.principal) as conn:
+        for event, version in zip(ids, versions, strict=True):
+            if version != 1:
+                conn.execute("UPDATE memory_message_cues SET experience=experience || "
+                             "jsonb_build_object('version',%s::int,'automatic',true) "
+                             "WHERE brain_id=%s AND event_id=%s", (version, brain.brain, event))
+    assert submit(brain, items, end)["experiences_indexed"] == 0
+    page = brain.timeline(event_ids=ids, experiences=True)
+    assert "experience_histories" not in page and "experience_comparisons" not in page
+    assert [item["text"] for item in page["items"]] == [SECOND, FIRST]
+    with brain.service.database.transaction(brain.principal) as conn:
+        rows = conn.execute("SELECT event_id,experience FROM memory_message_cues WHERE brain_id=%s",
+                            (brain.brain,)).fetchall()
+    assert {r["event_id"]: r["experience"]["version"] for r in rows} == dict(zip(ids, versions, strict=True))

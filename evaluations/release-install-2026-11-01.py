@@ -274,7 +274,9 @@ for name, args, kwargs in request["calls"]:
         deadline = time.monotonic() + (args[0] if args else 180)
         while True:
             state = host.installation_status(directory)
-            if not host._download_marker(directory).exists() and state.get("ready"):
+            # Older baselines installed a model asynchronously. Current plugin builds have no downloader.
+            marker = getattr(host, "_download_marker", None)
+            if state.get("ready") and (marker is None or not marker(directory).exists()):
                 results.append({"ready": True, "semantic_recall": state.get("semantic_recall")})
                 break
             if time.monotonic() >= deadline:

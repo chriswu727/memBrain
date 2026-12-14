@@ -18,7 +18,7 @@ ROOT = Path(__file__).parents[1]
 PLUGIN = ROOT / "plugins" / "membrain"
 WRAPPER = PLUGIN / "bin" / "membrain-hook"
 WINDOWS_WRAPPER = PLUGIN / "bin" / "membrain-hook.cmd"
-REQUIREMENT = re.compile(r"membrain-ai\[embedded,semantic\] @ https://github\.com/chriswu727/membrain/archive/"
+REQUIREMENT = re.compile(r"membrain-ai\[embedded\] @ https://github\.com/chriswu727/membrain/archive/"
                          r"[0-9a-f]{40}\.zip")
 RUN = ["--offline", "--python", "3.12", "--from", "membrain-ai", "membrain", "plugin"]
 NO_UV = ("memBrain is installed but cannot run: uv was not found on this computer, so nothing is remembered or "
@@ -465,4 +465,4 @@ def test_pin_runtime_round_trip_rewrites_every_launcher(tmp_path, monkeypatch):
     monkeypatch.setattr("sys.argv", ["pin_runtime.py", "--pypi", "0.1.0"])
     assert pin_runtime.main() == 0
     for copy in copies:
-        assert pin_runtime.PINNED.findall(copy.read_text(encoding="utf-8")) == ["membrain-ai[embedded,semantic]==0.1.0"]
+        assert pin_runtime.PINNED.findall(copy.read_text(encoding="utf-8")) == ["membrain-ai[embedded]==0.1.0"]
