@@ -1,0 +1,8 @@
+[
+  ["I used oat milk for my morning coffee.", "我现在做早餐咖啡改用全脂牛奶了。", "morning coffee", "oat milk", "used", "早餐咖啡", "全脂牛奶", "改用", "morning coffee", "早餐咖啡", true],
+  ["For school pickup, I used the east gate.", "我接孩子放学改用西门了。", "school pickup", "east gate", "used", "接孩子放学", "西门", "改用", "school pickup", "接孩子放学", true],
+  ["I used lavender oil to scent my bath.", "我最近泡澡加香改用玫瑰精油了。", "scent my bath", "lavender oil", "used", "泡澡加香", "玫瑰精油", "改用", "bath fragrance", "泡澡加香", true],
+  ["I always used rye flour for my sourdough bread.", "我做酸种面包已经改用全麦粉了。", "sourdough bread", "rye flour", "used", "酸种面包", "全麦粉", "改用", "sourdough bread", "酸种面包", true],
+  ["I used lemon juice for my salad dressing.", "我腌鸡肉的时候改用苹果醋了。", "salad dressing", "lemon juice", "used", "腌鸡肉", "苹果醋", "改用", "salad dressing", "腌鸡肉", false],
+  ["For washing bed sheets, I used unscented detergent.", "我洗浴巾最近改用柠檬味洗衣液了。", "washing bed sheets", "unscented detergent", "used", "洗浴巾", "柠檬味洗衣液", "改用", "washing bed sheets", "洗浴巾", false]
+]

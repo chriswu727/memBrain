@@ -85,10 +85,15 @@ def _evidence(event, boundaries, proposal):
                 start_of_role, end_of_role = bounds[key]
                 if start_of_role <= left < right <= end_of_role:
                     continue
-                # The host may quote the entire argument, including a prefix the literal
-                # reader omits. Both spans must end at the same place in the same sentence.
-                if (key == "action" or right != end_of_role
-                        or argument_text(sentence[left:right]) != reading[key]):
+                # A full verb phrase may include the connector before the next
+                # argument. Keep only the verified predicate, never any part of
+                # another role. The message and mode have already been checked.
+                if key == "action":
+                    if left != start_of_role or any(left < bounds[k][1] and right > bounds[k][0]
+                                                    for k in ("purpose", "value")):
+                        return None
+                # A full argument may include an article the literal reader omitted.
+                elif right != end_of_role or argument_text(sentence[left:right]) != reading[key]:
                     return None
                 spans[key] = bounds[key]
         elif literal and literal.value != proposal["value"]:
@@ -146,7 +151,58 @@ def _reviewable(service, conn, principal, brain, by_sequence, keys, previous):
         yield event, proposal, boundaries
 
 
-def prepare(service, conn, principal, brain, by_sequence, keys, previous):
+def prior_reports(service, conn, principal, brain, fresh, through, *, previous=None):
+    """Read-only comparison candidates for one bounded review, never additional pending messages."""
+    params = service._params(principal, brain["id"])
+    if not fresh:
+        return {}
+    if previous is None:
+        cursor = conn.execute(
+            "SELECT reviewed_through_sequence AS seq FROM memory_cue_progress "
+            "WHERE tenant_id=%s AND owner_id=%s AND brain_id=%s", params).fetchone()
+        previous = cursor["seq"] if cursor else 0
+    if not previous or not through or previous >= through:
+        return {}
+    boundaries = _boundary_view(_state(service, conn, principal, brain["id"]))
+    protected = _protected(conn, params, [event["event_id"] for event in fresh])
+    conversations = defaultdict(set)
+    for event in fresh:
+        if (event["event_id"] not in protected and (text := eligible_text(event))
+                and not kept_out(text, boundaries)):
+            conversations[_scope(event)].add(event["scope"]["conversation_id"])
+    if not conversations:
+        return {}
+    rows = conn.execute(
+        "SELECT e.document FROM memory_events e JOIN memory_message_cues c "
+        "ON (c.tenant_id,c.owner_id,c.brain_id,c.event_id,c.event_revision)="
+        "(e.tenant_id,e.owner_id,e.brain_id,e.id,e.revision) "
+        "WHERE e.tenant_id=%s AND e.owner_id=%s AND e.brain_id=%s AND e.sequence>%s AND e.sequence<=%s "
+        "AND e.is_current AND NOT e.deleted AND NOT e.suppressed AND NOT e.retired AND e.document IS NOT NULL "
+        "AND c.experience IS NOT NULL AND NOT (c.experience ?| ARRAY['automatic','review_pair']) "
+        "AND c.experience->>'mode' IN ('use','switch','stop') ORDER BY e.sequence DESC LIMIT 12",
+        (*params, max(0, previous - RECENT_EVENTS), previous)).fetchall()
+    rows = [row for row in rows if conversations.get(_scope(row["document"]), set())
+            - {row["document"]["scope"]["conversation_id"]}]
+    if not rows:
+        return {}
+    groups, _ = groups_for_read(service, conn, principal, brain, rows, None, singletons=True)
+    result = {}
+    for _, _, reports in groups.values():
+        if len(reports) != 1:
+            continue
+        event, fields, _ = reports[0]
+        result[event["sequence"]] = event, fields
+    offered = {}
+    for seq in sorted(result, reverse=True):
+        event, fields = result[seq]
+        # A number alone cannot identify a prior endpoint. Invalidate on a different
+        # brain, review horizon, revision, recording interval or scope generation.
+        token = digest([*params, previous, through, review_token(brain), event["event_id"], event["revision"], seq])
+        offered[seq] = event, fields, token
+    return offered
+
+
+def prepare(service, conn, principal, brain, by_sequence, keys, previous, through, submitted):
     """Recheck original event, revision and policy under the write lock after cue preparation."""
     result, checked = {}, {}
     for event, proposal, boundaries in _reviewable(service, conn, principal, brain, by_sequence, keys, previous):
@@ -170,27 +226,57 @@ def prepare(service, conn, principal, brain, by_sequence, keys, previous):
                 **({"automatic": True} if automatic else {})}
             if "source" not in by_sequence[event["sequence"]]:
                 checked[event["sequence"]] = event, result[event["event_id"]]
-    _link_reviewed(checked, by_sequence)
-    return result
+    prior = {}
+    if any(type(by_sequence[s].get("same_purpose_as")) is int
+           and 0 < by_sequence[s]["same_purpose_as"] <= previous for s in checked):
+        prior = prior_reports(service, conn, principal, brain, [event for event, _ in checked.values()],
+                              through, previous=previous)
+    updates = _link_reviewed(checked, by_sequence, prior, submitted)
+    return result, updates
 
 
-def _link_reviewed(checked, proposals):
+def _link_reviewed(checked, proposals, prior, submitted):
     """Bind one independently reviewed pair, never an alias or transitive cluster."""
-    edges = [(older, newer) for newer in checked
-             if type(older := proposals[newer].get("same_purpose_as")) is int
-             and older < newer and older in checked]
+    edges = []
+    for newer in checked:
+        older = proposals[newer].get("same_purpose_as")
+        if type(older) is not int or older >= newer:
+            continue
+        if older in checked or (older in prior and older not in submitted
+                                and proposals[newer].get("prior_source") == prior[older][2]):
+            edges.append((older, newer))
     counts = Counter(key for edge in edges for key in edge)
+    updates = {}
     for left, right in edges:
         if counts[left] != 1 or counts[right] != 1:
             continue
-        a, old = checked[left]
+        a, old = checked[left] if left in checked else prior[left][:2]
         b, new = checked[right]
         if (_scope(a) != _scope(b) or a["scope"]["conversation_id"] == b["scope"]["conversation_id"]
                 or old["group"] == new["group"] or "exception" in (old["mode"], new["mode"])):
             continue
         # A surviving half cannot name, retrieve or stand in for a removed message.
-        old["review_pair"] = new["review_pair"] = digest(
-            [[event["event_id"], event["revision"]] for event in (a, b)])
+        pair = digest([[event["event_id"], event["revision"]] for event in (a, b)])
+        new["review_pair"] = pair
+        if left in checked:
+            old["review_pair"] = pair
+        else:
+            updates[b["event_id"]] = a["event_id"], a["revision"], pair
+    return updates
+
+
+def finish_pair(conn, params, update):
+    """Only after the new row was written. A failed compare-and-set rolls back both endpoints."""
+    from .helpers import DomainError
+
+    old_id, revision, pair = update
+    changed = conn.execute(
+        "UPDATE memory_message_cues SET experience=experience || jsonb_build_object('review_pair',%s::text) "
+        "WHERE tenant_id=%s AND owner_id=%s AND brain_id=%s AND event_id=%s AND event_revision=%s "
+        "AND experience IS NOT NULL AND NOT (experience ? 'review_pair')",
+        (pair, *params, old_id, revision)).rowcount
+    if changed != 1:
+        raise DomainError("validation_failed", "The earlier experience changed before linking.")
 
 
 def _evolution(ordered):
@@ -288,27 +374,27 @@ def _mentions(conn, params, brain, events):
     return mentions
 
 
-def groups_for_read(service, conn, principal, brain, rows, note_overrides):
+def groups_for_read(service, conn, principal, brain, rows, note_overrides, *, singletons=False, allow_one=False):
     """Compare only whole indexed groups visible in this exact source selection."""
     params = service._params(principal, brain["id"])
     events = {row["document"]["event_id"]: row["document"] for row in rows
               if row["document"]["observed"]["actor_role"] == "user"}
-    if len(events) < 2:
+    if len(events) < (1 if singletons or allow_one else 2):
         return {}, False
     indexed = conn.execute(
         "SELECT event_id,event_revision,experience FROM memory_message_cues "
         "WHERE tenant_id=%s AND owner_id=%s AND brain_id=%s AND experience IS NOT NULL "
         "AND event_id=ANY(%s::text[])", (*params, sorted(events))).fetchall()
-    if len(indexed) < 2:
+    if len(indexed) < (1 if singletons or allow_one else 2):
         return {}, False
     groups = defaultdict(list)
     for row in indexed:
         groups[row["experience"]["group"]].append(row)
     from .experience_comparisons import MAX_PURPOSES
 
-    compare = 2 <= len(groups) <= MAX_PURPOSES and service.embedding_provider is not None
+    compare = not singletons and 2 <= len(groups) <= MAX_PURPOSES and service.embedding_provider is not None
     candidates = [key for key, group in groups.items()
-                  if compare or len(group) > 1 or group[0]["experience"].get("review_pair")]
+                  if singletons or compare or len(group) > 1 or group[0]["experience"].get("review_pair")]
     if not candidates:
         return {}, False
     # A partial group could omit a stop or switch. One indexed lookup per purpose
@@ -350,6 +436,56 @@ def groups_for_read(service, conn, principal, brain, rows, note_overrides):
                 continue
             result[key] = _scope(event), purpose, reports
     return result, compare and len(result) == len(groups)
+
+
+def partner_for_read(service, conn, principal, brain, groups, selected):
+    """Complete at most one reviewed transition. A lone hit never authorizes an unverified neighbor."""
+    singles = [entries[0] for _, _, entries in groups.values() if len(entries) == 1]
+    pairs = Counter(fields.get("review_pair") for _, fields, _ in singles)
+    pending = [item for item in singles if (key := item[1].get("review_pair")) and pairs[key] == 1]
+    if not pending:
+        return None
+    direct = max(pending, key=lambda item: item[0]["sequence"])
+    event, fields, _ = direct
+    pair = fields["review_pair"]
+    params = service._params(principal, brain["id"])
+    rows = conn.execute(
+        "SELECT e.document FROM memory_message_cues c JOIN memory_events e "
+        "ON (e.tenant_id,e.owner_id,e.brain_id,e.id,e.revision)="
+        "(c.tenant_id,c.owner_id,c.brain_id,c.event_id,c.event_revision) "
+        "WHERE c.tenant_id=%s AND c.owner_id=%s AND c.brain_id=%s "
+        "AND c.experience->>'review_pair'=%s AND c.event_id<>%s "
+        "AND e.is_current AND NOT e.deleted AND NOT e.suppressed AND NOT e.retired "
+        "AND e.document IS NOT NULL LIMIT 2", (*params, pair, event["event_id"])).fetchall()
+    if len(rows) != 1:
+        return None
+    # Repeat all ordinary read checks, including conflicting mentions in the selected page,
+    # sensitive notes, note and span corrections, and independent verification of both roles.
+    other = rows[0]["document"]
+    if (_scope(event) != _scope(other) or event["scope"]["conversation_id"] == other["scope"]["conversation_id"]):
+        return None
+    verified, _ = groups_for_read(service, conn, principal, brain, [*selected, *rows], None, singletons=True)
+    if fields["group"] not in verified:
+        return None
+    for _, _, reports in verified.values():
+        if not any(e["event_id"] == other["event_id"] for e, _, _ in reports):
+            continue
+        ordered = sorted([direct, *reports], key=lambda item: item[0]["sequence"])
+        if (len(ordered) != 2 or any(f.get("automatic") or f.get("review_pair") != pair for _, f, _ in ordered)
+                or digest([[e["event_id"], e["revision"]] for e, _, _ in ordered]) != pair):
+            continue
+        history = _history(ordered)
+        if not history or history["state"] not in ("changed", "stopped"):
+            continue
+        observed = other["observed"]
+        original = {key: other[key] for key in ("event_id", "revision", "sequence")}
+        original.update(text=observed["content"]["text"], actor_role="user",
+                        conversation_id=other["scope"]["conversation_id"], recorded_at=other["system_time"]["recorded_at"])
+        if observed.get("workspace_ref"):
+            original["workspaces"] = [observed["workspace_ref"]]
+        return {"original": original, "comparison": {"possible_state": history["state"],
+                                                     "sources": history["sources"], "reviewed_by_host": True}}
+    return None
 
 
 def describe(snapshot, provider):

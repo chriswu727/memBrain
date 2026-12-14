@@ -1,0 +1,80 @@
+[
+  [
+    "I use py-spy to track down CPU hotspots in our Python workers.",
+    "排查后台工作进程里哪些函数最耗处理器时间，我现在改用 Scalene 了。",
+    "track down CPU hotspots in our Python workers",
+    "py-spy",
+    "use",
+    "排查后台工作进程里哪些函数最耗处理器时间",
+    "Scalene",
+    "现在改用",
+    "CPU hotspots",
+    "处理器时间",
+    true
+  ],
+  [
+    "给访谈录音去底噪，我一直用的是 iZotope RX。",
+    "I switched to Brusfri to take the background hiss out of recorded interviews.",
+    "给访谈录音去底噪",
+    "iZotope RX",
+    "一直用的是",
+    "take the background hiss out of recorded interviews",
+    "Brusfri",
+    "switched to",
+    "访谈录音",
+    "background hiss",
+    true
+  ],
+  [
+    "I use Zotero to organize the papers for my literature review.",
+    "I've switched to Paperpile to manage the sources for my review article.",
+    "organize the papers for my literature review",
+    "Zotero",
+    "use",
+    "manage the sources for my review article",
+    "Paperpile",
+    "switched to",
+    "literature review",
+    "manage the sources",
+    true
+  ],
+  [
+    "我平时用 Figma 画手机应用的低保真线框图。",
+    "I've moved to Penpot for sketching low-fidelity layouts for the mobile app.",
+    "画手机应用的低保真线框图",
+    "Figma",
+    "平时用",
+    "sketching low-fidelity layouts for the mobile app",
+    "Penpot",
+    "moved to",
+    "低保真线框图",
+    "mobile app",
+    true
+  ],
+  [
+    "I use Playwright to test the checkout form in the browser.",
+    "我现在改用 Postman 跑结账接口的回归测试了。",
+    "test the checkout form in the browser",
+    "Playwright",
+    "use",
+    "跑结账接口的回归测试",
+    "Postman",
+    "现在改用",
+    "checkout form",
+    "结账接口",
+    false
+  ],
+  [
+    "我平时用 Audacity 剪掉播客里过长的停顿。",
+    "I switched to Auphonic to even out the volume between guests on my podcast.",
+    "剪掉播客里过长的停顿",
+    "Audacity",
+    "平时用",
+    "even out the volume between guests on my podcast",
+    "Auphonic",
+    "switched to",
+    "过长的停顿",
+    "volume between guests",
+    false
+  ]
+]

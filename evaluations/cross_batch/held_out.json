@@ -1,0 +1,8 @@
+[
+  ["I use a hand lens to count aphids on the bean seedlings.", "为了数清豆苗上的蚜虫，我改用了数码显微镜。", "count aphids on the bean seedlings", "a hand lens", "use", "数清豆苗上的蚜虫", "数码显微镜", "改用了", "aphids", "豆苗", true],
+  ["为了去掉柚子酱的苦味，我用的是冷水浸泡法。", "I've switched to blanching to take the bitterness out of the pomelo jam.", "去掉柚子酱的苦味", "冷水浸泡法", "用的是", "take the bitterness out of the pomelo jam", "blanching", "switched to", "柚子酱", "bitterness", true],
+  ["I use a folding cart to get my pottery to the Sunday market.", "我现在改用货运自行车把陶器送到周日集市了。", "get my pottery to the Sunday market", "a folding cart", "use", "把陶器送到周日集市", "货运自行车", "改用", "pottery", "周日集市", true],
+  ["我用棉线给那本旧相册重新装订。", "I switched to waxed linen thread to rebind that old photo album.", "给那本旧相册重新装订", "棉线", "用", "rebind that old photo album", "waxed linen thread", "switched to", "旧相册", "rebind", true],
+  ["I use a pocket recorder to capture frog calls by the pond.", "为了录下池塘边的鸟鸣，我改用了指向性麦克风。", "capture frog calls by the pond", "a pocket recorder", "use", "录下池塘边的鸟鸣", "指向性麦克风", "改用了", "frog calls", "鸟鸣", false],
+  ["我用烤箱烘干苹果片。", "I've switched to a mandoline to slice the apples for drying.", "烘干苹果片", "烤箱", "用", "slice the apples for drying", "a mandoline", "switched to", "烘干", "slice", false]
+]
