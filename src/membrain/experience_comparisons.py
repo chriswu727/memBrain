@@ -5,15 +5,11 @@ or cues, join projects, or follow a chain from one possible paraphrase to anothe
 """
 from collections import Counter
 from itertools import combinations
-from math import dist, isfinite
+from math import dist
 
 from .embeddings import EmbeddingRequest
 
 MAX_PURPOSES = 8
-# Never truncate the alternatives to fit the budget. Doing so could make a match look unique.
-MAX_INFERENCES = 3
-# Minimum Yes minus No logit for the pinned export and fixed prompt. Not a probability.
-MIN_MARGIN = 15.0
 # Operating points for this specific query encoder. Cosine is not a probability.
 MIN_WORD_SCORE = 0.895
 MIN_HAN_SCORE = 0.915
@@ -71,62 +67,28 @@ def pairs(provider, groups):
     """Return only isolated pairs. Multiple possible matches leave the evidence separate."""
     if not provider or not 2 <= len(groups) <= MAX_PURPOSES:
         return []
-    from .local_embeddings import LocalEmbeddingProvider
-
-    if not isinstance(provider, LocalEmbeddingProvider):
-        return []
-    encoder = getattr(provider, "purpose_encoder", None)
     options = []
     for a, b in combinations(sorted(groups), 2):
         scope, left, _ = groups[a]
         other, right, _ = groups[b]
-        if scope != other:
-            continue
-        if encoder is not None:
-            if _comparable(left, right):
-                options.append((a, b, left, right, MIN_MARGIN))
-        elif threshold := _threshold(left, right):
+        if scope == other and (threshold := _threshold(left, right)):
             options.append((a, b, left, right, threshold))
     if not options:
         return []
-    if encoder is not None and len(options) > MAX_INFERENCES:
+    from .local_embeddings import LocalEmbeddingProvider
+    from .vector_jobs import _validate_result
+
+    if not isinstance(provider, LocalEmbeddingProvider):
         return []
+    texts = sorted({text for _, _, left, right, _ in options for text in (left, right)})
+    request = EmbeddingRequest(tuple(texts), purpose="query")
     try:
-        if encoder is None:
-            matches = _retrieval_matches(provider, options)
-        else:
-            matches = []
-            for a, b, left, right, threshold in options:
-                margin = encoder(left, right)
-                if type(margin) is not float or not isfinite(margin):
-                    return []
-                if margin >= threshold:
-                    matches.append((a, b))
+        result = provider(request)
+        _validate_result(provider, request, result)
+        vectors = dict(zip(texts, result.vectors, strict=True))
+        matches = [(a, b) for a, b, left, right, threshold in options
+                   if _similarity(vectors, left, right) >= threshold]
     except Exception:
         return []  # The original messages and literal histories are still available.
     counts = Counter(key for pair in matches for key in pair)
     return [(a, b) for a, b in matches if counts[a] == counts[b] == 1]
-
-
-def _comparable(left, right):
-    """Only plain quoted activities can enter the prompt. Reordered terms may reverse roles."""
-    def units(text):
-        if text.isascii():
-            words = text.split(" ")
-            return words if all(word.isalpha() for word in words) else []
-        return list(text) if len(text) >= 2 and all("\u3400" <= c <= "\u9fff" for c in text) else []
-
-    a, b = units(left), units(right)
-    return bool(a and b and Counter(a) != Counter(b))
-
-
-def _retrieval_matches(provider, options):
-    from .vector_jobs import _validate_result
-
-    texts = sorted({text for _, _, left, right, _ in options for text in (left, right)})
-    request = EmbeddingRequest(tuple(texts), purpose="query")
-    result = provider(request)
-    _validate_result(provider, request, result)
-    vectors = dict(zip(texts, result.vectors, strict=True))
-    return [(a, b) for a, b, left, right, threshold in options
-            if _similarity(vectors, left, right) >= threshold]

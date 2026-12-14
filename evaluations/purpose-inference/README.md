@@ -1,5 +1,11 @@
 # Do two reports describe the same activity?
 
+> **Withdrawn from the runtime.** The optional classifier measured here is a 4-billion-parameter
+> instruction model (Qwen3-4B-Instruct). memBrain keeps one model, its own local E5 embedding
+> model, and adds no local language model, so the classifier, its download command and its
+> launcher pin were removed. The results below are kept as recorded. They describe runtime
+> `60c1e644` and can only be reproduced on that commit; `compare.py` needs the removed modules.
+
 On 96 new synthetic pairs, the optional local classifier returned **30 correct conditional hints**
 for 48 equivalent activities. The existing E5 comparison returned 15. False hints on the other 48
 pairs fell from eight to three. The improvement costs about 4 GB of downloaded files, a substantial

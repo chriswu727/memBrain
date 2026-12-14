@@ -109,11 +109,6 @@ def configured_service(settings: Settings, *, principals=None):
         embedding = None
         if settings.embedding_local_directory is not None:
             from .local_embeddings import LocalEmbeddingProvider
-            from .purpose_assets import PURPOSE_SUBDIR, enabled
 
-            directory = Path(settings.embedding_local_directory)
-            purpose = directory / PURPOSE_SUBDIR
-            provider = (LocalEmbeddingProvider(directory, purpose_directory=purpose)
-                        if enabled(purpose) else LocalEmbeddingProvider(directory))
-            embedding = resources.enter_context(provider)
+            embedding = resources.enter_context(LocalEmbeddingProvider(Path(settings.embedding_local_directory)))
         yield MemoryService(database, embedding_provider=embedding)

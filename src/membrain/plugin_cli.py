@@ -43,12 +43,7 @@ def add_commands(commands):
                            help="Remove the program and caches, keep your memory for a later installation")
     uninstall.add_argument("--export", type=Path, metavar="FILE", help="Save an export of your memory here first")
     uninstall.add_argument("--yes", action="store_true", help="Do not ask for confirmation")
-    fetch = actions.add_parser("fetch-model", help="Download a local model (multilingual semantic recall by default)")
-    model = fetch.add_mutually_exclusive_group()
-    model.add_argument("--purpose", action="store_true",
-                       help="Install the optional activity classifier (4 GB download, several GB of RAM on first use)")
-    model.add_argument("--disable-purpose", action="store_true",
-                       help="Return to ordinary E5 comparisons on restart, keeping the optional model files")
+    actions.add_parser("fetch-model", help="Download the local multilingual embedding model for semantic recall")
     pause = actions.add_parser("pause", help="Stop recording messages (recall keeps working) until resumed")
     pause.add_argument("--hours", type=float, default=None, help="Resume automatically after this many hours")
     actions.add_parser("resume", help="Resume recording messages")
@@ -232,21 +227,7 @@ def dispatch(args) -> None:
         if args.plugin_command == "start":
             result = plugin.start(directory)
         elif args.plugin_command == "fetch-model":
-            if args.purpose or args.disable_purpose:
-                from . import purpose_assets
-
-                try:
-                    if args.disable_purpose:
-                        purpose_assets.disable(directory)
-                    else:
-                        purpose_assets.download(directory)
-                except purpose_assets.PurposeAssetError as error:
-                    print(str(error), file=sys.stderr)
-                    raise SystemExit(1) from None
-                result = {"purpose_model": "disabled" if args.disable_purpose else "verified", "service_restarted": False,
-                          "activation": "Requires the local recall model and a service restart."}
-            else:
-                result = plugin.fetch_model(directory)
+            result = plugin.fetch_model(directory)
         elif args.plugin_command in ("setup", "ui"):
             from . import host
             from .local_profile import load_profile
