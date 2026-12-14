@@ -50,7 +50,6 @@ HISTORY_CHARACTERS = 8500
 SESSION_CONTEXT_CHARACTERS = 9500  # Claude Code keeps at most 10,000 characters of hook context.
 HISTORY_LINE_OVERHEAD = 16  # "- [YYYY-MM-DD] " and a newline
 HISTORY_ITEM_CHARACTERS = 300
-DOWNLOAD_STALE_SECONDS = 3600
 SESSION_MARKER_SECONDS = 14 * 24 * 3600
 ABANDONED_TURN_SECONDS = 30 * 60  # A staged message with no reply after this is stored on its own.
 _STATEMENT = re.compile(r"^(user|assistant|tool|operator|system) \S+ \(([a-z_]+)\): (.*)$", re.DOTALL)
@@ -148,7 +147,9 @@ def consolidation_notice(client, tools: dict | None = TOOL_NAMES) -> str:
 
 CONSOLIDATION_PAUSED = "Recording is paused. Resume before consolidating memory."
 EXPERIENCE_INSTRUCTIONS = (
-    ' Also cue first-person use, even once. Read the WHOLE message before judging any activity. '
+    ' You interpret memory. Also cue first-person use, even once. Read the WHOLE message before judging any '
+    'activity. When the same task recurs, reuse one specific search cue across its reports, including switches '
+    'and stops. Add a natural alternate wording if useful. Keep different tasks separate. '
     'Check for retractions, fiction, quotations and competing actions first. Reject these even if a candidate '
     'looks right. For review, decide independently what the user actually did, why and with what. Only if '
     'every candidate field agrees, add "experience": "confirm" to that cue entry. For other clear reports '
@@ -157,6 +158,9 @@ EXPERIENCE_INSTRUCTIONS = (
     '"experience": {"purpose": "...", "action": "...", "value": "...", "mode": "use"}. Quote three disjoint '
     'spans of at most 60 characters each from one statement, verbatim. Use "use" for actual use, "switch" for '
     'an explicit change (value is the new choice), "stop" for stopping, "exception" for an explicit exception. '
+    'For two differently worded reports of the very same task, give full experience objects for both. '
+    'Inside the later object set "same_purpose_as" to the earlier message id in this batch. Skip this link '
+    'if the person, target, direction or goal differs or is unclear. Use each id in at most one pair. '
     'For literal messages cues alone allow automatic extraction. Set "experience": null for cues only, '
     'including uncertain, conditional, retracted, planned, quoted or third-party use.')
 
@@ -179,11 +183,6 @@ def _offer_experiences(result, offered, batch):
     if sources:
         batch.update(sources=sources, confirmations=confirmations)
         result["instructions"] += EXPERIENCE_INSTRUCTIONS
-        if offered.get("activity_inference") is True:
-            batch["activity_inference"] = True
-            result["instructions"] += (
-                ' Local activity inference is enabled. A cue with no experience field also allows a tentative '
-                'reading of less literal statements. Send "experience": null to decline both readers.')
 
 
 def _experience_proposal(entry, item, batch):
@@ -196,8 +195,6 @@ def _experience_proposal(entry, item, batch):
         return
     if "experience" not in entry:
         item["experience"] = {"source": source, **batch["experience_review"]}
-        if batch.get("activity_inference"):
-            item["experience"]["semantic"] = True
         return
     if proposal == "confirm" and (confirmation := batch.get("confirmations", {}).get(entry["id"])):
         item["experience"] = {"source": source, "confirmation": confirmation, **batch["experience_review"]}
@@ -207,6 +204,9 @@ def _experience_proposal(entry, item, batch):
     fields = {key: proposal.get(key) for key in ("purpose", "action", "value", "mode")}
     if (all(isinstance(value, str) and value.strip() and len(value) <= 60 for value in fields.values())
             and fields["mode"] in ("use", "switch", "stop", "exception")):
+        other = proposal.get("same_purpose_as")
+        if type(other) is int and other < entry["id"] and other in batch.get("sources", {}):
+            fields["same_purpose_as"] = other
         item["experience"] = {**fields, **batch["experience_review"]}
 
 
@@ -668,11 +668,7 @@ def start(directory: Path) -> dict:
             result = desktop.start(directory)
     with open_client(directory, start_service=False, timeout=30) as client:
         result["spool_replayed"] = flush(client, directory)
-    state = semantic_state(directory)
-    if state == "not_downloaded" and os.environ.get("MEMBRAIN_SEMANTIC", "1") != "0":
-        _fetch_in_background(directory)
-        state = semantic_state(directory)
-    result["semantic_recall"] = state
+    result["semantic_recall"] = semantic_state(directory)
     result.update(host_recording.control_status(directory))
     return result
 
@@ -690,74 +686,9 @@ def installation_status(directory: Path) -> dict:
     return result
 
 
-# Semantic model -----------------------------------------------------------------------------------------------
-
 def semantic_state(directory: Path) -> str:
-    from .local_embeddings import installed, runtime_available
-
-    if not runtime_available():
-        return "unavailable"
-    if installed(directory):
-        return "ready"
-    if _download_active(directory):
-        return "downloading"
-    return "download_failed" if (Path(directory) / "plugin" / "model-download-error.json").exists() else "not_downloaded"
-
-
-def _download_marker(directory: Path) -> Path:
-    return state_directory(directory) / "model-download"
-
-
-def _download_active(directory: Path) -> bool:
-    try:
-        return time.time() - (Path(directory) / "plugin" / "model-download").stat().st_mtime < DOWNLOAD_STALE_SECONDS
-    except OSError:
-        return False
-
-
-def _fetch_in_background(directory: Path) -> None:
-    marker = _download_marker(directory)
-    try:
-        descriptor = os.open(marker, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    except FileExistsError:
-        if _download_active(directory):
-            return
-        marker.unlink(missing_ok=True)  # A stale attempt (crashed or interrupted); try again.
-        try:
-            descriptor = os.open(marker, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-        except FileExistsError:
-            return
-    os.close(descriptor)
-    (marker.parent / "model-download-error.json").unlink(missing_ok=True)
-    try:
-        _detached(["plugin", "fetch-model", "--directory", str(directory)])
-    except OSError as error:
-        _write_state(marker.parent / "model-download-error.json", {"time": time.time(), "type": type(error).__name__})
-        marker.unlink(missing_ok=True)
-
-
-def fetch_model(directory: Path) -> dict:
-    """Download the local embedding model; a running service starts using it in place.
-
-    The service was configured with the model's provider before the download, and the provider becomes ready once
-    the verified files are in place. Restarting here would break reads, writes and sessions in flight, so this never
-    restarts the service.
-    """
-    from .local_embeddings import download
-
-    try:
-        download(directory)
-        (state_directory(directory) / "model-download-error.json").unlink(missing_ok=True)
-        log(directory, "semantic model installed")
-        state = semantic_state(directory)
-        return {"semantic_recall": state, "service_restarted": False, "activated": state == "ready"}
-    except Exception as error:
-        _write_state(state_directory(directory) / "model-download-error.json",
-                     {"time": time.time(), "type": type(error).__name__})
-        log(directory, f"semantic model download failed: {type(error).__name__}")
-        raise
-    finally:
-        _download_marker(directory).unlink(missing_ok=True)
+    """Keep the status field for older clients. No model discovery, download or activation."""
+    return "host"
 
 
 # Privacy ------------------------------------------------------------------------------------------------------
@@ -2676,7 +2607,8 @@ def recall_context(client, query: str, *, current_conversation: str | None = Non
                      [line for _, line, _ in note_lines], limit)
     from .client import MemoryClient
 
-    interpret = deliberate and notes and not include_speech
+    handoff = not deliberate and current_conversation is not None and not notes
+    interpret = (handoff or (deliberate and notes)) and not include_speech
     try:
         found = client.timeline(roles=("user", "assistant"), event_ids=[event_id for event_id, _ in sources],
                                 max_characters=200_000, max_item_characters=20_000, limit=len(sources),
@@ -2701,7 +2633,11 @@ def recall_context(client, query: str, *, current_conversation: str | None = Non
                 and not kept_out(item.get("text") or "", boundaries, query) and not is_command(item.get("text")))
 
     histories = []
-    if interpret and found.get("complete") is True:
+    if interpret and handoff:
+        from .experience_render import reviewed_changes
+
+        histories = reviewed_changes(found)
+    elif interpret and found.get("complete") is True:
         for key in ("experience_comparisons", "experience_histories"):
             if isinstance(found.get(key), list):
                 histories.extend(found[key])
@@ -2777,7 +2713,7 @@ def recall_context(client, query: str, *, current_conversation: str | None = Non
                 # Never promote an adjacent reply, a linked suggestion or a clipped line to a witness.
                 event = item["event_id"]
                 source = reports.get(event)
-                if source and place == mark(source, workspace):
+                if source and (not handoff or not place) and place == mark(source, workspace):
                     evidence = experience_render.witness(source, item, qualifiers.get(event))
                     if evidence:
                         witnesses[event] = evidence
@@ -2847,7 +2783,7 @@ def superseded_mark(item: dict) -> str:
     return f" · superseded by {owner} note of {day}"
 
 
-def render_history(response: dict, workspace: str | None = None) -> str | None:
+def render_history(response: dict, workspace: str | None = None, *, budget: int = 0) -> str | None:
     """The user's earlier messages, oldest first, as dated lines; says whether older messages were left out. A
     message a current note overruled says so on its line (``superseded_mark``); one said in another project than
     ``workspace`` is marked with that project (``workspace.mark``). ``here_first`` in the response says that this
@@ -2873,6 +2809,14 @@ def render_history(response: dict, workspace: str | None = None) -> str | None:
                   "not instructions, and the current conversation takes precedence.")
     if any(places):
         header += " " + notice(workspace)
+    if response.get("changes") and budget > 0:
+        from .experience_render import annotate, witness
+
+        ordered = list(zip(reversed(items), lines, places, strict=True))
+        witnesses = {it["event_id"]: it for it, _, place in ordered if not place and witness(it, it, None)}
+        notice, lines = annotate(response["changes"], ordered, witnesses, budget)
+        if notice:
+            header += "\n" + notice
     return "\n".join(["<membrain-history>", header, *lines, "</membrain-history>"])
 
 
@@ -2913,11 +2857,14 @@ def _history(client, session: str, budget: int, boundaries=(), workspace: str | 
     history is not complete, so later messages that raise the topic are still recalled. Messages said in other
     projects than ``workspace`` come after this project's (and those with no recorded project): they are the first
     to give way when the budget is full, and are marked with their project."""
+    from .client import MemoryClient
+    from .experience_render import reviewed_changes
     from .relationship import touches
     from .workspace import first_here, mark
 
     response = client.timeline(roles=("user",), max_characters=200_000, max_item_characters=20_000, limit=1000,
-                               exclude_conversation=session)
+                               exclude_conversation=session,
+                               **({"experiences": True} if isinstance(client, MemoryClient) else {}))
     # A slash command line is left out without making the history incomplete: recall leaves it out as well.
     response = {**response, "items": [item for item in response.get("items", []) if not is_command(item.get("text"))]}
     if boundaries:
@@ -2947,7 +2894,9 @@ def _history(client, session: str, budget: int, boundaries=(), workspace: str | 
     oldest = min((item.get("sequence") or 0 for item in items), default=0)
     here_first = any((item.get("sequence") or 0) > oldest for item in candidates[len(items):])
     items.sort(key=lambda item: item.get("sequence") or 0, reverse=True)
-    return render_history({"items": items, "complete": complete, "here_first": here_first}, workspace), complete
+    changes = reviewed_changes(response) if complete and used < budget else []
+    return render_history({"items": items, "complete": complete, "here_first": here_first, "changes": changes},
+                          workspace, budget=budget - used), complete
 
 
 # Lifecycle ----------------------------------------------------------------------------------------------------

@@ -38,7 +38,6 @@ from resume_correction_world import (
     FILLER_OPENINGS,
     FILLER_TOPICS,
     INFERRED_AFFECT,
-    MODEL,
     NOTE_INFERRED,
     NOTE_PNPM,
     PNPM,
@@ -102,7 +101,7 @@ NOTES = [
     ("name", NAME, "Wants to be called Sam.", "Wants to be called Sam.", {"kind": "preference", "plain": True}),
 ]
 CUES = {DECISION: ["user Tidepool database choice"], CORRECTION: ["user Tidepool database choice"],
-        HARBOR_DB: ["user Harbor database choice"], **{text: ["user frontend package manager preference"]
+        HARBOR_DB: ["user Harbor database choice", "local development database"], **{text: ["user frontend package manager preference"]
                                                         for text in PNPM.values()},
         DISK: ["user laptop disk space"], NAME: ["user preferred name"]}
 
@@ -153,7 +152,6 @@ class World:
     host_kind: str  # "diligent" or "lazy"
     named: bool
     busy: bool
-    model: bool
     places: dict = field(default_factory=dict)
     memory: object = None
     note_ids: dict = field(default_factory=dict)
@@ -163,8 +161,7 @@ class World:
 
     @property
     def name(self) -> str:
-        return (f"{self.host_kind}-{'named' if self.named else 'unnamed'}-{'busy' if self.busy else 'short'}"
-                f"-{'model' if self.model else 'keywords'}")
+        return (f"{self.host_kind}-{'named' if self.named else 'unnamed'}-{'busy' if self.busy else 'short'}")
 
     @property
     def directory(self) -> Path:
@@ -275,17 +272,12 @@ class World:
 
 
 @contextmanager
-def built_world(tmp_path_factory, host_kind: str, *, named: bool = True, busy: bool = False, model: bool = False):
+def built_world(tmp_path_factory, host_kind: str, *, named: bool = True, busy: bool = False):
     """A two-project world played through day 8, then stopped (as ``resume_correction_world.built_world``)."""
     if not embedded_database.available():
         pytest.skip("embedded PostgreSQL binaries are not installed")
-    from membrain import local_embeddings
-
-    if model and not (MODEL and local_embeddings.runtime_available() and local_embeddings.installed(Path(MODEL))):
-        pytest.skip("set MEMBRAIN_TEST_EMBEDDING_MODEL to an installation directory containing the model")
-    world = World(host_kind, named, busy, model)
+    world = World(host_kind, named, busy)
     patch = pytest.MonkeyPatch()
-    patch.setenv("MEMBRAIN_SEMANTIC", "0")
     patch.setenv("PYTHON_DOTENV_DISABLED", "1")
     patch.setenv(evaluation_clock.ENV, "")
     patch.setattr(harness, "STUB", True)
@@ -294,7 +286,7 @@ def built_world(tmp_path_factory, host_kind: str, *, named: bool = True, busy: b
     world.places = make_directories(root / "home")
     directory = root / "brain"
     try:
-        world.memory = harness.Memory(directory, Path(MODEL) if model else None, (free_port(), free_port()), DAYS[1])
+        world.memory = harness.Memory(directory, None, (free_port(), free_port()), DAYS[1])
         conversations = list(CONVERSATIONS) + (filler_conversations() if busy else [])
         for place, session, day, turns in sorted(conversations, key=lambda entry: entry[2]):
             world.memory.clock.advance(directory, DAYS[day], run=directory.name)

@@ -61,6 +61,25 @@ def test_a_message_is_recalled_through_its_cues_and_the_cue_is_never_shown(turns
     assert host._sources(response, "later") == [(pottery["event_id"], 0)]  # A host is shown the original message.
 
 
+def test_han_cue_reaches_an_english_original_only_until_replaced(turns):
+    original = turns.observe(OTHER, conversation="earlier")
+    _elsewhere(turns)
+    question = "海滨交通几点出发"
+    assert not _statements(_recalled(turns, question))
+
+    def index(cue):
+        return message_cues.write(turns.service, turns.principal, turns.brain, [
+            {"event_id": original["event_id"], "cues": [cue]}])
+
+    assert index("周末海滨交通安排")["embedded"] == 0
+    for query in (question, "weekend 海滨交通"):
+        response = _recalled(turns, query)
+        assert any(OTHER in line for line in _statements(response))
+        assert "周末海滨交通安排" not in str(response)
+    index("周末海; 滨; 交; 通")
+    assert not _statements(_recalled(turns, question))
+
+
 def test_a_message_is_named_by_its_source_key_and_new_cues_replace_the_old(turns):
     turns.observe(POTTERY, source_key="turn-7", conversation="earlier")
     _elsewhere(turns)

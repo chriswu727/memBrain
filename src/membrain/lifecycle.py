@@ -395,7 +395,7 @@ def describe(found: dict) -> list[str]:
     """What is on this computer, in plain lines (``plugin status`` in a terminal)."""
     lines = ["memBrain on this computer:"]
     memory = found["memory"]
-    lines.append(f"  Your memory (messages, notes, database, local model, logs): {show(memory['path'])}"
+    lines.append(f"  Your memory (messages, notes, database, logs): {show(memory['path'])}"
                  + (f", {human(memory['bytes'])}" if memory["exists"] else " (none yet)"))
     if found["erasure_record"] and found["erasure_record"]["exists"]:
         lines.append(f"  Its record of what you erased: {show(found['erasure_record']['path'])}")
@@ -426,7 +426,7 @@ def status_lines(status: dict) -> list[str]:
 
     recording = host_recording.status_text(status)
     lines = [f"Service: {state}." + (f" {recording}" if recording else "")
-             + f" Semantic recall: {str(status.get('semantic_recall', 'unknown')).replace('_', ' ')}."
+             + " Interpretation by host agent."
              + (f" Messages waiting to be stored: {status['pending_records']}." if status.get("pending_records")
                 else "")]
     return lines + describe(status["on_this_computer"])

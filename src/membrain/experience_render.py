@@ -1,4 +1,4 @@
-"""Label only complete groups of first-person reports already visible in a deliberate search."""
+"""Label only complete groups of first-person reports already visible to the host."""
 
 _HINTS = {
     "pattern": "repeated use for the same purpose",
@@ -71,6 +71,25 @@ def _group(history, witnesses):
     return ids, hint
 
 
+def reviewed_changes(page):
+    """Allow only host-reviewed transitions into unprompted context. No automatic or vector-based guesses."""
+    if page.get("complete") is not True:
+        return []
+    changes = []
+    for key in ("experience_histories", "experience_comparisons"):
+        groups = page.get(key)
+        if not isinstance(groups, list):
+            continue
+        for group in groups:
+            if not isinstance(group, dict) or (key == "experience_comparisons" and group.get("reviewed_by_host") is not True):
+                continue
+            refs = group.get("sources")
+            if (group.get("state", group.get("possible_state")) in ("changed", "stopped") or group.get("resumed")):
+                if isinstance(refs, list) and all(isinstance(ref, dict) and not ref.get("automatic") for ref in refs):
+                    changes.append(group)
+    return changes
+
+
 def annotate(histories, ordered, witnesses, spare):
     """Spend only leftover characters. Keep each hint and its line markers together or omit both."""
     lines = [line for _, line, _ in ordered]
@@ -88,9 +107,6 @@ def annotate(histories, ordered, witnesses, spare):
                            for i, ref in zip(indices, history["sources"], strict=True))
         markers = {i: f"E{i + 1} · " for i in indices}
         condition = "If the purposes match, " if "possible_state" in history else ""
-        if any(ref.get("semantic") for ref in history["sources"]):
-            condition = ("If the inferred activities and purposes match, " if "possible_state" in history
-                         else "If the local activity reading is correct, ")
         if history.get("resumed") is True and history.get("state", history.get("possible_state")) == "pattern":
             hint = "repeated use after an earlier stop"
         addition = ("" if notice else _NOTICE) + f" {condition}{labels} suggest {hint}."

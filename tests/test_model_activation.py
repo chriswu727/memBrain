@@ -1,9 +1,8 @@
-"""The local model activates inside the running service; finishing its download never interrupts requests (#29)."""
+"""Standalone providers are opt-in. Legacy model files never activate in a plugin installation."""
 import hashlib
 import os
 import shutil
 import threading
-import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -62,26 +61,27 @@ def test_query_embedding_spends_no_budget_before_the_model_is_ready(tmp_path, mo
     assert query_embedding(service, None, request) == (None, None, 0)
 
 
-def test_profile_configuration_is_the_same_before_and_after_the_download(tmp_path, monkeypatch):
+def test_profile_ignores_a_complete_legacy_cache_even_with_runtime_available(tmp_path, monkeypatch):
     contents = _fake_files(monkeypatch)
     monkeypatch.setattr(local_embeddings, "runtime_available", lambda: True)
+    monkeypatch.setenv("MEMBRAIN_SEMANTIC", "1")
     profile = ensure_profile(tmp_path / "profile")
-    before, fingerprint = profile.settings(), desktop._fingerprint(profile)
-    assert before.embedding_local_directory == str(local_embeddings.model_directory(profile.directory))
+    fingerprint = desktop._fingerprint(profile)
+    assert profile.settings().embedding_local_directory is None
     _install(contents, profile.directory)
+    model = local_embeddings.installed(profile.directory)
+    assert model is not None
+    monkeypatch.setenv("MEMORY_EMBEDDING_LOCAL_DIRECTORY", str(model))
     after = load_profile(profile.directory)
-    # An existing profile (made before or after this change) gets the same value an installed model always had.
-    assert after.settings().embedding_local_directory == before.embedding_local_directory == str(
-        local_embeddings.installed(profile.directory))
+    assert after.settings().embedding_local_directory is None
     assert desktop._fingerprint(after) == fingerprint
-    monkeypatch.setattr(local_embeddings, "runtime_available", lambda: False)
-    assert load_profile(profile.directory).settings().embedding_local_directory is None
+    assert all((model / name).read_bytes() == data for name, data in contents.items())
 
 
 class Requests:
     """Runs rounds of reads, writes and session starts back to back in another thread, recording every failure.
 
-    ``checkpoint`` returns only after a whole round that began after the call has finished, so each activation step
+    ``checkpoint`` returns only after a whole round that began after the call has finished, so each file change
     wrapped with it is guaranteed to overlap real requests, whatever the machine's timing.
     """
 
@@ -133,28 +133,28 @@ class Requests:
             assert self.condition.wait_for(lambda: self.finished > mark, timeout), "request round did not finish"
 
 
-@pytest.mark.skipif(not MODEL or not local_embeddings.runtime_available(),
+@pytest.mark.skipif(not MODEL,
                     reason="set MEMBRAIN_TEST_EMBEDDING_MODEL to an installation directory containing the model")
-def test_model_activation_never_interrupts_requests_in_flight(tmp_path, monkeypatch):
+def test_legacy_files_appearing_during_requests_never_activate_a_provider(tmp_path, monkeypatch):
     if not embedded_database.available():
         pytest.skip("embedded PostgreSQL binaries are not installed")
     source = local_embeddings.installed(Path(MODEL))
     assert source is not None
-    monkeypatch.setenv("MEMBRAIN_SEMANTIC", "0")
+    monkeypatch.setenv("MEMBRAIN_SEMANTIC", "1")
     monkeypatch.setenv("PYTHON_DOTENV_DISABLED", "1")
     directory = tmp_path / "installation"
     note = "My sister's wedding is in Lisbon in December."
-    requests, stop = None, desktop.stop
+    requests = client = None
     try:
         host.start(directory)
-        assert host.semantic_state(directory) == "not_downloaded"
+        assert host.semantic_state(directory) == "host"
         instance = desktop.status(directory)["instance_id"]
         client = host.ready_client(directory)
         client.write_note(note)
         for number, text in enumerate([EARLIER,
                                        "Mi hermana se casa en diciembre."]):
             host.deliver(directory, client, host.message_record("before", "user", text, turn_id=str(number)))
-        assert not _vector_ranked(client)  # Keyword recall only while the model is missing.
+        assert not _vector_ranked(client)
 
         # A session start with the service unavailable would launch a background start; count it as a failure.
         monkeypatch.setattr(host, "start_in_background", lambda directory: requests.failures.append(
@@ -163,50 +163,33 @@ def test_model_activation_never_interrupts_requests_in_flight(tmp_path, monkeypa
         requests.thread.start()
         requests.checkpoint()
 
-        def install(installation):
-            # The real download, minus the network: verified files appear one by one while requests run.
-            target = local_embeddings.model_directory(installation)
-            for name in local_embeddings.FILES:
-                requests.checkpoint()
-                (target / name).parent.mkdir(parents=True, exist_ok=True)
-                partial = (target / name).with_name(Path(name).name + ".partial")
-                shutil.copyfile(source / name, partial)
-                os.replace(partial, target / name)
+        # Simulate an old installer finishing while the current service handles real requests.
+        target = local_embeddings.model_directory(directory)
+        for name in local_embeddings.FILES:
             requests.checkpoint()
-            return target
-
-        def overlapping(step):
-            def run(*args, **kwargs):
-                result = step(*args, **kwargs)
-                requests.checkpoint()  # Every lifecycle step the activation takes is overlapped by requests.
-                return result
-            return run
-
-        monkeypatch.setattr(local_embeddings, "download", install)
-        for name in ("stop", "start", "restart"):
-            monkeypatch.setattr(desktop, name, overlapping(getattr(desktop, name)))
-        result = host.fetch_model(directory)
+            (target / name).parent.mkdir(parents=True, exist_ok=True)
+            partial = (target / name).with_name(Path(name).name + ".partial")
+            shutil.copyfile(source / name, partial)
+            os.replace(partial, target / name)
         requests.checkpoint()
-        requests.checkpoint()
+        assert local_embeddings.installed(directory) == target
         requests.stopped.set()
         requests.thread.join(120)
+        assert not requests.thread.is_alive()
         assert requests.failures == []
-        assert result == {"semantic_recall": "ready", "service_restarted": False, "activated": True}
         status = desktop.status(directory)
         assert status["instance_id"] == instance and status["state"] == "ready"
-        assert client._request("GET", "v1/local/memory-status")["semantic_recall"] == "ready"
-        # Messages stored before activation are embedded in the background and found by meaning.
-        deadline = time.monotonic() + 180
-        while not any(EARLIER in statement for statement in _vector_ranked(client)):
-            assert time.monotonic() < deadline, client.memory_status()
-            threading.Event().wait(0.5)
-        assert desktop.status(directory)["instance_id"] == instance
-        client.close()
+        assert client._request("GET", "v1/local/memory-status")["semantic_recall"] == "host"
+        assert not _vector_ranked(client)
     finally:
         if requests is not None:
             requests.stopped.set()
+            if requests.thread.is_alive():
+                requests.thread.join(120)
+        if client is not None:
+            client.close()
         try:
-            stop(directory)
+            desktop.stop(directory)
         except desktop.DesktopError:
             pass
 

@@ -51,6 +51,7 @@ class SourceMessagesRead(RuntimeBody):
 
 
 class ExperienceProposal(RuntimeBody):
+    same_purpose_as: RuntimeRevision | None = None
     purpose: Annotated[str, Field(min_length=1, max_length=60)]
     action: Annotated[str, Field(min_length=1, max_length=60)]
     value: Annotated[str, Field(min_length=1, max_length=60)]

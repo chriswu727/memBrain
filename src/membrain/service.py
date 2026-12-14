@@ -1637,7 +1637,10 @@ class MemoryService:
                 statement_matches, histories = statement_sources(
                     self, conn, principal, brain, rows[:limit], lineage, full_page=full_page)
             reports = None
-            if experiences and event_ids and not erasure and len(rows) <= limit:
+            # A short, complete session handoff can reuse the same snapshot as the original lines.
+            handoff = (exclude_conversation is not None and roles == ("user",) and before_sequence is None
+                       and conversation_id is None and len(rows) <= 100)
+            if experiences and (event_ids or handoff) and not erasure and len(rows) <= limit:
                 from . import experience_index
 
                 reports = experience_index.groups_for_read(self, conn, principal, brain, rows, overruled)

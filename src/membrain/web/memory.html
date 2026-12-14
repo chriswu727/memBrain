@@ -41,9 +41,8 @@
     <ol class="setup-checks" aria-label="Connection checks">
       <li><strong>Local memory</strong><span id="setup-service" class="hint">Checking…</span></li>
       <li><strong>Messages from your agent</strong><span id="setup-recording" class="hint">Waiting for a message…</span></li>
-      <li><strong>Recall by meaning</strong><span id="setup-semantic" class="hint">Checking…</span></li>
+      <li><strong>How recall works</strong><span id="setup-semantic" class="hint">Checking…</span></li>
     </ol>
-    <div class="row"><button id="prepare-model" class="secondary" hidden>Enable recall by meaning</button></div>
     <details id="connect-agent">
       <summary>Not connected yet? Install the plugin for Claude Code or Codex</summary>
       <label class="field" for="setup-host">Your agent
@@ -376,7 +375,7 @@
   </section>
 
   <section id="view-search" class="view" hidden>
-    <div class="heading"><div><h1>Search</h1><p class="muted">The same recall your agent uses before replying.</p></div></div>
+    <div class="heading"><div><h1>Search</h1><p class="muted">Search the local index using words from your messages.</p></div></div>
     <form id="search-form" class="card row">
       <label class="sr-only" for="search-text">Search memory</label>
       <input id="search-text" placeholder="What did I say about…" required>
@@ -386,7 +385,7 @@
   </section>
 
   <section id="view-privacy" class="view" hidden>
-    <div class="heading"><div><h1>Privacy</h1><p class="muted">Memory is stored on this computer. Recalled text goes to the agent you use, and with the conversation to its AI model's service (through memBrain's proxy, to the service your bot uses). Apart from installing and updating itself, memBrain connects out only once, to download the local model.</p></div></div>
+    <div class="heading"><div><h1>Privacy</h1><p class="muted">Memory is stored on this computer. Your agent receives recalled text and may send it to its model provider with your conversation. If you use memBrain's proxy, it forwards the conversation to your bot's provider.</p></div></div>
     <div class="card">
       <h2>Recording</h2>
       <p id="recording-text" class="muted"></p>

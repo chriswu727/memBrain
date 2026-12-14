@@ -1,11 +1,7 @@
-"""Local multilingual embeddings that need no API key.
+"""Optional embeddings for an explicitly configured standalone service, never the agent plugin.
 
-The model (multilingual-e5-small, int8 ONNX export, MIT licence) runs in-process with ONNX Runtime. Its files are
-downloaded once into the installation directory, pinned to a revision and verified by SHA-256. Without the optional
-``semantic`` extra or before the download finishes, recall stays lexical. A local profile configures the provider
-before the download; it reports ready once the verified files are in place and then loads on first use, so a running
-service starts using the model without a restart. ONNX Runtime's reporting to Microsoft is switched off
-(``_onnxruntime``), so the download from the model host is the only connection this module makes.
+Operators can supply a local multilingual-e5-small directory. The standalone test helper
+downloads revision-pinned files and verifies SHA-256. ONNX Runtime telemetry is disabled.
 """
 from __future__ import annotations
 
@@ -130,9 +126,7 @@ class LocalEmbeddingProvider:
     model loads on the first request, under a lock.
     """
 
-    def __init__(self, directory: Path, *, threads: int = 2, max_batch_size: int = 64,
-                 activity_inference: bool = False):
-        self.activity_inference = activity_inference
+    def __init__(self, directory: Path, *, threads: int = 2, max_batch_size: int = 64):
         self._directory = Path(directory)
         self._threads = threads
         self._max_batch_size = max_batch_size
@@ -261,18 +255,13 @@ class LocalEmbeddingProvider:
         tokens = int(mask.sum())
         return EmbeddingResult(SPACE, vectors, {"input_tokens": tokens, "total_tokens": tokens}, fingerprint, size)
 
-    def _hidden(self, session, ids, mask):
+    def _vectors(self, session, ids, mask):
         import numpy
 
         feeds = {"input_ids": ids, "attention_mask": mask}
         if "token_type_ids" in self._inputs:
             feeds["token_type_ids"] = numpy.zeros_like(ids)
-        return session.run(None, feeds)[0]
-
-    def _vectors(self, session, ids, mask):
-        import numpy
-
-        hidden = self._hidden(session, ids, mask)
+        hidden = session.run(None, feeds)[0]
         weights = mask[..., None].astype(numpy.float32)
         pooled = (hidden * weights).sum(axis=1) / numpy.maximum(weights.sum(axis=1), 1.0)
         pooled /= numpy.maximum(numpy.linalg.norm(pooled, axis=1, keepdims=True), 1e-12)

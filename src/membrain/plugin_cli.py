@@ -43,7 +43,6 @@ def add_commands(commands):
                            help="Remove the program and caches, keep your memory for a later installation")
     uninstall.add_argument("--export", type=Path, metavar="FILE", help="Save an export of your memory here first")
     uninstall.add_argument("--yes", action="store_true", help="Do not ask for confirmation")
-    actions.add_parser("fetch-model", help="Download the local multilingual embedding model for semantic recall")
     pause = actions.add_parser("pause", help="Stop recording messages (recall keeps working) until resumed")
     pause.add_argument("--hours", type=float, default=None, help="Resume automatically after this many hours")
     actions.add_parser("resume", help="Resume recording messages")
@@ -226,8 +225,6 @@ def dispatch(args) -> None:
     try:
         if args.plugin_command == "start":
             result = plugin.start(directory)
-        elif args.plugin_command == "fetch-model":
-            result = plugin.fetch_model(directory)
         elif args.plugin_command in ("setup", "ui"):
             from . import host
             from .local_profile import load_profile
@@ -245,7 +242,7 @@ def dispatch(args) -> None:
                 url += f"#note={quote(note, safe='')}"
             if args.plugin_command == "setup":
                 print("Local memory is running. No extra model API key is needed.")
-                print(f"Recall: {result['semantic_recall']}. Recording: {result['recording']}.")
+                print(f"Interpretation by host agent. Recording: {result['recording']}.")
                 print("Use the page below to check that your agent records messages, then try a new session.")
             if not args.no_browser:
                 import webbrowser

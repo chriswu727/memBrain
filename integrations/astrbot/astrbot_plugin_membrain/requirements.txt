@@ -1,1 +1,1 @@
-membrain-ai[embedded,semantic] @ https://github.com/chriswu727/membrain/archive/34c00e572e0cbc500267aab59e27c2ef91b18361.zip
+membrain-ai[embedded] @ https://github.com/chriswu727/membrain/archive/34c00e572e0cbc500267aab59e27c2ef91b18361.zip

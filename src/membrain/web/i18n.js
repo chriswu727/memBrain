@@ -56,7 +56,7 @@ const ZH = {
     "照常和你的 agent 对话即可。它会记录你们的对话，并在之后的会话里带上有用的记忆。你可以在这里查看它们、看每条来自哪里，也可以删除任何一条。",
   "Connection checks": "连接检查", "Local memory": "本地记忆", "Checking…": "检查中…",
   "Messages from your agent": "来自 agent 的消息", "Waiting for a message…": "等待消息…",
-  "Recall by meaning": "按语义召回", "Enable recall by meaning": "启用按语义召回",
+  "How recall works": "如何召回记忆",
   "Not connected yet? Install the plugin for Claude Code or Codex": "还没有连接？为 Claude Code 或 Codex 安装插件", "Your agent": "你的 agent",
   "Run this in a terminal, then open a new agent session. Approve its memory tools and hooks when asked.":
     "在终端里运行下面的命令，然后打开一个新的 agent 会话。提示时请允许它的记忆工具和 hook。",
@@ -77,10 +77,10 @@ const ZH = {
   "People your agent remembers, with their names and aliases.": "agent 记住的人，以及他们的名字和别名。",
   "Original messages, as recorded. Linked notes show the original messages they refer to.":
     "按记录保存的原始消息。关联了来源的笔记会显示它们依据的原始消息。",
-  "The same recall your agent uses before replying.": "和 agent 回复前使用的召回相同。",
+  "Search the local index using words from your messages.": "用消息中的词语搜索本地索引。",
   "Search memory": "搜索记忆", "What did I say about…": "我说过关于……的什么",
-  "Memory is stored on this computer. Recalled text goes to the agent you use, and with the conversation to its AI model's service (through memBrain's proxy, to the service your bot uses). Apart from installing and updating itself, memBrain connects out only once, to download the local model.":
-    "记忆保存在这台电脑上。召回的内容会交给你使用的 agent，并随对话发送到它的 AI 模型服务（通过 memBrain 代理时，发送到你的机器人使用的模型服务）。除了安装和更新自身，memBrain 只对外连接一次：下载本地模型。",
+  "Memory is stored on this computer. Your agent receives recalled text and may send it to its model provider with your conversation. If you use memBrain's proxy, it forwards the conversation to your bot's provider.":
+    "记忆保存在这台电脑上。你的 agent 会收到召回的内容，并可能将其随对话发送给模型服务商。如果你使用 memBrain 代理，代理会将对话转发给你的机器人所用的模型服务商。",
   "Recording": "记录", "Pause duration": "暂停时长", "for 1 hour": "1 小时", "for 24 hours": "24 小时",
   "until I resume": "直到我恢复", "Pause recording": "暂停记录", "Resume recording": "恢复记录",
   "While paused nothing new is stored; recall of earlier memory keeps working. Text inside":
@@ -143,20 +143,17 @@ const ZH = {
   "Exported. The file contains your original messages; store it securely.": "已导出。文件里有你的原始消息，请妥善保存。",
   "Type ERASE to confirm.": "请输入 ERASE 确认。", "Everything was erased.": "已全部清除。",
   "Install command copied.": "安装命令已复制。", "Select and copy the install command above.": "请选中并复制上面的安装命令。",
-  "Preparing recall by meaning. Keyword search keeps working; this page will update automatically.":
-    "正在准备按语义召回。关键词搜索照常可用，页面会自动更新。",
   "Messages are arriving": "正在收到消息", "Waiting for your first message": "等待你的第一条消息",
   "Running on this computer.": "正在这台电脑上运行。", "Needs attention. Run membrain doctor for a diagnosis.": "需要处理。运行 membrain doctor 查看诊断。",
   "No messages yet. Say something to your agent; after it replies, refresh: the message appears under Conversations, and anything it saves for later under Notes.":
     "还没有消息。和你的 agent 说点什么；它回复后刷新页面：消息会出现在“对话”里，它为以后保存的内容会出现在“笔记”里。",
-  "Downloading the local model (about 135 MB). Keyword search already works.": "正在下载本地模型（约 135 MB）。关键词搜索已经可用。",
-  "The download failed. Check your connection and retry below; keyword search still works.": "下载失败。请检查网络后在下面重试；关键词搜索仍然可用。",
-  "The model is downloaded and is being enabled. Keyword search already works.": "模型已下载，正在启用。关键词搜索已经可用。",
-  "Local model support is missing. Reinstall using the documented semantic extra.": "缺少本地模型支持。请按文档带上 semantic 附加组件重新安装。",
-  "Optional local model; no API key or usage charge. Keyword search already works.": "可选的本地模型，不需要 API key，也不产生费用。关键词搜索已经可用。",
-  "Retry model download": "重新下载模型",
+  "The local index matches search terms and any cues your agent supplies.": "本地索引会匹配搜索词和 agent 提供的线索。",
+  "Your current agent interprets messages": "当前的 agent 负责理解消息",
+  "Agent interpretation status is unknown": "尚不清楚 agent 是否负责理解消息",
+  "The local index matches search terms. Agent cues are unconfirmed.": "本地索引会匹配搜索词。尚未确认 agent 是否提供线索。",
+  "Message index is ready": "消息索引已就绪",
   "Memory service needs attention": "记忆服务需要处理", "Messages waiting for delivery": "有消息等待写入",
-  "Indexing your messages": "正在为你的消息建立索引", "Memory is ready": "记忆已就绪", "Keyword memory is ready": "关键词记忆已就绪",
+  "Indexing your messages": "正在为你的消息建立索引", "Memory is ready": "记忆已就绪",
   "Unable to check memory": "无法检查记忆状态", "This link has expired.": "这个链接已过期。",
   "No memory installation found. Run membrain plugin start first.": "没有找到记忆安装。请先运行 membrain plugin start。",
   "written by you": "你写的", "saved by your agent": "agent 保存的",
@@ -489,17 +486,9 @@ const ZH_PATTERNS = [
   [/^Accepted suggestion: ([^,]+)$/, (m, label) => `接受的建议：${ZH[label] || label}`],
   [/^(\d+) message\(s\) recorded(?:; latest from (.+?))?(?: on (.+?))?\.$/, (m, n, from, on) =>
     `已记录 ${n} 条消息${from ? `，最近一条来自 ${from}` : ""}${on ? `（${on}）` : ""}。`],
-  [/^Enabled\. (\d+) memory item\(s\) still preparing\.$/, (m, n) => `已启用。还有 ${n} 条记忆在准备中。`],
-  [/^Enabled\. Finds related wording across languages\.$/, () => "已启用。能跨语言找到意思相近的说法。"],
   [/^(.+?)\. (?:(\d+) message\(s\) waiting for indexing\.|Message index is up to date\.)\s*(?:(\d+) queued record\(s\)\.)?\s*(?:(\d+) background job\(s\) need attention\. Run membrain doctor\.)?\s*$/,
     (m, recall, lag, queued, failed) => `${translate(recall)}。${lag ? `${lag} 条消息等待建立索引。` : "消息索引已是最新。"}`
       + `${queued ? `${queued} 条记录在排队。` : ""}${failed ? `${failed} 个后台任务需要处理，请运行 membrain doctor。` : ""}`],
-  [/^Keyword and semantic recall enabled$/, () => "关键词和语义召回均已启用"],
-  [/^Keyword recall ready; semantic model downloading$/, () => "关键词召回已就绪；语义模型下载中"],
-  [/^Keyword recall ready; model download needs a retry$/, () => "关键词召回已就绪；模型下载需要重试"],
-  [/^Keyword recall ready; semantic model activating$/, () => "关键词召回已就绪；语义模型启用中"],
-  [/^Keyword recall ready; semantic model not enabled$/, () => "关键词召回已就绪；未启用语义模型"],
-  [/^Keyword recall available; local model status unknown$/, () => "关键词召回可用；本地模型状态未知"],
   [/^(.*) Run membrain doctor for help\.$/, (m, error) => `${error} 运行 membrain doctor 获取帮助。`],
   [/^imported from (.+)$/, (m, host) => `从 ${host} 导入`],
   [/^project (.+)$/, (m, name) => `项目 ${name}`],

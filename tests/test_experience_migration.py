@@ -30,13 +30,18 @@ def test_existing_cues_keep_their_contents_and_have_no_interpretation(monkeypatc
         with database.transaction(principal) as conn:
             conn.execute("INSERT INTO memory_brains(tenant_id,owner_id,id,name) VALUES(%s,%s,%s,'legacy')", params)
             conn.execute("INSERT INTO memory_message_cues(tenant_id,owner_id,brain_id,event_id,event_revision,"
-                         "cue_text,rule_version) VALUES(%s,%s,%s,'event',1,'user hobbies','message-cue-v1')", params)
+                         "cue_text,rule_version) VALUES(%s,%s,%s,'event',1,'user hobbies; 业余爱好','message-cue-v1')", params)
             before = conn.execute(query, (brain,)).fetchone()
         database.migrate()
         database.migrate()
         with database.transaction(principal) as conn:
             after = conn.execute(query, (brain,)).fetchone()
             assert after.pop("experience") is None and after == before
+            from membrain.message_cues import ranked_events
+
+            assert ranked_events(conn, params, "有什么爱好", None, limit=1)[0][:2] == ("event", 1)
+            assert conn.execute("SELECT memory_cue_han_pairs('甲乙丙; 丁戊') AS pairs").fetchone()[
+                "pairs"] == ["甲乙", "乙丙", "丁戊"]
             assert conn.execute("SELECT relrowsecurity AND relforcerowsecurity AS protected FROM pg_class "
                                 "WHERE oid='memory_message_cues'::regclass").fetchone()["protected"]
     finally:

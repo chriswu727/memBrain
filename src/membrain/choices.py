@@ -36,6 +36,11 @@ _UNSAFE = re.compile(
     r"used|use|switched|stopped|trial|temporarily|again|same|said|remember|remembered|joke|formerly|previously|apparently)\b", re.I)
 
 
+def argument_text(quote: str) -> str:
+    """Use the same argument boundary for a host's full noun phrase and the literal reader."""
+    return _ARTICLE.sub("", quote)
+
+
 def _english(body, *, keep_verb=False, review=False):
     original = body.replace("\u2019", "'")
     body = re.sub(rf"^{_DAY},? | {_DAY}$", "", original, flags=re.I)
@@ -65,7 +70,7 @@ def _english(body, *, keep_verb=False, review=False):
                 topic = re.sub(r"^(?:make|prepare|write|record|track|do|take|cook|bake|create) ", "", topic, flags=re.I)
     else:
         return None
-    value, topic, old = (_ARTICLE.sub("", part) for part in (value, topic, old))
+    value, topic, old = (argument_text(part) for part in (value, topic, old))
     # A host can judge a free-form purpose in context. Keep the literal reader
     # and the choice itself conservative, even when proposing a draft.
     parts = [value] + ([old] if old else []) + ([] if review else [topic])
