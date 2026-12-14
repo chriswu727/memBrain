@@ -64,7 +64,7 @@ def decode(text, experience):
     return report
 
 
-def inspect_result(brain, originals, saved):
+def inspect_result(brain, originals, saved, read_hints=None):
     """Score persisted spans independently of whether there was enough evidence for a hint."""
     with brain.service.database.transaction(brain.principal) as conn:
         rows = conn.execute(
@@ -81,6 +81,11 @@ def inspect_result(brain, originals, saved):
         raise RuntimeError("Incomplete timeline")
     if {m["event_id"]: m["text"] for m in page["items"] if m["actor_role"] == "user"} != originals:
         raise RuntimeError("Original messages changed")
+    reports = [decode(text, stored[event]) for event, text in originals.items()]
+    return reports, (read_hints or pair_hints)(page, originals, stored)
+
+
+def pair_hints(page, originals, stored):
     states = {}
     for key, field in (("experience_histories", "state"), ("experience_comparisons", "possible_state")):
         for group in page.get(key, []):
@@ -92,10 +97,10 @@ def inspect_result(brain, originals, saved):
                 if ref["revision"] != 1 or any(ref[name] != indexed[name] for name in (*FIELDS, "mode")):
                     raise RuntimeError("Hint does not match stored evidence")
             states[field] = group[field]
-    return [decode(text, stored[event]) for event, text in originals.items()], states
+    return states
 
 
-def exercise(service, turns, arm, gold=None):
+def exercise(service, turns, arm, gold=None, *, read_hints=None):
     from test_timeline import Brain
 
     from membrain import host, message_cues, relationship
@@ -125,7 +130,7 @@ def exercise(service, turns, arm, gold=None):
     elapsed = (time.perf_counter_ns() - start) / 1e6
     if saved.get("indexed") != len(turns) or saved["skipped"] or saved["remaining"]:
         raise RuntimeError("Incomplete cue write")
-    reports, states = inspect_result(brain, originals, saved)
+    reports, states = inspect_result(brain, originals, saved, read_hints)
     offered = [i for i, m in enumerate(messages) if m.get("candidate")]
     return reports, states, offered, elapsed
 

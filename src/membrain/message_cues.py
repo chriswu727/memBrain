@@ -117,8 +117,14 @@ def write(service, principal, brain_id, items, *, model_version=None, reviewed_t
     cutoff = () if reviewed is None else (reviewed,)
     if cutoff:
         current += "AND sequence<=%s "
+    from . import activity_semantics, experience_index
+
+    inputs = {}
     with service.database.transaction(principal) as conn:
-        require_recording(service._brain(conn, principal, brain_id))
+        brain = service._brain(conn, principal, brain_id)
+        require_recording(brain)
+        if reviewed is not None and reviewed > brain["durable_sequence"]:
+            raise DomainError("validation_failed", "The reviewed sequence is beyond the recorded messages.")
         found = {}
         if by_event:
             for row in conn.execute(
@@ -137,6 +143,17 @@ def write(service, principal, brain_id, items, *, model_version=None, reviewed_t
                     + current, (*params, [producer for producer, _ in by_source], [key for _, key in by_source],
                                 *cutoff)):
                 found[row["id"]] = (row["revision"], by_source[(row["producer_ref"], row["source_key"])])
+        if proposals and not (by_source or by_event):
+            inputs = experience_index.inference_inputs(service, conn, principal, brain, proposals, found)
+    # Do not hold a database transaction while running the local encoder.
+    inferred = {}
+    for key, (revision, content) in inputs.items():
+        try:
+            guess = activity_semantics.infer(service.embedding_provider, content)
+        except Exception:
+            break  # A local inference failure must not interrupt indexing or retry the batch.
+        if isinstance(guess, dict) and guess.get("mode") in activity_semantics.MODES:
+            inferred[key] = (revision, content, guess)
     keep = {event: value for event, value in found.items() if value[1] is not None}
     embedded = _vectors(service, [text for _, text in keep.values()]) if keep else None
     written = indexed = 0
@@ -161,9 +178,8 @@ def write(service, principal, brain_id, items, *, model_version=None, reviewed_t
         overruled = overruled_messages(service, conn, principal, brain, found)
         experiences = {}
         if proposals and not (by_source or by_event):
-            from .experience_index import prepare
-
-            experiences = prepare(service, conn, principal, brain, proposals, set(keep) - overruled, previous)
+            experiences = experience_index.prepare(service, conn, principal, brain, proposals,
+                                                   set(keep) - overruled, previous, inferred)
         clear = [event for event in found if event not in keep and (reviewed is None or event not in overruled)]
         if clear:
             conn.execute("DELETE FROM memory_message_cues WHERE tenant_id=%s AND owner_id=%s AND brain_id=%s "
@@ -225,6 +241,7 @@ def pending(service, principal, brain_id, *, limit=20, max_characters=6000, item
     ``BOUNDARY_MINIMUM`` messages: a reader names what a message is about better with the rest of its
     conversation in front of it than with a conversation cut in two.
     """
+    from . import activity_semantics
     from .choices import review_candidate
     from .experience_index import MAX_REPORT, eligible_text, review_token, source_key
     from .service import reading
@@ -265,6 +282,8 @@ def pending(service, principal, brain_id, *, limit=20, max_characters=6000, item
     review = {}
     if whole_conversations and items:
         review["experience_review"] = review_token(brain)
+        if activity_semantics.enabled(service.embedding_provider):
+            review["activity_inference"] = True
         for item, row in zip(items, rows):
             if item["text"] == row["text"] and item["event_id"] not in overruled:
                 item["experience_source"] = source_key(params, item["event_id"], item["sequence"])

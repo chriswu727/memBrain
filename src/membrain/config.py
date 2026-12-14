@@ -10,6 +10,10 @@ from dotenv import load_dotenv
 from .helpers import Principal
 
 
+def activity_inference_enabled() -> bool:
+    return os.environ.get("MEMBRAIN_ACTIVITY_INFERENCE") == "1"
+
+
 @dataclass
 class Settings:
     database_url: str = field(repr=False)
@@ -23,6 +27,7 @@ class Settings:
     recovery_registry_path: Path | None = None
     recovery_registry_id: str | None = None
     recovery_installation_id: str | None = None
+    activity_inference: bool = field(default_factory=activity_inference_enabled)
 
     def __post_init__(self):
         if type(self.recall_processes) is not int or not 0 <= self.recall_processes <= 4:
@@ -111,4 +116,5 @@ def configured_service(settings: Settings, *, principals=None):
             from .local_embeddings import LocalEmbeddingProvider
 
             embedding = resources.enter_context(LocalEmbeddingProvider(Path(settings.embedding_local_directory)))
+            embedding.activity_inference = settings.activity_inference
         yield MemoryService(database, embedding_provider=embedding)
