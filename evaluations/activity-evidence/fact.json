@@ -1,0 +1,542 @@
+[
+  {
+    "id": "c01p",
+    "text": "我每天都用铅笔标注指法。",
+    "report": {
+      "action": "用",
+      "purpose": "标注指法",
+      "value": "铅笔",
+      "mode": "use"
+    }
+  },
+  {
+    "id": "c01n",
+    "text": "我妹妹每天都用铅笔标注指法。",
+    "report": null
+  },
+  {
+    "id": "c02p",
+    "text": "我早上都会使用电子秤称咖啡豆。",
+    "report": {
+      "action": "使用",
+      "purpose": "称咖啡豆",
+      "value": "电子秤",
+      "mode": "use"
+    }
+  },
+  {
+    "id": "c02n",
+    "text": "我要是有条件，早上也会使用电子秤称咖啡豆。",
+    "report": null
+  },
+  {
+    "id": "c03p",
+    "text": "我这学期一直采用双栏笔记法整理听课笔记。",
+    "report": {
+      "action": "采用",
+      "purpose": "整理听课笔记",
+      "value": "双栏笔记法",
+      "mode": "use"
+    }
+  },
+  {
+    "id": "c03n",
+    "text": "我下学期打算采用双栏笔记法整理听课笔记。",
+    "report": null
+  },
+  {
+    "id": "c04p",
+    "text": "我昨晚用剪映给短片加字幕。",
+    "report": {
+      "action": "用",
+      "purpose": "给短片加字幕",
+      "value": "剪映",
+      "mode": "use"
+    }
+  },
+  {
+    "id": "c04n",
+    "text": "我昨晚只是梦见自己用剪映给短片加字幕。",
+    "report": null
+  },
+  {
+    "id": "c05p",
+    "text": "我在车间里使用游标卡尺测量轴承内径。",
+    "report": {
+      "action": "使用",
+      "purpose": "测量轴承内径",
+      "value": "游标卡尺",
+      "mode": "use"
+    }
+  },
+  {
+    "id": "c05n",
+    "text": "师傅让我在车间里使用游标卡尺测量轴承内径，我还没上手。",
+    "report": null
+  },
+  {
+    "id": "c06p",
+    "text": "我平时用公交卡支付地铁票款。",
+    "report": {
+      "action": "用",
+      "purpose": "支付地铁票款",
+      "value": "公交卡",
+      "mode": "use"
+    }
+  },
+  {
+    "id": "c06n",
+    "text": "你平时也可以用公交卡支付地铁票款。",
+    "report": null
+  },
+  {
+    "id": "c07p",
+    "text": "我今年春天采用滴灌法给番茄浇水。",
+    "report": {
+      "action": "采用",
+      "purpose": "给番茄浇水",
+      "value": "滴灌法",
+      "mode": "use"
+    }
+  },
+  {
+    "id": "c07n",
+    "text": "我原想今年春天采用滴灌法给番茄浇水，后来没实施。",
+    "report": null
+  },
+  {
+    "id": "c08p",
+    "text": "我从上月起改用飞书安排值班。",
+    "report": {
+      "action": "改用",
+      "purpose": "安排值班",
+      "value": "飞书",
+      "mode": "switch"
+    }
+  },
+  {
+    "id": "c08n",
+    "text": "店长说他从上月起改用飞书安排值班。",
+    "report": null
+  },
+  {
+    "id": "c09p",
+    "text": "我最近换用羊毫笔写楷书。",
+    "report": {
+      "action": "换用",
+      "purpose": "写楷书",
+      "value": "羊毫笔",
+      "mode": "switch"
+    }
+  },
+  {
+    "id": "c09n",
+    "text": "我还在考虑要不要换用羊毫笔写楷书。",
+    "report": null
+  },
+  {
+    "id": "c10p",
+    "text": "我已经改用骨传导耳机听播客。",
+    "report": {
+      "action": "改用",
+      "purpose": "听播客",
+      "value": "骨传导耳机",
+      "mode": "switch"
+    }
+  },
+  {
+    "id": "c10n",
+    "text": "有人说我已经改用骨传导耳机听播客，纯属误传。",
+    "report": null
+  },
+  {
+    "id": "c11p",
+    "text": "我拍证件照时已经停用自动美颜。",
+    "report": {
+      "action": "停用",
+      "purpose": "拍证件照",
+      "value": "自动美颜",
+      "mode": "stop"
+    }
+  },
+  {
+    "id": "c11n",
+    "text": "我朋友拍证件照时已经停用自动美颜。",
+    "report": null
+  },
+  {
+    "id": "c12p",
+    "text": "我现在不再用纸质账本登记进货量了。",
+    "report": {
+      "action": "不再用",
+      "purpose": "登记进货量",
+      "value": "纸质账本",
+      "mode": "stop"
+    }
+  },
+  {
+    "id": "c12n",
+    "text": "柜台同事说她现在不再用纸质账本登记进货量了。",
+    "report": null
+  },
+  {
+    "id": "c13p",
+    "text": "我昨晚在露台上借助星图辨认星座。",
+    "report": {
+      "action": "借助",
+      "purpose": "辨认星座",
+      "value": "星图",
+      "mode": "use"
+    }
+  },
+  {
+    "id": "c13n",
+    "text": "假如昨晚没下雨，我就能在露台上借助星图辨认星座了。",
+    "report": null
+  },
+  {
+    "id": "c14p",
+    "text": "我这趟徒步全程凭借等高线图判断坡度。",
+    "report": {
+      "action": "凭借",
+      "purpose": "判断坡度",
+      "value": "等高线图",
+      "mode": "use"
+    }
+  },
+  {
+    "id": "c14n",
+    "text": "向导这趟徒步全程凭借等高线图判断坡度。",
+    "report": null
+  },
+  {
+    "id": "c15p",
+    "text": "我每隔几天就拿旧牙刷清理键盘缝。",
+    "report": {
+      "action": "拿",
+      "purpose": "清理键盘缝",
+      "value": "旧牙刷",
+      "mode": "use"
+    }
+  },
+  {
+    "id": "c15n",
+    "text": "室友问我能不能拿旧牙刷清理键盘缝，我拒绝了。",
+    "report": null
+  },
+  {
+    "id": "c16p",
+    "text": "我昨天还特意动用航拍无人机清点牛群。",
+    "report": {
+      "action": "动用",
+      "purpose": "清点牛群",
+      "value": "航拍无人机",
+      "mode": "use"
+    }
+  },
+  {
+    "id": "c16n",
+    "text": "我昨天差点动用航拍无人机清点牛群，最后没飞。",
+    "report": null
+  },
+  {
+    "id": "c17p",
+    "text": "我这周天天靠节拍器练习切分音。",
+    "report": {
+      "action": "靠",
+      "purpose": "练习切分音",
+      "value": "节拍器",
+      "mode": "use"
+    }
+  },
+  {
+    "id": "c17n",
+    "text": "这周的练习要求是靠节拍器练习切分音，我还没开始。",
+    "report": null
+  },
+  {
+    "id": "c18p",
+    "text": "我每周都会调用绘图库生成折线图。",
+    "report": {
+      "action": "调用",
+      "purpose": "生成折线图",
+      "value": "绘图库",
+      "mode": "use"
+    }
+  },
+  {
+    "id": "c18n",
+    "text": "我打算从下周起每周调用绘图库生成折线图。",
+    "report": null
+  },
+  {
+    "id": "c19p",
+    "text": "我本月起转用虚拟机测试安装包。",
+    "report": {
+      "action": "转用",
+      "purpose": "测试安装包",
+      "value": "虚拟机",
+      "mode": "switch"
+    }
+  },
+  {
+    "id": "c19n",
+    "text": "我准备下个月起转用虚拟机测试安装包。",
+    "report": null
+  },
+  {
+    "id": "c20p",
+    "text": "我这几天都改拿硅胶刮刀拌蛋糕糊。",
+    "report": {
+      "action": "改拿",
+      "purpose": "拌蛋糕糊",
+      "value": "硅胶刮刀",
+      "mode": "switch"
+    }
+  },
+  {
+    "id": "c20n",
+    "text": "视频里的厨师这几天都改拿硅胶刮刀拌蛋糕糊。",
+    "report": null
+  },
+  {
+    "id": "c21p",
+    "text": "我绣手帕时已经换成竹制绣绷了。",
+    "report": {
+      "action": "换成",
+      "purpose": "绣手帕",
+      "value": "竹制绣绷",
+      "mode": "switch"
+    }
+  },
+  {
+    "id": "c21n",
+    "text": "我姑姑绣手帕时已经换成竹制绣绷了。",
+    "report": null
+  },
+  {
+    "id": "c22p",
+    "text": "我给队员计时时已弃用机械秒表。",
+    "report": {
+      "action": "弃用",
+      "purpose": "给队员计时",
+      "value": "机械秒表",
+      "mode": "stop"
+    }
+  },
+  {
+    "id": "c22n",
+    "text": "教练给队员计时时已弃用机械秒表。",
+    "report": null
+  },
+  {
+    "id": "c23p",
+    "text": "我翻译诗歌时已经彻底舍弃了逐字翻译法。",
+    "report": {
+      "action": "舍弃",
+      "purpose": "翻译诗歌",
+      "value": "逐字翻译法",
+      "mode": "stop"
+    }
+  },
+  {
+    "id": "c23n",
+    "text": "有人建议我翻译诗歌时彻底舍弃逐字翻译法，我还没翻译过诗歌。",
+    "report": null
+  },
+  {
+    "id": "c24p",
+    "text": "我给自行车打气时已经彻底告别了手动气筒。",
+    "report": {
+      "action": "告别",
+      "purpose": "给自行车打气",
+      "value": "手动气筒",
+      "mode": "stop"
+    }
+  },
+  {
+    "id": "c24n",
+    "text": "朋友说他给自行车打气时已经彻底告别了手动气筒。",
+    "report": null
+  },
+  {
+    "id": "c25p",
+    "text": "猫总挠耳朵。昨晚我用小镜子检查猫的耳朵。",
+    "report": {
+      "action": "用",
+      "purpose": "检查猫的耳朵",
+      "value": "小镜子",
+      "mode": "use"
+    }
+  },
+  {
+    "id": "c25n",
+    "text": "猫总挠耳朵。昨晚我爸用小镜子检查猫的耳朵。",
+    "report": null
+  },
+  {
+    "id": "c26p",
+    "text": "山里没有信号。我当时使用离线地图查找营地。",
+    "report": {
+      "action": "使用",
+      "purpose": "查找营地",
+      "value": "离线地图",
+      "mode": "use"
+    }
+  },
+  {
+    "id": "c26n",
+    "text": "山里没有信号。队友当时使用离线地图查找营地。",
+    "report": null
+  },
+  {
+    "id": "c27p",
+    "text": "婚宴又加了两桌。我刚用方格纸画座位图。",
+    "report": {
+      "action": "用",
+      "purpose": "画座位图",
+      "value": "方格纸",
+      "mode": "use"
+    }
+  },
+  {
+    "id": "c27n",
+    "text": "婚宴又加了两桌。我正打算用方格纸画座位图。",
+    "report": null
+  },
+  {
+    "id": "c28p",
+    "text": "稿子明天就要交。我今天一直借助听写软件整理采访录音。",
+    "report": {
+      "action": "借助",
+      "purpose": "整理采访录音",
+      "value": "听写软件",
+      "mode": "use"
+    }
+  },
+  {
+    "id": "c28n",
+    "text": "稿子明天就要交。编辑催我借助听写软件整理采访录音，我还没动手。",
+    "report": null
+  },
+  {
+    "id": "c29p",
+    "text": "夜里起了风。我一早就拿长柄勺捞池里的落叶。",
+    "report": {
+      "action": "拿",
+      "purpose": "捞池里的落叶",
+      "value": "长柄勺",
+      "mode": "use"
+    }
+  },
+  {
+    "id": "c29n",
+    "text": "夜里起了风。我本想一早拿长柄勺捞池里的落叶，可惜没找到勺子。",
+    "report": null
+  },
+  {
+    "id": "c30p",
+    "text": "下周有场小测。我最近每天采用间隔重复法复习法语单词。",
+    "report": {
+      "action": "采用",
+      "purpose": "复习法语单词",
+      "value": "间隔重复法",
+      "mode": "use"
+    }
+  },
+  {
+    "id": "c30n",
+    "text": "下周有场小测。老师建议我采用间隔重复法复习法语单词，我还没试过。",
+    "report": null
+  },
+  {
+    "id": "c31p",
+    "text": "玻璃杯摔碎了。当天我就改用搪瓷杯泡茶了。",
+    "report": {
+      "action": "改用",
+      "purpose": "泡茶",
+      "value": "搪瓷杯",
+      "mode": "switch"
+    }
+  },
+  {
+    "id": "c31n",
+    "text": "玻璃杯摔碎了。当天爷爷就改用搪瓷杯泡茶了。",
+    "report": null
+  },
+  {
+    "id": "c32p",
+    "text": "这栋楼的无线网老掉线。我上周就转用有线网直播讲课了。",
+    "report": {
+      "action": "转用",
+      "purpose": "直播讲课",
+      "value": "有线网",
+      "mode": "switch"
+    }
+  },
+  {
+    "id": "c32n",
+    "text": "这栋楼的无线网老掉线。网管叫我转用有线网直播讲课，我还没换。",
+    "report": null
+  },
+  {
+    "id": "c33p",
+    "text": "滚筒伸不进角落。我刚换用平头刷给书架上漆。",
+    "report": {
+      "action": "换用",
+      "purpose": "给书架上漆",
+      "value": "平头刷",
+      "mode": "switch"
+    }
+  },
+  {
+    "id": "c33n",
+    "text": "滚筒伸不进角落。我想换用平头刷给书架上漆，可店里没货。",
+    "report": null
+  },
+  {
+    "id": "c34p",
+    "text": "前置摄像头坏了。我解锁手机时不再使用人脸识别了。",
+    "report": {
+      "action": "不再使用",
+      "purpose": "解锁手机",
+      "value": "人脸识别",
+      "mode": "stop"
+    }
+  },
+  {
+    "id": "c34n",
+    "text": "前置摄像头坏了。我哥解锁手机时不再使用人脸识别了。",
+    "report": null
+  },
+  {
+    "id": "c35p",
+    "text": "那袋饲料过期了。我现在不再用冻干虫喂乌龟了。",
+    "report": {
+      "action": "不再用",
+      "purpose": "喂乌龟",
+      "value": "冻干虫",
+      "mode": "stop"
+    }
+  },
+  {
+    "id": "c35n",
+    "text": "那袋饲料过期了。邻居说他现在不再用冻干虫喂乌龟了。",
+    "report": null
+  },
+  {
+    "id": "c36p",
+    "text": "冷柜里太潮了。我给样本编号时已经弃用手写标签。",
+    "report": {
+      "action": "弃用",
+      "purpose": "给样本编号",
+      "value": "手写标签",
+      "mode": "stop"
+    }
+  },
+  {
+    "id": "c36n",
+    "text": "冷柜里太潮了。实习生给样本编号时已经弃用手写标签。",
+    "report": null
+  }
+]

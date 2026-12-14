@@ -1,0 +1,542 @@
+[
+  {
+    "id": "e01p",
+    "text": "I use chalk to outline garden beds.",
+    "report": {
+      "action": "use",
+      "purpose": "outline garden beds",
+      "value": "chalk",
+      "mode": "use"
+    }
+  },
+  {
+    "id": "e01n",
+    "text": "My neighbor uses chalk to outline garden beds.",
+    "report": null
+  },
+  {
+    "id": "e02p",
+    "text": "Yesterday I used a metronome for scales.",
+    "report": {
+      "action": "used",
+      "purpose": "scales",
+      "value": "metronome",
+      "mode": "use"
+    }
+  },
+  {
+    "id": "e02n",
+    "text": "I wish I'd used a metronome for scales.",
+    "report": null
+  },
+  {
+    "id": "e03p",
+    "text": "For monthly budgets I use Excel.",
+    "report": {
+      "action": "use",
+      "purpose": "monthly budgets",
+      "value": "Excel",
+      "mode": "use"
+    }
+  },
+  {
+    "id": "e03n",
+    "text": "For monthly budgets I plan to use Excel.",
+    "report": null
+  },
+  {
+    "id": "e04p",
+    "text": "I used dental floss to slice the cheesecake.",
+    "report": {
+      "action": "used",
+      "purpose": "slice the cheesecake",
+      "value": "dental floss",
+      "mode": "use"
+    }
+  },
+  {
+    "id": "e04n",
+    "text": "Nina said, \"I used dental floss to slice the cheesecake.\"",
+    "report": null
+  },
+  {
+    "id": "e05p",
+    "text": "I switched to Signal for family calls.",
+    "report": {
+      "action": "switched to",
+      "purpose": "family calls",
+      "value": "Signal",
+      "mode": "switch"
+    }
+  },
+  {
+    "id": "e05n",
+    "text": "Did I switch to Signal for family calls? No, that was Dad.",
+    "report": null
+  },
+  {
+    "id": "e06p",
+    "text": "I moved to Blender for product renders.",
+    "report": {
+      "action": "moved to",
+      "purpose": "product renders",
+      "value": "Blender",
+      "mode": "switch"
+    }
+  },
+  {
+    "id": "e06n",
+    "text": "If I moved to Blender for product renders, would it save time?",
+    "report": null
+  },
+  {
+    "id": "e07p",
+    "text": "For parcel deliveries, I switched to FedEx.",
+    "report": {
+      "action": "switched to",
+      "purpose": "parcel deliveries",
+      "value": "FedEx",
+      "mode": "switch"
+    }
+  },
+  {
+    "id": "e07n",
+    "text": "For parcel deliveries, I almost switched to FedEx.",
+    "report": null
+  },
+  {
+    "id": "e08p",
+    "text": "I changed to a fountain pen for journaling.",
+    "report": {
+      "action": "changed to",
+      "purpose": "journaling",
+      "value": "fountain pen",
+      "mode": "switch"
+    }
+  },
+  {
+    "id": "e08n",
+    "text": "My sister changed to a fountain pen for journaling.",
+    "report": null
+  },
+  {
+    "id": "e09p",
+    "text": "I stopped using bleach to clean the grout.",
+    "report": {
+      "action": "stopped using",
+      "purpose": "clean the grout",
+      "value": "bleach",
+      "mode": "stop"
+    }
+  },
+  {
+    "id": "e09n",
+    "text": "The ad opens with the line \"I stopped using bleach to clean the grout.\"",
+    "report": null
+  },
+  {
+    "id": "e10p",
+    "text": "I quit using flashcards for anatomy revision.",
+    "report": {
+      "action": "quit using",
+      "purpose": "anatomy revision",
+      "value": "flashcards",
+      "mode": "stop"
+    }
+  },
+  {
+    "id": "e10n",
+    "text": "Pat quit using flashcards for anatomy revision.",
+    "report": null
+  },
+  {
+    "id": "e11p",
+    "text": "I gave up spreadsheets for tracking my mileage.",
+    "report": {
+      "action": "gave up",
+      "purpose": "tracking my mileage",
+      "value": "spreadsheets",
+      "mode": "stop"
+    }
+  },
+  {
+    "id": "e11n",
+    "text": "I gave up spreadsheets for tracking my mileage. Scratch that, I got the speaker wrong. That was Jo.",
+    "report": null
+  },
+  {
+    "id": "e12p",
+    "text": "Last spring I stopped using peat for seed starting.",
+    "report": {
+      "action": "stopped using",
+      "purpose": "seed starting",
+      "value": "peat",
+      "mode": "stop"
+    }
+  },
+  {
+    "id": "e12n",
+    "text": "Last spring our nursery stopped using peat for seed starting.",
+    "report": null
+  },
+  {
+    "id": "e13p",
+    "text": "I enlisted a kitchen timer to pace my rehearsals.",
+    "report": {
+      "action": "enlisted",
+      "purpose": "pace my rehearsals",
+      "value": "kitchen timer",
+      "mode": "use"
+    }
+  },
+  {
+    "id": "e13n",
+    "text": "I could have enlisted a kitchen timer to pace my rehearsals.",
+    "report": null
+  },
+  {
+    "id": "e14p",
+    "text": "For color matching, I lean on a swatch book.",
+    "report": {
+      "action": "lean on",
+      "purpose": "color matching",
+      "value": "swatch book",
+      "mode": "use"
+    }
+  },
+  {
+    "id": "e14n",
+    "text": "For color matching, the painters lean on a swatch book.",
+    "report": null
+  },
+  {
+    "id": "e15p",
+    "text": "I harnessed waste heat to dry the lumber.",
+    "report": {
+      "action": "harnessed",
+      "purpose": "dry the lumber",
+      "value": "waste heat",
+      "mode": "use"
+    }
+  },
+  {
+    "id": "e15n",
+    "text": "In the novel the carpenter harnessed waste heat to dry the lumber.",
+    "report": null
+  },
+  {
+    "id": "e16p",
+    "text": "I employed crosshatching to shade the portrait.",
+    "report": {
+      "action": "employed",
+      "purpose": "shade the portrait",
+      "value": "crosshatching",
+      "mode": "use"
+    }
+  },
+  {
+    "id": "e16n",
+    "text": "The sample answer reads, \"I employed crosshatching to shade the portrait.\"",
+    "report": null
+  },
+  {
+    "id": "e17p",
+    "text": "I migrated to Zotero for citation management.",
+    "report": {
+      "action": "migrated to",
+      "purpose": "citation management",
+      "value": "Zotero",
+      "mode": "switch"
+    }
+  },
+  {
+    "id": "e17n",
+    "text": "I would have migrated to Zotero for citation management, given the chance.",
+    "report": null
+  },
+  {
+    "id": "e18p",
+    "text": "For mixing live shows I graduated to a digital console.",
+    "report": {
+      "action": "graduated to",
+      "purpose": "mixing live shows",
+      "value": "digital console",
+      "mode": "switch"
+    }
+  },
+  {
+    "id": "e18n",
+    "text": "For mixing live shows the new engineer graduated to a digital console.",
+    "report": null
+  },
+  {
+    "id": "e19p",
+    "text": "I pivoted to stop motion to animate the title sequence.",
+    "report": {
+      "action": "pivoted to",
+      "purpose": "animate the title sequence",
+      "value": "stop motion",
+      "mode": "switch"
+    }
+  },
+  {
+    "id": "e19n",
+    "text": "I briefly considered pivoting to stop motion to animate the title sequence.",
+    "report": null
+  },
+  {
+    "id": "e20p",
+    "text": "I transitioned to drip irrigation for watering the orchard.",
+    "report": {
+      "action": "transitioned to",
+      "purpose": "watering the orchard",
+      "value": "drip irrigation",
+      "mode": "switch"
+    }
+  },
+  {
+    "id": "e20n",
+    "text": "The previous owner transitioned to drip irrigation for watering the orchard.",
+    "report": null
+  },
+  {
+    "id": "e21p",
+    "text": "I phased out carbon paper for duplicating invoices.",
+    "report": {
+      "action": "phased out",
+      "purpose": "duplicating invoices",
+      "value": "carbon paper",
+      "mode": "stop"
+    }
+  },
+  {
+    "id": "e21n",
+    "text": "The bookkeeper claims, \"I phased out carbon paper for duplicating invoices.\"",
+    "report": null
+  },
+  {
+    "id": "e22p",
+    "text": "I ditched the hand mill for grinding coffee.",
+    "report": {
+      "action": "ditched",
+      "purpose": "grinding coffee",
+      "value": "hand mill",
+      "mode": "stop"
+    }
+  },
+  {
+    "id": "e22n",
+    "text": "My brother ditched the hand mill for grinding coffee.",
+    "report": null
+  },
+  {
+    "id": "e23p",
+    "text": "For coastal navigation, I abandoned dead reckoning.",
+    "report": {
+      "action": "abandoned",
+      "purpose": "coastal navigation",
+      "value": "dead reckoning",
+      "mode": "stop"
+    }
+  },
+  {
+    "id": "e23n",
+    "text": "The hiker wrote, \"For coastal navigation, I abandoned dead reckoning.\"",
+    "report": null
+  },
+  {
+    "id": "e24p",
+    "text": "I scrapped my paper ledger for recording harvest weights.",
+    "report": {
+      "action": "scrapped",
+      "purpose": "recording harvest weights",
+      "value": "paper ledger",
+      "mode": "stop"
+    }
+  },
+  {
+    "id": "e24n",
+    "text": "I was tempted to scrap my paper ledger for recording harvest weights.",
+    "report": null
+  },
+  {
+    "id": "e25p",
+    "text": "The cork broke in half. I used a sieve to strain the wine. Dinner was saved.",
+    "report": {
+      "action": "used",
+      "purpose": "strain the wine",
+      "value": "sieve",
+      "mode": "use"
+    }
+  },
+  {
+    "id": "e25n",
+    "text": "The cork broke in half. The waiter used a sieve to strain the wine. Dinner was saved.",
+    "report": null
+  },
+  {
+    "id": "e26p",
+    "text": "The power went out mid-show. To light the stage I used bike lamps.",
+    "report": {
+      "action": "used",
+      "purpose": "light the stage",
+      "value": "bike lamps",
+      "mode": "use"
+    }
+  },
+  {
+    "id": "e26n",
+    "text": "The power went out mid-show. To light the stage I could have used bike lamps, but I had none.",
+    "report": null
+  },
+  {
+    "id": "e27p",
+    "text": "The twins look identical. I use colored socks to tell them apart.",
+    "report": {
+      "action": "use",
+      "purpose": "tell them apart",
+      "value": "colored socks",
+      "mode": "use"
+    }
+  },
+  {
+    "id": "e27n",
+    "text": "The twins look identical. Their dad told me, \"I use colored socks to tell them apart.\"",
+    "report": null
+  },
+  {
+    "id": "e28p",
+    "text": "Cell service cuts out past the ridge. For route planning I use offline maps.",
+    "report": {
+      "action": "use",
+      "purpose": "route planning",
+      "value": "offline maps",
+      "mode": "use"
+    }
+  },
+  {
+    "id": "e28n",
+    "text": "Cell service cuts out past the ridge. For route planning I might use offline maps someday.",
+    "report": null
+  },
+  {
+    "id": "e29p",
+    "text": "The old pump froze. I switched to buckets to refill the trough. It took an hour.",
+    "report": {
+      "action": "switched to",
+      "purpose": "refill the trough",
+      "value": "buckets",
+      "mode": "switch"
+    }
+  },
+  {
+    "id": "e29n",
+    "text": "The old pump froze. I thought about switching to buckets to refill the trough. Then the pump thawed.",
+    "report": null
+  },
+  {
+    "id": "e30p",
+    "text": "Rent went up again. For apartment hunting I switched to Craigslist.",
+    "report": {
+      "action": "switched to",
+      "purpose": "apartment hunting",
+      "value": "Craigslist",
+      "mode": "switch"
+    }
+  },
+  {
+    "id": "e30n",
+    "text": "Rent went up again. For apartment hunting I switched to Craigslist. Sorry, that was my cousin, not me.",
+    "report": null
+  },
+  {
+    "id": "e31p",
+    "text": "My wrists were sore. I moved to voice dictation for drafting emails. That helped.",
+    "report": {
+      "action": "moved to",
+      "purpose": "drafting emails",
+      "value": "voice dictation",
+      "mode": "switch"
+    }
+  },
+  {
+    "id": "e31n",
+    "text": "My wrists were sore. I would have moved to voice dictation for drafting emails if the office allowed it.",
+    "report": null
+  },
+  {
+    "id": "e32p",
+    "text": "The trail got icy. I switched to microspikes to descend the ridge.",
+    "report": {
+      "action": "switched to",
+      "purpose": "descend the ridge",
+      "value": "microspikes",
+      "mode": "switch"
+    }
+  },
+  {
+    "id": "e32n",
+    "text": "The trail got icy. Our guide switched to microspikes to descend the ridge.",
+    "report": null
+  },
+  {
+    "id": "e33p",
+    "text": "The glaze kept cracking. I stopped using a heat gun to dry the bowls. The next batch came out fine.",
+    "report": {
+      "action": "stopped using",
+      "purpose": "dry the bowls",
+      "value": "heat gun",
+      "mode": "stop"
+    }
+  },
+  {
+    "id": "e33n",
+    "text": "The glaze kept cracking. The potter said, \"I stopped using a heat gun to dry the bowls. The next batch came out fine.\"",
+    "report": null
+  },
+  {
+    "id": "e34p",
+    "text": "The fees doubled in May. I quit using PayPal for client invoices.",
+    "report": {
+      "action": "quit using",
+      "purpose": "client invoices",
+      "value": "PayPal",
+      "mode": "stop"
+    }
+  },
+  {
+    "id": "e34n",
+    "text": "The fees doubled in May. My accountant quit using PayPal for client invoices.",
+    "report": null
+  },
+  {
+    "id": "e35p",
+    "text": "Too many pages went missing. For taking attendance I stopped using loose sheets.",
+    "report": {
+      "action": "stopped using",
+      "purpose": "taking attendance",
+      "value": "loose sheets",
+      "mode": "stop"
+    }
+  },
+  {
+    "id": "e35n",
+    "text": "Too many pages went missing. For taking attendance the coach stopped using loose sheets.",
+    "report": null
+  },
+  {
+    "id": "e36p",
+    "text": "The neighbors complained about the noise. I gave up the leaf blower for clearing the driveway.",
+    "report": {
+      "action": "gave up",
+      "purpose": "clearing the driveway",
+      "value": "leaf blower",
+      "mode": "stop"
+    }
+  },
+  {
+    "id": "e36n",
+    "text": "The neighbors complained about the noise. My landlord gave up the leaf blower for clearing the driveway.",
+    "report": null
+  }
+]

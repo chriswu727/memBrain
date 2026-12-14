@@ -251,7 +251,7 @@ def _history(reports):
     # Neither equate nested names nor infer a conflict from that difference.
     values = {value.casefold() for _, _, value in regular}
     for _, fields, value in regular:
-        if fields["version"] == activity_semantics.VERSION:
+        if fields["version"] in activity_semantics.VERSIONS:
             term = value.casefold()
             if any(term != other and (term in other or other in term) for other in values):
                 return None
@@ -259,7 +259,8 @@ def _history(reports):
             "sources": [{**{k: event[k] for k in ("event_id", "revision", "sequence")},
                          **{k: fields[k] for k in ("mode", *FIELDS)},
                          **({"automatic": True} if fields.get("automatic") else {}),
-                         **({"semantic": True} if fields["version"] == activity_semantics.VERSION else {})}
+                         **({"semantic": True, "reader_version": fields["version"]}
+                            if fields["version"] in activity_semantics.VERSIONS else {})}
                         for event, fields, _ in ordered]}
 
 
@@ -335,7 +336,7 @@ def groups_for_read(service, conn, principal, brain, rows, note_overrides):
         reports = []
         for row in groups[key]:
             event, fields = events[row["event_id"]], row["experience"]
-            inferred = fields["version"] == activity_semantics.VERSION
+            inferred = fields["version"] in activity_semantics.VERSIONS
             if (row["event_revision"] != event["revision"]
                     or (inferred and not (fields.get("automatic") and activity_semantics.enabled(service.embedding_provider)))
                     or (not inferred and fields["version"] != VERSION)):
