@@ -17,7 +17,8 @@ MODES = ("use", "switch", "stop")
 LABELS = ("outside", "purpose", "value", *MODES)
 MAX_TOKENS = 96
 MAX_REPORTS = 20  # Upper bound on local passes per cue write.
-VERSION = 2  # Stored separately from literal and host-provided offsets.
+VERSION = 3
+VERSIONS = frozenset((2, VERSION))  # Existing linear interpretations retain their original provenance.
 
 
 def enabled(provider):
@@ -61,7 +62,27 @@ def _weights():
     raw = json.loads((Path(__file__).parent / "resources/activity-readout.json").read_bytes())
     if raw["encoder"] != SPACE.model_version or tuple(raw["labels"]) != LABELS:
         raise ValueError("Unexpected activity readout")
-    return np.asarray(raw["tokens"]), np.asarray(raw["report"]), np.asarray(raw["action"])
+    if raw["version"] != VERSION:
+        raise ValueError("Incompatible activity readout version")
+    return tuple(map(np.asarray, raw["tokens"])), np.asarray(raw["report"]), np.asarray(raw["action"])
+
+
+def activate(raw):
+    """Exclusive token labels, independent boundary flags."""
+    import numpy as np
+
+    n = len(LABELS)
+    head = raw[:, :n]
+    exp = np.exp(head - head.max(axis=1, keepdims=True))
+    return np.hstack((exp / exp.sum(axis=1, keepdims=True),
+                      1 / (1 + np.exp(-raw[:, n:].clip(-60, 60)))))
+
+
+def token_scores(states, weights):
+    import numpy as np
+
+    w, v = weights
+    return activate(np.maximum(0, states @ w[:-1] + w[-1]) @ v[:-1] + v[-1])
 
 
 def action_context(tokens, logits):
@@ -76,7 +97,7 @@ def action_context(tokens, logits):
 def scores(data):
     offsets, tokens, summary = data
     weights, gate, local = _weights()
-    logits = tokens @ weights[:-1] + weights[-1]
+    logits = token_scores(tokens, weights)
     whole = float(summary @ gate[:-1] + gate[-1])
     predicate = action_context(tokens, logits)
     actual = float(predicate @ local[:-1] + local[-1])
@@ -84,7 +105,7 @@ def scores(data):
     return offsets, logits, score
 
 
-def decode(text, offsets, logits, strength=4.0, cost=0.42, cutoff=0.36):
+def decode(text, offsets, logits, strength=4.0, cost=0.42, cutoff=0.65):
     """Select one contiguous, independently supported span per role or abstain."""
     import numpy as np
 
