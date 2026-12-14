@@ -193,6 +193,7 @@ flowchart LR
 | Detail on demand | Can present a verified short expression of an older memory and expand full detail for specific cues or explicit inspection. Original records remain stored; optional summaries are selected by the configured model. |
 | Cue-based recall | Uses lexical retrieval, optional semantic embeddings, and bounded contextual links to find candidates. Relevant short replies can be reached through adjacent sources. |
 | [Learning from reported use](evaluations/activity-review/README.md) | During indexing, a host can check a suggested activity against the whole message or quote the user's words itself. Deliberate recall can show tentative changes across conversations with their sources. The host can misread the context. |
+| [Activity changes and local interpretation](evaluations/semantic-activities/README.md) | A history can distinguish a one-time return after stopping from repeated use in separate conversations. Experimental local E5 interpretation is off by default. It recovered more reports on new synthetic examples but also linked unrelated activities and misattributed another person's choice. |
 | Revision and uncertainty | Keeps source versions, conditions, conflicts, and applicability labels so new information can qualify older memories. |
 | Traceable learning | Retains supporting source references and checks proposed memories before publication. Model judgments remain fallible. |
 | Persistent identity | Keeps the brain separate from the reply model and process, with explicit scope, restart, and recovery handling. |

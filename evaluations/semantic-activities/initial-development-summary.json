@@ -1,0 +1,278 @@
+{
+  "build": "2cc40c96fc4e138578e08232b5064939d37725a6c11b38aaadee27a9b8e8e423",
+  "model": {
+    "model": "multilingual-e5-small",
+    "model_version": "xenova-onnx-int8-761b726dd34f",
+    "dimensions": 384
+  },
+  "development": true,
+  "input_sha256": {
+    "heldout.json": "5b8c49a657aa8f4966729753cb8acb6349f35d2bb5a3c73c7dbfcd01cee3f3bb",
+    "transfer.json": "401716bd311ad3a68b6fe9db47f8d4a5e5fe48bc658dcbdc797d5529cc258647",
+    "sealed-multi.json": "3dc0e43360b5cdb5ab512cfa4f30e74d82f0aa4afa5e04532c297f35c1132810"
+  },
+  "summary": {
+    "heldout.json": {
+      "baseline": {
+        "exact": 19,
+        "wrong": 13,
+        "miss": 40,
+        "extra": 0,
+        "abstain": 0,
+        "turns": 72,
+        "inference_calls": 0,
+        "warm_consolidate_ms": {
+          "median": 50.15,
+          "p95": 54.576
+        },
+        "histories": {
+          "groups": 36,
+          "negatives": 0,
+          "correct": 2,
+          "missing": 33,
+          "partial": 0,
+          "wrong_state": 1,
+          "multiple": 0,
+          "false_hint": 0,
+          "withheld": 0,
+          "correct_including_withheld": 2,
+          "correct_and_exact": 0
+        },
+        "state": {
+          "groups": 2,
+          "correct": 1,
+          "correct_and_exact": 0,
+          "false_hint": 0
+        },
+        "possible_state": {
+          "groups": 1,
+          "correct": 1,
+          "correct_and_exact": 0,
+          "false_hint": 0
+        }
+      },
+      "semantic": {
+        "exact": 30,
+        "wrong": 17,
+        "miss": 25,
+        "extra": 0,
+        "abstain": 0,
+        "turns": 72,
+        "inference_calls": 40,
+        "warm_consolidate_ms": {
+          "median": 59.019,
+          "p95": 65.62
+        },
+        "histories": {
+          "groups": 36,
+          "negatives": 0,
+          "correct": 7,
+          "missing": 26,
+          "partial": 0,
+          "wrong_state": 3,
+          "multiple": 0,
+          "false_hint": 0,
+          "withheld": 0,
+          "correct_including_withheld": 7,
+          "correct_and_exact": 3
+        },
+        "state": {
+          "groups": 6,
+          "correct": 4,
+          "correct_and_exact": 3,
+          "false_hint": 0
+        },
+        "possible_state": {
+          "groups": 4,
+          "correct": 3,
+          "correct_and_exact": 0,
+          "false_hint": 0
+        }
+      }
+    },
+    "transfer.json": {
+      "baseline": {
+        "exact": 0,
+        "wrong": 2,
+        "miss": 46,
+        "extra": 0,
+        "abstain": 0,
+        "turns": 48,
+        "inference_calls": 0,
+        "warm_consolidate_ms": {
+          "median": 48.391,
+          "p95": 51.638
+        },
+        "histories": {
+          "groups": 24,
+          "negatives": 0,
+          "correct": 0,
+          "missing": 24,
+          "partial": 0,
+          "wrong_state": 0,
+          "multiple": 0,
+          "false_hint": 0,
+          "withheld": 0,
+          "correct_including_withheld": 0,
+          "correct_and_exact": 0
+        },
+        "state": {
+          "groups": 0,
+          "correct": 0,
+          "correct_and_exact": 0,
+          "false_hint": 0
+        },
+        "possible_state": {
+          "groups": 0,
+          "correct": 0,
+          "correct_and_exact": 0,
+          "false_hint": 0
+        }
+      },
+      "semantic": {
+        "exact": 10,
+        "wrong": 3,
+        "miss": 35,
+        "extra": 0,
+        "abstain": 0,
+        "turns": 48,
+        "inference_calls": 45,
+        "warm_consolidate_ms": {
+          "median": 60.834,
+          "p95": 65.609
+        },
+        "histories": {
+          "groups": 24,
+          "negatives": 0,
+          "correct": 1,
+          "missing": 23,
+          "partial": 0,
+          "wrong_state": 0,
+          "multiple": 0,
+          "false_hint": 0,
+          "withheld": 0,
+          "correct_including_withheld": 1,
+          "correct_and_exact": 1
+        },
+        "state": {
+          "groups": 1,
+          "correct": 1,
+          "correct_and_exact": 1,
+          "false_hint": 0
+        },
+        "possible_state": {
+          "groups": 0,
+          "correct": 0,
+          "correct_and_exact": 0,
+          "false_hint": 0
+        }
+      }
+    },
+    "sealed-multi.json": {
+      "baseline": {
+        "exact": 0,
+        "wrong": 0,
+        "miss": 32,
+        "extra": 0,
+        "abstain": 20,
+        "turns": 52,
+        "inference_calls": 0,
+        "warm_consolidate_ms": {
+          "median": 47.467,
+          "p95": 50.823
+        }
+      },
+      "semantic": {
+        "exact": 9,
+        "wrong": 0,
+        "miss": 23,
+        "extra": 0,
+        "abstain": 20,
+        "turns": 52,
+        "inference_calls": 43,
+        "warm_consolidate_ms": {
+          "median": 55.438,
+          "p95": 61.446
+        }
+      }
+    },
+    "total": {
+      "baseline": {
+        "exact": 19,
+        "wrong": 15,
+        "miss": 118,
+        "extra": 0,
+        "abstain": 20,
+        "turns": 172,
+        "inference_calls": 0,
+        "warm_consolidate_ms": {
+          "median": 48.406,
+          "p95": 53.777
+        },
+        "histories": {
+          "groups": 60,
+          "negatives": 0,
+          "correct": 2,
+          "missing": 57,
+          "partial": 0,
+          "wrong_state": 1,
+          "multiple": 0,
+          "false_hint": 0,
+          "withheld": 0,
+          "correct_including_withheld": 2,
+          "correct_and_exact": 0
+        },
+        "state": {
+          "groups": 2,
+          "correct": 1,
+          "correct_and_exact": 0,
+          "false_hint": 0
+        },
+        "possible_state": {
+          "groups": 1,
+          "correct": 1,
+          "correct_and_exact": 0,
+          "false_hint": 0
+        }
+      },
+      "semantic": {
+        "exact": 49,
+        "wrong": 20,
+        "miss": 83,
+        "extra": 0,
+        "abstain": 20,
+        "turns": 172,
+        "inference_calls": 128,
+        "warm_consolidate_ms": {
+          "median": 57.396,
+          "p95": 65.043
+        },
+        "histories": {
+          "groups": 60,
+          "negatives": 0,
+          "correct": 8,
+          "missing": 49,
+          "partial": 0,
+          "wrong_state": 3,
+          "multiple": 0,
+          "false_hint": 0,
+          "withheld": 0,
+          "correct_including_withheld": 8,
+          "correct_and_exact": 4
+        },
+        "state": {
+          "groups": 7,
+          "correct": 5,
+          "correct_and_exact": 4,
+          "false_hint": 0
+        },
+        "possible_state": {
+          "groups": 4,
+          "correct": 3,
+          "correct_and_exact": 0,
+          "false_hint": 0
+        }
+      }
+    }
+  }
+}
