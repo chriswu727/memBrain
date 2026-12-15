@@ -77,3 +77,21 @@ def test_an_unpaired_original_can_survive_long_unrelated_traffic(brain):
                                         value="paper", same_purpose_as=old["sequence"], prior_source=old["prior_source"]))
     submit(brain, records[1:], end)
     assert comparisons(brain, [original, new])[0]["possible_state"] == "changed"
+
+
+def test_a_new_tool_shared_by_other_tasks_cannot_displace_the_best_task_match(brain):
+    brain.say("I used chalk for mapping tide pools.")
+    submit(brain, *batch(brain, dict(USE, purpose="mapping tide pools", value="chalk")))
+    distractors(brain, ["packing", "sketches", "outlines", "models", "stencils"])
+    brain.say("I switched to paper for mapping the tide pools.", conversation="next")
+    assert "mapping tide pools" in pending(brain)["earlier"][0]["text"]
+
+
+def test_shared_phrasing_does_not_hide_a_named_choice_or_authorize_a_link(brain):
+    brain.say(FIRST)
+    submit(brain, *batch(brain, USE))
+    distractors(brain, [f"weekly rehearsal planning in {place}"
+                        for place in ("Paris", "Tokyo", "Seoul", "Beijing", "Toronto")])
+    brain.say("I stopped using sticky notes for weekly rehearsal planning.", conversation="later")
+    old = pending(brain)["earlier"]
+    assert len(old) == 4 and any(row["text"] == FIRST for row in old)

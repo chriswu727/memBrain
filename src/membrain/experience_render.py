@@ -78,7 +78,7 @@ def _transition(group):
     # two-report conditional comparison cannot establish a resumption.
     refs = group["sources"]
     return (("state" in group or (len(refs) > 2 and group.get("reviewed_by_host") is True))
-            and any(ref.get("mode") in ("switch", "stop") for ref in refs))
+            and ("choice_evidence" in group or any(ref.get("mode") in ("switch", "stop") for ref in refs)))
 
 
 def reviewed_changes(page):
@@ -140,6 +140,47 @@ def supplement(context, witnesses, unavailable, allowed):
     if not group or not additional.keys() <= set(group[0]):
         return None
     return change, complete, originals
+
+
+def _choice_hint(history, witnesses, positions):
+    """Rebuild the contrast from the displayed spans before referring to any choice."""
+    from .experience_index import _evolution
+
+    if "possible_state" in history and history.get("reviewed_by_host") is not True:
+        return None
+    reports, labels, last = [], {}, 0
+    for ref in history["sources"]:
+        seq, event = ref["sequence"], ref["event_id"]
+        if ref.get("automatic") or seq <= last:
+            return None
+        last = seq
+        item = witnesses[event]
+        labels[seq] = f"E{positions[event] + 1}"
+        source = {"sequence": seq, "scope": {"conversation_id": item["conversation_id"]}}
+        reports.append((source, ref, item["text"][slice(*ref["value"])]))
+    if len({e["scope"]["conversation_id"] for e, f, _ in reports if f["mode"] != "exception"}) < 2:
+        return None
+    replay = _evolution(reports)
+    evidence = replay.get("choice_evidence")
+    state = history.get("state", history.get("possible_state"))
+    if not evidence or evidence != history["choice_evidence"] or replay["state"] != state:
+        return None
+    examples = [" and ".join(labels[n] for n in group) for group in evidence["uses"]]
+    if "exception" in evidence:
+        return (f"repeated use in {examples[0]} with a one-off exception in {labels[evidence['exception']]}. "
+                "Do not adopt the exception as a default")
+    contrast = "differing choices (" + " vs ".join(examples) + ")"
+    if state == "stopped":
+        values = {event["sequence"]: value for event, _, value in reports}
+        stop = evidence["decision"]
+        prior = next(example for example, group in zip(examples, evidence["uses"], strict=True)
+                     if values[group[0]] == values[stop])
+        return (f"{contrast}. {labels[stop]} reports stopping the choice in {prior}. "
+                "Do not assume a replacement")
+    if state == "changed":
+        return (f"{contrast}. {labels[evidence['decision']]} reports a switch. "
+                "Count only evidence from that switch onward")
+    return f"{contrast} with no clear resolution. Check before relying on a default"
 
 
 def _return_hint(history, witnesses, positions):
@@ -213,7 +254,14 @@ def annotate(histories, ordered, witnesses, spare):
                            for i, ref in zip(indices, history["sources"], strict=True))
         markers = {i: f"E{i + 1} · " for i in indices}
         condition = "If the purposes match, " if "possible_state" in history else ""
-        if history.get("resumed") is True and history.get("state", history.get("possible_state")) in ("pattern", "exception"):
+        if "choice_evidence" in history:
+            hint = _choice_hint(history, witnesses, positions)
+            if not hint:
+                continue
+        elif history.get("state", history.get("possible_state")) == "uncertain" and len({
+                witnesses[r["event_id"]]["text"][slice(*r["value"])] for r in history["sources"]}) == 1:
+            hint = "no clear resolution about continued use"
+        elif history.get("resumed") is True and history.get("state", history.get("possible_state")) in ("pattern", "exception"):
             hint = "repeated use after an earlier stop"
             if "return_evidence" in history:
                 hint = _return_hint(history, witnesses, positions)
