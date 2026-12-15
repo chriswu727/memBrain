@@ -1,6 +1,7 @@
 """User feedback travels with old decisions, including from a single earlier search hit."""
 from contextlib import suppress
 
+import httpx
 import pytest
 from test_automatic_reports import Handout
 from test_compact_return import RankedHits
@@ -32,6 +33,30 @@ def test_only_an_advertised_handout_can_return_feedback(enabled):
     assert ("experience" in client.written[0]) == enabled and not state
     assert result["indexed"] == 1 and result["linked_feedback"] == [] and result["unconfirmed_feedback"] == [9]
     assert "unconfirmed" in result["note"] and WORDS["confirm"] not in str(result)
+
+
+@pytest.mark.parametrize("linked", [True, False])
+def test_count_timeout_after_write_keeps_the_receipt(linked):
+    class UnavailableCount(Handout):
+        def pending_message_cues(self, **options):
+            if self.written:
+                raise httpx.ReadTimeout("count timed out")
+            return self.offer
+
+        def write_message_cues(self, items, **options):
+            result = super().write_message_cues(items, **options)
+            return dict(result, linked_feedback=[9] if linked else [])
+
+    client, state = UnavailableCount(), {}
+    client.offer.update(supports_criteria=True, supports_decision_feedback=True)
+    client.offer["items"][1]["text"] = WORDS["confirm"]
+    host.consolidate(client, handed_out=state)
+    claim = dict(root=7, quote=WORDS["confirm"], kind="confirm")
+    result = host.consolidate(client, [dict(id=9, cues=["priority"], experience={"feedback": claim})], handed_out=state)
+    assert len(client.written) == result["indexed"] == 1 and not state
+    assert result["remaining"] is None and "Do not retry" in result["note"]
+    assert result["linked_feedback"] == ([9] if linked else [])
+    assert result["unconfirmed_feedback"] == ([] if linked else [9])
 
 
 @pytest.mark.integration
@@ -67,8 +92,11 @@ def test_a_long_active_group_does_not_push_its_own_root_out_of_the_handout(brain
 
 
 @pytest.mark.integration
-def test_a_dormant_priority_can_be_clarified_without_shared_keywords(brain):
-    ids = prepare(brain)
+@pytest.mark.parametrize("previous", [None, "confirm", "exception"])
+def test_a_dormant_priority_can_be_clarified_without_shared_keywords(brain, previous):
+    ids = prepare(brain, "exception" if previous == "exception" else None)
+    if previous == "confirm":
+        append_feedback(brain, ids, "confirm")
     noise = dict(source_revision=1, producer_ref="fixture", actor_role="assistant", actor_ref="assistant",
                  event_kind="message", delivery_state="delivered", interpretation_hint="unknown",
                  occurred_time={"start": None, "end": None, "precision": "unknown", "basis": "unknown"},
@@ -78,7 +106,9 @@ def test_a_dormant_priority_can_be_clarified_without_shared_keywords(brain):
     brain.say("Thanks.", conversation="unrelated")
     submit(brain, [], pending(brain)["through_sequence"])
     append_feedback(brain, ids, "limit")
-    assert discover(brain)[0]["criterion"]["criterion_state"] == "conditional"
+    view = discover(brain)[0]["criterion"]
+    assert view["criterion_state"] == "conditional"
+    assert [ref["event_id"] for ref in view["sources"]] == ids
 
 
 @pytest.mark.integration

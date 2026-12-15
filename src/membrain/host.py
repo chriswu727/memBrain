@@ -355,7 +355,12 @@ def consolidate(client, cues=None, reviewed_through=None, *, handed_out: dict | 
         result = client.write_message_cues(items, model_version="host-agent", reviewed_through_sequence=through)
         if not stateless and handed_out == batch:
             handed_out.clear()
-        left = client.pending_message_cues(limit=1)
+        # The write already succeeded. An unavailable count must not turn
+        # that receipt into a failed write or a request to replay the batch.
+        try:
+            remaining = client.pending_message_cues(limit=1)["remaining"]
+        except (httpx.HTTPError, ValueError, KeyError, TypeError):
+            remaining = None
         # Saving a retrieval cue does not confirm a change of priority. A legacy
         # service may have no per-source receipt, so report only verified links.
         receipt, caution = {}, ""
@@ -366,7 +371,9 @@ def consolidate(client, cues=None, reviewed_through=None, *, handed_out: dict | 
             if feedback - verified:
                 caution = ("Some feedback links are unconfirmed. Follow the user's words over earlier inferences. "
                            "Do not claim those changes were saved or retry the batch. ")
-        return {**receipt, "indexed": result["written"], "skipped": result["skipped"], "remaining": left["remaining"],
+        if remaining is None:
+            caution += "Remaining count unavailable. Do not retry this batch. "
+        return {**receipt, "indexed": result["written"], "skipped": result["skipped"], "remaining": remaining,
                 **({"experiences_indexed": result["experiences_indexed"]} if "experiences_indexed" in result else {}),
                 # A host ended a turn with only "Memory's updated.": its answer to the user had stayed unwritten, so
                 # this asks for the reply first. A host that had written its answer then paused recording on its own

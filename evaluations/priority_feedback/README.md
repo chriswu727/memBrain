@@ -4,7 +4,7 @@ A user can explain a choice without reporting another activity. The installed pl
 
 ## Paired results
 
-| Measure | #91 | First candidate | Final with receipts |
+| Measure | #91 | First candidate | With receipts |
 | --- | ---: | ---: | ---: |
 | Original state and ordered evidence before clarification | 8/8 | 8/8 | 8/8 |
 | Supporting root offered at the next review | 7/8 | 8/8 | 8/8 |
@@ -40,4 +40,11 @@ Activate a separate environment for each installed wheel with the locked embedde
 | --- | --- |
 | #91 (`140d92b49646db307bdcfde487a76b7479b50532`) | `f6d90a39c21afe9d2332847aadcfb5ebd5fc988070d34412f3bc43fd05009b89` |
 | First candidate | `3b11cc814ce313d3161cc425cd339a6057a97eacd2fd08de4353b35ba2b30fb3` |
-| Final with receipts | `de18baec2e1bd605b0e69d11ddf6c16ec55fb848e56a771e862f876fd171e8d5` |
+| With receipts | `de18baec2e1bd605b0e69d11ddf6c16ec55fb848e56a771e862f876fd171e8d5` |
+| After PR review | `9b3e3fc05f53cf87e8ac5986d7492ae1aeab47a53781c688e6f4695f90e22e70` |
+
+## Follow-up after review
+
+A separate regression reproduced a missing root when an earlier clarification itself was more than 128 events old and the next clarification shared no keywords with the original. The reviewed build loads missing members by criterion key within the existing group limit. With 130 intervening events, the next clarification retained the complete ordered history in all three variants (no earlier clarification, a prior confirmation, or an earlier one-off exception). A count timeout after a successful write also preserves the receipt and reports an unknown remaining count.
+
+The reviewed wheel produced byte-identical output to the receipt build on the eight histories (48 JSON lines, SHA-256 `02ccabff8bafc31bb812ea8d3b2281b6ef2aed82b7d313876679f2760db832db`). The miss remains.

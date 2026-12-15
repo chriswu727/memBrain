@@ -285,26 +285,17 @@ def prior_reports(service, conn, principal, brain, fresh, through, *, previous=N
             if row["document"]["sequence"] <= previous and _scope(row["document"]) in queries]
     if not rows:
         return {}
-    # An earlier clarification can mention its original task. Recheck feedback
-    # inside the mention window so it cannot veto a later correction of itself.
-    criteria = {row["criterion"] for row in rows if row["criterion"]}
-    if criteria:
-        rows.extend(conn.execute(
-            "SELECT e.document FROM memory_events e JOIN memory_message_cues c "
-            "ON c.tenant_id=e.tenant_id AND c.owner_id=e.owner_id AND c.brain_id=e.brain_id "
-            "AND c.event_id=e.id AND c.event_revision=e.revision "
-            "WHERE e.tenant_id=%s AND e.owner_id=%s AND e.brain_id=%s AND e.sequence>%s AND e.sequence<=%s "
-            "AND e.is_current AND NOT e.deleted AND NOT e.suppressed AND NOT e.retired AND e.document IS NOT NULL "
-            "AND c.experience->>'mode'='feedback' AND c.experience->>'criterion_key'=ANY(%s::text[])",
-            (*params, brain["durable_sequence"] - RECENT_EVENTS, previous, sorted(criteria))))
+    from .decision_criteria import include_review_evidence, is_root, order_for_feedback
+
+    # Extra sources can verify a candidate, never become new discovery candidates.
+    original_ids = {row["document"]["event_id"] for row in rows}
+    members = include_review_evidence(service, conn, principal, brain, rows, previous)
     groups, _ = groups_for_read(service, conn, principal, brain, rows, None, singletons=True,
                                 pending=(previous, through))
-    from .decision_criteria import is_root
-
     candidates = []
     for _, _, reports in groups.values():
         event, fields, _ = reports[0]
-        if fields.get("mode") == "feedback" or (not fields.get("review_pair") and len(reports) != 1):
+        if event["event_id"] not in original_ids or (not fields.get("review_pair") and len(reports) != 1):
             continue
         if not is_root(event, fields) and all(q["scope"]["conversation_id"] == event["scope"]["conversation_id"]
                                              for q in queries[_scope(event)]):
@@ -313,10 +304,8 @@ def prior_reports(service, conn, principal, brain, fresh, through, *, previous=N
     # The submitted subset can change ranking. Revalidate all eligible
     # identities on write, independent of display order or character limits.
     if presenting:
-        from .decision_criteria import order_for_feedback
-
         ranked = _discovery_order(candidates, queries, rows, previous)
-        candidates = order_for_feedback(conn, params, candidates, list(ranked), groups) if criteria else ranked
+        candidates = order_for_feedback(members, candidates, list(ranked), groups) if members else ranked
     offered = {}
     for _, event, fields, reports in candidates:
         seq = event["sequence"]

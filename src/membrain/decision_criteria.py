@@ -250,7 +250,23 @@ def _members(conn, params, ranked):
     return members
 
 
-def order_for_feedback(conn, params, candidates, ranked, groups):
+def include_review_evidence(service, conn, principal, brain, rows, previous):
+    """Recover whole bounded criteria even after feedback ages out of the mention window."""
+    criteria = {row["criterion"] for row in rows if row["criterion"]}
+    if not criteria:
+        return {}
+    members = _members(conn, service._params(principal, brain["id"]), sorted(criteria))
+    missing = {i for ids in members.values() if 2 <= len(ids) <= MAX_REPORTS for i in ids}
+    missing.difference_update(row["document"]["event_id"] for row in rows)
+    if missing:
+        scopes = {_scope(row["document"]) for row in rows}
+        events = service._events(conn, principal, brain, event_ids=missing, limit=len(missing))
+        rows.extend({"document": event} for event in events
+                    if event["sequence"] <= previous and _scope(event) in scopes)
+    return members
+
+
+def order_for_feedback(members, candidates, ranked, groups):
     """Keep a criterion correctable even when its newer members fill the handout."""
     roots = {entry[2]["criterion_key"]: entry for entry in candidates if is_root(entry[1], entry[2])}
     # An old singleton still needs a matching term. Only a complete reviewed
@@ -259,7 +275,6 @@ def order_for_feedback(conn, params, candidates, ranked, groups):
     dormant = [key for key, root in roots.items() if root[0] not in ranked_ids]
     if dormant:
         verified = _independent(groups)
-        members = _members(conn, params, dormant)
         for key in sorted(dormant, key=lambda k: roots[k][0], reverse=True):
             if not 2 <= len(members[key]) <= MAX_REPORTS or not _view(key, members[key], verified):
                 del roots[key]
