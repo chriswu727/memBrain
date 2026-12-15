@@ -3,7 +3,7 @@ rem WorkBuddy / CodeBuddy hook launcher for Windows: membrain-hook <event>. Neve
 rem Without uvx on the path, uv runs the runtime with "uv tool run", the command uvx stands for. Without either, or
 rem before the runtime can run, session-start tells the agent so, since the runtime that would say it is missing.
 setlocal
-if "%MEMBRAIN_PACKAGE%"=="" set "MEMBRAIN_PACKAGE=membrain-ai[embedded] @ https://github.com/chriswu727/membrain/archive/0d63c33e2f8b5b25c04cb069707019c4be9144db.zip"
+if "%MEMBRAIN_PACKAGE%"=="" set "MEMBRAIN_PACKAGE=membrain-ai[embedded] @ https://github.com/chriswu727/membrain/archive/5d134f4df8a0fef6ef36729c1c757a0d51cd1e91.zip"
 set "RUN=uvx"
 where uvx >nul 2>nul && goto found
 set "RUN=uv tool run"
