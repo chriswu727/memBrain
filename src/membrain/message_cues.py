@@ -170,10 +170,13 @@ def write(service, principal, brain_id, items, *, model_version=None, reviewed_t
                 service, conn, principal, brain, proposals, set(keep) - overruled, previous, reviewed, by_sequence)
         clear = [event for event in found if event not in keep and (reviewed is None or event not in overruled)]
         if clear:
-            conn.execute("DELETE FROM memory_message_cues WHERE tenant_id=%s AND owner_id=%s AND brain_id=%s "
-                         "AND (experience IS NULL OR %s) "
-                         "AND (event_id,event_revision) IN (SELECT * FROM unnest(%s::text[],%s::bigint[]))",
-                         (*params, reviewed is None, clear, [found[event][0] for event in clear]))
+            removed = conn.execute(
+                "DELETE FROM memory_message_cues WHERE tenant_id=%s AND owner_id=%s AND brain_id=%s "
+                "AND (experience IS NULL OR %s) "
+                "AND (event_id,event_revision) IN (SELECT * FROM unnest(%s::text[],%s::bigint[])) "
+                "RETURNING experience->>'criterion_key' AS key",
+                (*params, reviewed is None, clear, [found[event][0] for event in clear]))
+            _withdraw_criteria(conn, params, removed)
         for index, (event, (revision, text)) in enumerate(keep.items()):
             if event in overruled:
                 continue  # Keep the vector index aligned with the original batch.
@@ -272,6 +275,7 @@ def pending(service, principal, brain_id, *, limit=20, max_characters=6000, item
         if whole_conversations and items:
             review["experience_review"] = review_token(brain)
             review["supports_series"] = True
+            review["supports_criteria"] = True
             for item, row in zip(items, rows):
                 if item["text"] == row["text"] and item["event_id"] not in overruled:
                     item["experience_source"] = source_key(params, item["event_id"], item["sequence"])
@@ -280,6 +284,7 @@ def pending(service, principal, brain_id, *, limit=20, max_characters=6000, item
                     elif candidate := review_candidate(item["text"]):
                         item["experience_candidate"] = candidate
         if whole_conversations and include_prior and through:
+            from .decision_criteria import is_root
             from .experience_index import prior_reports
 
             fresh = [row["report_event"] for item, row in zip(items, rows)
@@ -295,7 +300,7 @@ def pending(service, principal, brain_id, *, limit=20, max_characters=6000, item
                 kind = "anchors" if fields.get("review_pair") else "earlier"
                 review.setdefault(kind, []).append({
                     "sequence": seq, "text": text, "recorded_at": event["system_time"]["recorded_at"],
-                    "prior_source": token})
+                    "prior_source": token, **({"reason": fields["reason"]} if is_root(event, fields) else {})})
                 room -= len(text)
                 if len(review.get("earlier", [])) + len(review.get("anchors", [])) == 4 or room == 0:
                     break
@@ -371,10 +376,23 @@ def ranked_events(conn, params, text, query_embedding, *, limit) -> list[tuple[s
     return [(*key, score[key]) for key in sorted(score, key=lambda key: (-score[key], key))[:limit]]
 
 
+def _withdraw_criteria(conn, params, removed):
+    """Never strengthen a hypothesis by losing a counterexample. Keep unrelated cue fields intact."""
+    keys = {row["key"] for row in removed if row["key"]}
+    if keys:
+        conn.execute(
+            "UPDATE memory_message_cues "
+            "SET experience=experience-ARRAY['criterion_key','criterion_proof','reason','stance'] "
+            "WHERE tenant_id=%s AND owner_id=%s AND brain_id=%s AND experience->>'criterion_key'=ANY(%s::text[])",
+            (*params, sorted(keys)))
+
+
 def erase(conn, params, event_ids) -> None:
     """Remove the cues of messages that are being hidden or erased."""
-    conn.execute("DELETE FROM memory_message_cues WHERE tenant_id=%s AND owner_id=%s AND brain_id=%s "
-                 "AND event_id=ANY(%s::text[])", (*params, sorted(event_ids)))
+    removed = conn.execute("DELETE FROM memory_message_cues WHERE tenant_id=%s AND owner_id=%s AND brain_id=%s "
+                           "AND event_id=ANY(%s::text[]) RETURNING experience->>'criterion_key' AS key",
+                           (*params, sorted(event_ids)))
+    _withdraw_criteria(conn, params, removed)
 
 
 __all__ = ["RULE_VERSION", "cue_text", "erase", "pending", "ranked_events", "write"]

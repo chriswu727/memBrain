@@ -224,7 +224,8 @@ def _discovery_order(candidates, queries, rows, previous):
         scope = _scope(root)
         best = 0
         for query in queries[scope]:
-            if query["scope"]["conversation_id"] == root["scope"]["conversation_id"]:
+            if (query["scope"]["conversation_id"] == root["scope"]["conversation_id"]
+                    and not fields.get("criterion_key")):
                 continue
             terms = query_terms[query["sequence"]]
             common = documents[latest] & terms
@@ -284,13 +285,15 @@ def prior_reports(service, conn, principal, brain, fresh, through, *, previous=N
         return {}
     groups, _ = groups_for_read(service, conn, principal, brain, rows, None, singletons=True,
                                 pending=(previous, through))
+    from .decision_criteria import is_root
+
     candidates = []
     for _, _, reports in groups.values():
         event, fields, _ = reports[0]
         if not fields.get("review_pair") and len(reports) != 1:
             continue
-        if not any(q["scope"]["conversation_id"] != event["scope"]["conversation_id"]
-                   for q in queries[_scope(event)]):
+        if not is_root(event, fields) and all(q["scope"]["conversation_id"] == event["scope"]["conversation_id"]
+                                             for q in queries[_scope(event)]):
             continue
         candidates.append((reports[-1][0]["sequence"], event, fields, reports))
     # The submitted subset can change ranking. Revalidate all eligible
@@ -303,6 +306,8 @@ def prior_reports(service, conn, principal, brain, fresh, through, *, previous=N
         identity = [*params, previous, through, review_token(brain), event["event_id"], event["revision"], seq]
         if fields.get("review_pair"):
             identity.append([[e["event_id"], e["revision"]] for e, _, _ in reports])
+        if fields.get("criterion_proof"):
+            identity.append(fields["criterion_proof"])
         offered[seq] = event, fields, digest(identity)
     return offered
 
@@ -331,12 +336,15 @@ def prepare(service, conn, principal, brain, by_sequence, keys, previous, throug
                 **({"automatic": True} if automatic else {})}
             if "source" not in by_sequence[event["sequence"]]:
                 checked[event["sequence"]] = event, result[event["event_id"]]
+    from . import decision_criteria
+
     prior = {}
-    if any(type(by_sequence[s].get("same_purpose_as")) is int
-           and 0 < by_sequence[s]["same_purpose_as"] <= previous for s in checked):
+    if any(type(ref) is int and 0 < ref <= previous for s in checked
+           for ref in (by_sequence[s].get("same_purpose_as"), decision_criteria.reference(by_sequence[s]))):
         prior = prior_reports(service, conn, principal, brain, [event for event, _ in checked.values()],
                               through, previous=previous)
     updates = _link_reviewed(checked, by_sequence, prior, submitted)
+    decision_criteria.attach(checked, by_sequence, prior, submitted)
     return result, updates
 
 
@@ -598,7 +606,8 @@ def _mentions(conn, params, brain, events, pending):
     return mentions
 
 
-def groups_for_read(service, conn, principal, brain, rows, note_overrides, *, singletons=False, incomplete=None, pending=()):
+def groups_for_read(service, conn, principal, brain, rows, note_overrides, *, singletons=False, incomplete=None, pending=(),
+                    criteria=None):
     """Compare only whole indexed groups visible in this exact source selection."""
     params = service._params(principal, brain["id"])
     events = {row["document"]["event_id"]: row["document"] for row in rows
@@ -617,6 +626,8 @@ def groups_for_read(service, conn, principal, brain, rows, note_overrides, *, si
         fields = row["experience"]
         key = fields.get("review_pair") or fields["group"]
         groups[key].append(row)
+        if criteria is not None and fields.get("criterion_key"):
+            criteria[events[row["event_id"]]["sequence"]] = fields["criterion_key"]
         owners[fields["group"]].add(key)
         if fields.get("review_pair"):
             pairs.add(key)
@@ -624,7 +635,8 @@ def groups_for_read(service, conn, principal, brain, rows, note_overrides, *, si
 
     compare = not singletons and 2 <= len(groups) <= MAX_PURPOSES and service.embedding_provider is not None
     candidates = {key for key, group in groups.items()
-                  if singletons or compare or len(group) > 1 or key in pairs}
+                  if singletons or compare or len(group) > 1 or key in pairs
+                  or (criteria and group[0]["experience"].get("criterion_key"))}
     targeted = set(candidates)
     if incomplete is not None:
         targeted.update(key for key, group in groups.items() if not group[0]["experience"].get("automatic"))
@@ -778,6 +790,11 @@ def describe(snapshot, provider):
                 histories.append(history)
     if compare and len(unpaired) >= 2:
         for a, b in pairs(provider, unpaired):
+            # The host explicitly distinguished these tasks. A similar purpose
+            # cannot turn them back into an inferred same-task change.
+            criterion = unpaired[a][2][0][1].get("criterion_key")
+            if criterion and criterion == unpaired[b][2][0][1].get("criterion_key"):
+                continue
             if unpaired[a][0] == unpaired[b][0] and (history := _history(unpaired[a][2] + unpaired[b][2])):
                 comparisons.append(_comparison(history, False))
     if histories:
