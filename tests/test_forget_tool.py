@@ -98,8 +98,9 @@ class Configured:
 
 def test_a_plugin_host_is_offered_the_simple_forget_tool_and_none_of_the_low_level_ones(tmp_path):
     listed = {tool.name: tool for tool in asyncio.run(create_server(Configured(), directory=tmp_path).list_tools())}
-    assert set(listed) == {"memory_recall", "memory_note", "memory_consolidate", "memory_boundary", "memory_pause",
-                           "memory_resume", "memory_manner_feedback", "memory_persona", "memory_forget"}
+    assert set(listed) == {"memory_recall", "memory_decisions", "memory_note", "memory_consolidate",
+                           "memory_boundary", "memory_pause", "memory_resume", "memory_manner_feedback",
+                           "memory_persona", "memory_forget"}
     forget = listed["memory_forget"]
     assert forget.description == host_forget.TOOL_DESCRIPTION and len(host_forget.TOOL_DESCRIPTION) == 465
     assert forget.inputSchema["properties"] == {"ids": host_forget.IDS_FIELD, "query": host_forget.QUERY_FIELD}
@@ -126,7 +127,8 @@ def test_the_review_reads_the_tools_a_plugin_host_is_offered_and_those_it_was_of
     review = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(review)
     listed = [tool.name for tool in asyncio.run(create_server(Configured(), directory=tmp_path).list_tools())]
-    assert review._PLUGIN_TOOLS == set(listed) and len(listed) == 9
+    assert review._PLUGIN_TOOLS == set(listed) and len(listed) == 10
+    assert review._tool_code({"name": "memory_decisions", "arguments": {}}) == "memory_decisions"
     assert review._tool_code({"name": "memory_inspect", "arguments": {}}) == "memory_inspect"  # An earlier run's.
 
 

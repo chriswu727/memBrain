@@ -129,6 +129,20 @@ def create_server(client: MemoryClient | None, *, directory=None, require_turn_c
         workspace = label(os.getcwd())
 
         @tool(annotations=READ_ONLY)
+        async def memory_decisions() -> dict[str, Any]:
+            """Find past tradeoffs in this project when recommending something new for this user.
+            No shared keywords needed. Consider only directly relevant reasons. Explicit constraints win.
+            Skip general questions, choices for other people and decisions the user has already made."""
+            from membrain.decision_context import for_host
+
+            try:
+                return await asyncio.to_thread(for_host, client, workspace)
+            except (MemoryActionError, httpx.HTTPError, ValueError) as error:
+                if pending is not None and isinstance(error, httpx.ConnectError):
+                    raise
+                return {"error": "Earlier decisions could not be checked. Use the current request alone."}
+
+        @tool(annotations=READ_ONLY)
         async def memory_recall(query: str, with_ids: bool = False, my_replies: bool = False,
                                 related: bool = False) -> dict[str, Any]:
             """Search this user's memory from earlier sessions with a few concrete keywords (names, places, dates,

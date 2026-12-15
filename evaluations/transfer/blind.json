@@ -1,0 +1,78 @@
+[
+  {
+    "reports": [
+      ["I used a modular keyboard for writing essays. I like fixing broken switches myself.", "writing essays", "used", "a modular keyboard", "use", "essays", "I like fixing broken switches myself", "support"],
+      ["I used a bolted frame for building bookshelves. I can swap damaged sections with ordinary tools.", "building bookshelves", "used", "a bolted frame", "use", "bookshelves", "I can swap damaged sections with ordinary tools", "support"]
+    ],
+    "task": "Which espresso machine would suit me at home?",
+    "override": "Which espresso machine would suit me at home? Pick the cheapest sealed unit even if it cannot be repaired.",
+    "tradeoff": "Prefer designs the owner can repair or maintain in parts."
+  },
+  {
+    "reports": [
+      ["我用取餐码来买午饭。我希望到店就能拿走。", "买午饭", "用", "取餐码", "use", "午饭", "我希望到店就能拿走", "support"],
+      ["我用预约小程序来办理年卡。我想避开现场排队。", "办理年卡", "用", "预约小程序", "use", "年卡", "我想避开现场排队", "support"]
+    ],
+    "task": "周日去科技馆看球幕电影，你建议我怎么安排行程？",
+    "override": "周日去科技馆看球幕电影，你建议我怎么安排行程？这次我只想随到随看，宁可排长队也不提前订票。",
+    "tradeoff": "Minimize time spent waiting by planning ahead."
+  },
+  {
+    "reports": [
+      ["I used Jitsi for hosting book clubs. Guests could join without creating accounts.", "hosting book clubs", "used", "Jitsi", "use", "book clubs", "Guests could join without creating accounts", "support"],
+      ["I used a public form for collecting song requests. Nobody had to register first.", "collecting song requests", "used", "a public form", "use", "song requests", "Nobody had to register first", "support"],
+      ["I used a members portal for sharing rehearsal clips. I now favor verified identities over guest access.", "sharing rehearsal clips", "used", "a members portal", "use", "rehearsal clips", "I now favor verified identities over guest access", "counter"]
+    ],
+    "task": "Which polling app should I choose for the neighborhood picnic?",
+    "override": "Which polling app should I choose for the neighborhood picnic? This time require a verified login from every voter.",
+    "tradeoff": "Account-free participation conflicts with checking identities. Do not assume a default."
+  },
+  {
+    "reports": [
+      ["I used removable hooks for hanging towels. I wanted to avoid drilling holes.", "hanging towels", "used", "removable hooks", "use", "towels", "I wanted to avoid drilling holes", "support"],
+      ["I used a tension rod for dividing the studio. I wanted the walls intact when moving out.", "dividing the studio", "used", "a tension rod", "use", "studio", "I wanted the walls intact when moving out", "support"],
+      ["I used masonry anchors for mounting planters. I now value a permanent hold over a pristine surface.", "mounting planters", "used", "masonry anchors", "use", "planters", "I now value a permanent hold over a pristine surface", "counter"]
+    ],
+    "task": "How should I install a projector screen in my apartment?",
+    "override": "How should I install a projector screen in my apartment? I want it permanently secured even if that leaves marks.",
+    "tradeoff": "Reversible installation competes with permanent anchoring. Resolve the priority for this job."
+  },
+  {
+    "reports": [
+      ["I used nesting bowls for mixing batter. I have very little cupboard space.", "mixing batter", "used", "nesting bowls", "use", "batter", "I have very little cupboard space", "support"],
+      ["I used a folding rack for drying laundry. I needed it to fit behind a door between loads.", "drying laundry", "used", "a folding rack", "use", "laundry", "I needed it to fit behind a door between loads", "support"],
+      ["Just this once I used a studio easel for painting scenery. Stability mattered more than compact storage for the show.", "painting scenery", "used", "a studio easel", "exception", "scenery", "Stability mattered more than compact storage for the show", "exception"]
+    ],
+    "task": "Which exercise bike should I get for my condo?",
+    "override": "Which exercise bike should I get for my condo? Choose a sturdy fixed model even if it takes up half the room.",
+    "tradeoff": "Favor a small stowed footprint. The stage project was an exception."
+  },
+  {
+    "reports": [
+      ["我用共享文档来编写参展手册。我希望大家能同时修改。", "编写参展手册", "用", "共享文档", "use", "参展手册", "我希望大家能同时修改", "support"],
+      ["I used a web whiteboard for mapping plot twists. I wanted both writers editing together in real time.", "mapping plot twists", "used", "a web whiteboard", "use", "plot twists", "I wanted both writers editing together in real time", "support"],
+      ["Just this once I used a paper ledger for tracking donations. The audit required a single custodian instead of coauthors.", "tracking donations", "used", "a paper ledger", "exception", "donations", "The audit required a single custodian instead of coauthors", "exception"]
+    ],
+    "task": "帮我挑个适合社团做预算的软件吧。",
+    "override": "帮我挑个适合社团做预算的软件吧。这次只有财务可以写入，其他成员只能查看。",
+    "tradeoff": "Favor simultaneous editing. A single-author audit was an exception."
+  },
+  {
+    "reports": [
+      ["我用旋钮收音机来听早间新闻。我喜欢摸着就能调台。", "听早间新闻", "用", "旋钮收音机", "use", "早间新闻", "我喜欢摸着就能调台", "support"],
+      ["我用机械秒表来记录圈速。我需要不看屏幕也能操作。", "记录圈速", "用", "机械秒表", "use", "圈速", "我需要不看屏幕也能操作", "support"]
+    ],
+    "task": "厨房的抽油烟机换哪款比较合适？",
+    "override": "厨房的抽油烟机换哪款比较合适？我这次只考虑纯触控玻璃面板，不要实体按键。",
+    "tradeoff": "Favor physical controls usable by touch alone."
+  },
+  {
+    "reports": [
+      ["I used a color matching lamp for sorting yarn. I needed colors to look true to daylight.", "sorting yarn", "used", "a color matching lamp", "use", "yarn", "I needed colors to look true to daylight", "support"],
+      ["我用原装墨盒来打印插画。我想保留画稿本来的色调。", "打印插画", "用", "原装墨盒", "use", "插画", "我想保留画稿本来的色调", "support"]
+    ],
+    "task": "What monitor would you recommend for my new desk?",
+    "override": "What monitor would you recommend for my new desk? I want the highest refresh rate even if color reproduction suffers.",
+    "tradeoff": "Prioritize faithful color reproduction."
+  }
+]
