@@ -1,0 +1,58 @@
+[
+  [
+    ["I used Comandante for grinding coffee beans. The roast smelled of hazelnuts.", "grinding coffee beans", "used", "Comandante", "use", "hazelnuts"],
+    ["I used Comandante for grinding coffee beans. My espresso was a bit bitter.", "grinding coffee beans", "used", "Comandante", "use", "espresso"],
+    ["I used Baratza Encore for grinding coffee beans. The new bag came from Guatemala.", "grinding coffee beans", "used", "Baratza Encore", "use", "Guatemala"],
+    ["I used Baratza Encore for grinding coffee beans. A little dust stuck to the hopper.", "grinding coffee beans", "used", "Baratza Encore", "use", "hopper"],
+    ["I stopped using Comandante for grinding coffee beans. The crank came loose.", "grinding coffee beans", "stopped using", "Comandante", "stop", "crank"]
+  ],
+  [
+    ["我用超细纤维布来清洁眼镜。镜片上有指纹。", "清洁眼镜", "用", "超细纤维布", "use", "指纹"],
+    ["我用超细纤维布来清洁眼镜。鼻托有点歪。", "清洁眼镜", "用", "超细纤维布", "use", "鼻托"],
+    ["我用湿纸巾来清洁眼镜。外面刚下过雨。", "清洁眼镜", "用", "湿纸巾", "use", "下雨"],
+    ["我用湿纸巾来清洁眼镜。镜架沾了花粉。", "清洁眼镜", "用", "湿纸巾", "use", "花粉"],
+    ["我不再用超细纤维布来清洁眼镜。布边开始掉绒。", "清洁眼镜", "不再用", "超细纤维布", "stop", "掉绒"]
+  ],
+  [
+    ["I used Stellarium for charting the night sky. The view from the pier was clear.", "charting the night sky", "used", "Stellarium", "use", "pier"],
+    ["I used Stellarium for charting the night sky. Saturn was low on the horizon.", "charting the night sky", "used", "Stellarium", "use", "Saturn"],
+    ["I used SkySafari for charting the night sky. I found the Andromeda galaxy.", "charting the night sky", "used", "SkySafari", "use", "Andromeda"],
+    ["I used SkySafari for charting the night sky. I marked the position of a comet.", "charting the night sky", "used", "SkySafari", "use", "comet"],
+    ["I switched to SkySafari for charting the night sky. The red display protects my night vision.", "charting the night sky", "switched to", "SkySafari", "switch", "display"]
+  ],
+  [
+    ["我用记分板来记录桥牌分数。今天打满了十六副牌。", "记录桥牌分数", "用", "记分板", "use", "十六副牌"],
+    ["我用记分板来记录桥牌分数。北家拿到两张王牌。", "记录桥牌分数", "用", "记分板", "use", "王牌"],
+    ["我用电子表格来记录桥牌分数。这局定约是三无将。", "记录桥牌分数", "用", "电子表格", "use", "三无将"],
+    ["我用电子表格来记录桥牌分数。南家超了一墩。", "记录桥牌分数", "用", "电子表格", "use", "一墩"],
+    ["我改用电子表格来记录桥牌分数。总分可以自动汇总。", "记录桥牌分数", "改用", "电子表格", "switch", "汇总"]
+  ],
+  [
+    ["I used glass bowls for proofing bread dough. The rye rose slowly.", "proofing bread dough", "used", "glass bowls", "use", "rye"],
+    ["I used glass bowls for proofing bread dough. A thin crust formed on top.", "proofing bread dough", "used", "glass bowls", "use", "crust"],
+    ["I used linen baskets for proofing bread dough. The kitchen smelled of malt.", "proofing bread dough", "used", "linen baskets", "use", "malt"],
+    ["I used linen baskets for proofing bread dough. The loaf had a spiral on top.", "proofing bread dough", "used", "linen baskets", "use", "spiral"],
+    ["I used glass bowls for proofing bread dough. I added a handful of walnuts.", "proofing bread dough", "used", "glass bowls", "use", "walnuts"]
+  ],
+  [
+    ["我用木牌来区分花苗品种。门边那盆是紫罗兰。", "区分花苗品种", "用", "木牌", "use", "紫罗兰"],
+    ["我用木牌来区分花苗品种。窗台上的雏菊发芽了。", "区分花苗品种", "用", "木牌", "use", "雏菊"],
+    ["我用塑料标签来区分花苗品种。金盏花长出了真叶。", "区分花苗品种", "用", "塑料标签", "use", "金盏花"],
+    ["我用塑料标签来区分花苗品种。薰衣草还在育苗盘里。", "区分花苗品种", "用", "塑料标签", "use", "薰衣草"],
+    ["我用木牌来区分花苗品种。这批是红色的天竺葵。", "区分花苗品种", "用", "木牌", "use", "天竺葵"]
+  ],
+  [
+    ["I used stockbooks for sorting postage stamps. The oldest stamp has a lighthouse.", "sorting postage stamps", "used", "stockbooks", "use", "lighthouse"],
+    ["I used stockbooks for sorting postage stamps. The postmark reads Edinburgh.", "sorting postage stamps", "used", "stockbooks", "use", "Edinburgh"],
+    ["Just this once I used hinged albums for sorting postage stamps. The exhibition required a flat display.", "sorting postage stamps", "used", "hinged albums", "exception", "exhibition"],
+    ["I used stockbooks for sorting postage stamps. I found a strip of butterflies.", "sorting postage stamps", "used", "stockbooks", "use", "butterflies"],
+    ["I used stockbooks for sorting postage stamps. My favourite design shows an old locomotive.", "sorting postage stamps", "used", "stockbooks", "use", "locomotive"]
+  ],
+  [
+    ["我用竹篮来收纳毛线。第一团是浅灰色。", "收纳毛线", "用", "竹篮", "use", "浅灰色"],
+    ["我用竹篮来收纳毛线。羊驼绒的手感很软。", "收纳毛线", "用", "竹篮", "use", "羊驼绒"],
+    ["我这回破例用了布袋来收纳毛线。出门时行李箱空间有限。", "收纳毛线", "破例用了", "布袋", "exception", "行李箱"],
+    ["我用竹篮来收纳毛线。有两团是靛蓝色。", "收纳毛线", "用", "竹篮", "use", "靛蓝色"],
+    ["我用竹篮来收纳毛线。这批正好够织条围巾。", "收纳毛线", "用", "竹篮", "use", "围巾"]
+  ]
+]

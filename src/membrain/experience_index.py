@@ -202,7 +202,7 @@ def _terms(text):
 def _discovery_order(candidates, queries, rows, previous):
     """Suggest originals for human or host comparison. Scores never establish membership."""
     cues = {row["document"]["event_id"]: row["cue_text"] for row in rows}
-    documents, frequency = {}, defaultdict(Counter)
+    documents, choices, frequency = {}, {}, defaultdict(Counter)
     for latest, root, _, reports in candidates:
         # A change can refer to a later tool or use an alternate description the
         # host supplied earlier. Never present a cue or a later member as the original.
@@ -210,12 +210,15 @@ def _discovery_order(candidates, queries, rows, previous):
         for event, _, _ in reports:
             terms.update(_terms(event["observed"]["content"]["text"]))
             terms.update(_terms(cues[event["event_id"]]))
+        # A named choice is more specific than shared phrasing around a change.
+        # Match its whole term set, including values found only in a later report.
+        choices[latest] = [_terms(value) for _, fields, value in reports if fields["mode"] in ("use", "switch")]
         documents[latest] = terms
         frequency[_scope(root)].update(terms)
 
     query_terms = {q["sequence"]: _terms(q["observed"]["content"]["text"])
                    for batch in queries.values() for q in batch}
-    matches, fallback = [], []
+    matches, mentions, fallback = [], [], []
     by_latest = {candidate[0]: candidate for candidate in candidates}
     for latest, root, fields, _ in candidates:
         scope = _scope(root)
@@ -223,10 +226,14 @@ def _discovery_order(candidates, queries, rows, previous):
         for query in queries[scope]:
             if query["scope"]["conversation_id"] == root["scope"]["conversation_id"]:
                 continue
-            common = documents[latest] & query_terms[query["sequence"]]
+            terms = query_terms[query["sequence"]]
+            common = documents[latest] & terms
             if common:
                 score = sum(1 / frequency[scope][term] for term in sorted(common))
-                matches.append((score, latest, query["sequence"]))
+                match = (score, latest, query["sequence"])
+                matches.append(match)
+                if any(value and value <= terms for value in choices[latest]):
+                    mentions.append(match)
                 best = max(best, score)
         # Do not surface a long-dormant singleton without a matching signal.
         if best or fields.get("review_pair") or latest > previous - RECENT_EVENTS:
@@ -234,12 +241,16 @@ def _discovery_order(candidates, queries, rows, previous):
 
     # Give a different pending message a chance before filling spare places
     # with alternate matches for an already represented message.
-    represented, used = set(), set()
-    for _, latest, seq in sorted(matches, reverse=True):
-        if seq not in represented and latest not in used:
-            yield by_latest[latest]
-            represented.add(seq)
-            used.add(latest)
+    # Preserve the strongest task matches first. A popular tool shared by
+    # unrelated tasks must not crowd out the original for a new switch.
+    used = set()
+    for ranking in (matches, mentions):
+        represented = set()
+        for _, latest, seq in sorted(ranking, reverse=True):
+            if seq not in represented and latest not in used:
+                yield by_latest[latest]
+                represented.add(seq)
+                used.add(latest)
     for _, latest in sorted(fallback, reverse=True):
         if latest not in used:
             yield by_latest[latest]
@@ -419,12 +430,29 @@ def finish_pair(conn, params, update):
         raise DomainError("validation_failed", "The earlier experience changed before linking.")
 
 
+def _choice_evidence(votes, one_off, decision=None):
+    """Cite examples by sequence only. No strength can come from repeating a session."""
+    uses = [sorted(sessions.values())[-2:] for sessions in votes.values()]
+    if not any(len(group) == 2 for group in uses):
+        return None
+    if len(uses) == 1:
+        if not one_off or one_off[0] in votes or decision is not None:
+            return None
+        return {"uses": uses, "exception": one_off[1]}
+    return {"uses": uses, **({"decision": decision} if decision is not None else {})}
+
+
 def _evolution(ordered):
     """Reconstruct changes from current sources in sequence order. Never persist the projection."""
     seen, support = set(), {}
     # Keep only the latest unambiguous use of each choice. These sequence
     # numbers refer to the current verified selection, never a stored summary.
     used = {}
+    # Track each alternative independently during an unresolved period. Mixing
+    # choices must not pool their support or erase evidence of either one's use.
+    reviewed = all(not fields.get("automatic") for _, fields, _ in ordered)
+    votes = defaultdict(dict)
+    one_off = decision = None
     anchor = stop_session = active = earlier = None
     conflict = exception = matched_stop = stopped = False
     changes = []
@@ -434,12 +462,26 @@ def _evolution(ordered):
         conversation = event["scope"]["conversation_id"]
         if mode == "exception":
             exception = True
+            one_off = value, sequence
         else:
+            decision = None
             seen.add(conversation)
             if anchor is None or mode in ("switch", "stop"):
                 # Repeating an unsupported stop must never turn it into proof
                 # of prior use, even if the first stop reset the conflict flag.
-                matched_stop = mode == "stop" and active == value
+                # An explicit stop can resolve use of ONE disputed choice.
+                # Do not infer a replacement or borrow support across a reset.
+                disputed = (mode == "stop" and reviewed and conflict and stop_session is None
+                            and len(votes.get(value, {}).keys() - {conversation}) >= 2)
+                if disputed:
+                    votes[value].pop(conversation, None)
+                    # Co-use does not show that the other choices were ever abandoned.
+                    used.clear()
+                matched_stop = mode == "stop" and (active == value or disputed)
+                if reviewed and stop_session is None and mode in ("switch", "stop"):
+                    decision = _choice_evidence(votes, one_off, sequence)
+                votes.clear()
+                one_off = None
                 if not matched_stop:
                     active = None
                 support.clear()
@@ -462,6 +504,8 @@ def _evolution(ordered):
                 active = None
                 if conversation != stop_session:
                     support.setdefault(conversation, sequence)
+                    if reviewed and stop_session is None:
+                        votes[value][conversation] = sequence
                 if not conflict and (stop_session is None or matched_stop and len(support) >= 2):
                     active = value
                     used[value] = sequence
@@ -480,6 +524,10 @@ def _evolution(ordered):
         if not changes or state != changes[-1]["state"]:
             changes.append({"sequence": sequence, "state": state})
     result = {"state": state, "conversations": max(count, 1)}
+    if reviewed:
+        contrast = decision if decision else _choice_evidence(votes, one_off)
+        if contrast:
+            result["choice_evidence"] = contrast
     if len(changes) > 1:
         result["evolution"] = changes
     if stop_session is not None and state in ("pattern", "exception"):
@@ -667,6 +715,7 @@ def _original(event):
 def _comparison(history, by_host):
     return {"possible_state": history["state"], "sources": history["sources"],
             **({"reviewed_by_host": True} if by_host else {}),
+            **({"choice_evidence": history["choice_evidence"]} if by_host and "choice_evidence" in history else {}),
             **{k: history[k] for k in ("evolution", "resumed", "return_evidence") if k in history}}
 
 
@@ -694,11 +743,11 @@ def history_for_read(service, conn, principal, brain, incomplete, selected, rema
     if key not in verified:
         return None
     reports = verified[key][2]
-    if (len(reports) != len(rows) or any(f.get("automatic") for _, f, _ in reports)
-            or not any(f["mode"] in ("switch", "stop") for _, f, _ in reports)):
+    if len(reports) != len(rows) or any(f.get("automatic") for _, f, _ in reports):
         return None
     history = _history(reports)
-    if not history:
+    if not history or ("choice_evidence" not in history
+                       and not any(f["mode"] in ("switch", "stop") for _, f, _ in reports)):
         return None
     originals = [_original(e) for e, _, _ in reports if e["event_id"] not in direct]
     if not anchored:
