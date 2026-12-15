@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "command -v uvx >/dev/null 2>&1 || uvx() { uv tool run \"$@\"; }; p=\"${MEMBRAIN_PACKAGE:-membrain-ai[embedded] @ https://github.com/chriswu727/membrain/archive/bd2a210fa12a1fa7dc06c7d9df8457f0494e6e6b.zip}\"; c=\"${CLAUDE_PLUGIN_ROOT}/constraints.txt\"; command -v uv >/dev/null 2>&1 && { { [ -f \"$c\" ] && uv tool install --quiet --python 3.12 --constraints \"$c\" \"$p\"; } || uv tool install --quiet --python 3.12 \"$p\"; } >/dev/null 2>&1; uvx --offline --python 3.12 --from membrain-ai membrain plugin start >/dev/null 2>&1; true",
+            "command": "command -v uvx >/dev/null 2>&1 || uvx() { uv tool run \"$@\"; }; p=\"${MEMBRAIN_PACKAGE:-membrain-ai[embedded] @ https://github.com/chriswu727/membrain/archive/0d63c33e2f8b5b25c04cb069707019c4be9144db.zip}\"; c=\"${CLAUDE_PLUGIN_ROOT}/constraints.txt\"; command -v uv >/dev/null 2>&1 && { { [ -f \"$c\" ] && uv tool install --quiet --python 3.12 --constraints \"$c\" \"$p\"; } || uv tool install --quiet --python 3.12 \"$p\"; } >/dev/null 2>&1; uvx --offline --python 3.12 --from membrain-ai membrain plugin start >/dev/null 2>&1; true",
             "async": true
           }
         ]
