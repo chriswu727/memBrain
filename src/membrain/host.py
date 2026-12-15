@@ -202,6 +202,14 @@ def _offer_experiences(result, offered, batch):
                 'criterion with the first supporting message id (new or earlier marked criterion_root). '
                 'Use stance "counter" for contrary priorities or "exception" for explicit one-offs. '
                 'Skip guesses, sensitive traits and same-task links.')
+            if offered.get("supports_decision_feedback") is True:
+                batch["decision_feedback"] = True
+                result["instructions"] += (
+                    ' For a standalone clarification of that priority use only '
+                    'experience.feedback = {"root":first_support_id,"quote":"whole message","kind":"limit"}. '
+                    'One explicit user statement, up to 120 characters. Relative to the original reason, '
+                    'confirm affirms it, limit narrows its scope, replace gives a new priority, '
+                    'reject denies the pattern. Never infer feedback from behavior.')
         for kind in ("earlier", "anchors"):
             if earlier := offered.get(kind):
                 batch.setdefault("prior", {}).update({row["sequence"]: row["prior_source"] for row in earlier})
@@ -230,6 +238,22 @@ def _experience_proposal(entry, item, batch):
         item["experience"] = {"source": source, "confirmation": confirmation, **batch["experience_review"]}
         return
     if not isinstance(proposal, dict):
+        return
+    if "feedback" in proposal:
+        claim = proposal["feedback"]
+        if (not batch.get("decision_feedback") or len(proposal) != 1 or not isinstance(claim, dict)
+                or set(claim) != {"kind", "root", "quote"} or not isinstance(claim["quote"], str)
+                or not 1 <= len(claim["quote"]) <= 120 or claim["kind"] not in ("confirm", "limit", "replace", "reject")):
+            return
+        root = claim["root"]
+        if type(root) is not int or not 0 < root < entry["id"]:
+            return
+        update = {"source": source, "feedback": claim, **batch["experience_review"]}
+        if root in batch["criterion_roots"]:
+            update["prior_source"] = batch["prior"][root]
+        elif root not in batch["sources"]:
+            return
+        item["experience"] = update
         return
     fields = {key: proposal.get(key) for key in ("purpose", "action", "value", "mode")}
     if (all(isinstance(value, str) and value.strip() and len(value) <= 60 for value in fields.values())
@@ -315,7 +339,7 @@ def consolidate(client, cues=None, reviewed_through=None, *, handed_out: dict | 
             through = reviewed_through
         if cues is not None and not isinstance(cues, list):
             return {"error": "Each entry needs the message id from the batch and a list of cue phrases."}
-        items = []
+        items, feedback = [], set()
         for entry in cues or []:
             if (not isinstance(entry, dict) or type(entry.get("id")) is not int
                     or not isinstance(entry.get("cues"), list)):
@@ -324,19 +348,38 @@ def consolidate(client, cues=None, reviewed_through=None, *, handed_out: dict | 
                 # Also refuses a message the batch left out because it is about a boundary topic.
                 return {"error": "A message id is not in the batch; use the ids of the batch you received."}
             item = {"sequence": entry["id"], "cues": [cue for cue in entry["cues"] if isinstance(cue, str)]}
+            if isinstance(entry.get("experience"), dict) and "feedback" in entry["experience"]:
+                feedback.add(entry["id"])
             _experience_proposal(entry, item, batch)
             items.append(item)
         result = client.write_message_cues(items, model_version="host-agent", reviewed_through_sequence=through)
         if not stateless and handed_out == batch:
             handed_out.clear()
-        left = client.pending_message_cues(limit=1)
-        return {"indexed": result["written"], "skipped": result["skipped"], "remaining": left["remaining"],
+        # The write already succeeded. An unavailable count must not turn
+        # that receipt into a failed write or a request to replay the batch.
+        try:
+            remaining = client.pending_message_cues(limit=1)["remaining"]
+        except (httpx.HTTPError, ValueError, KeyError, TypeError):
+            remaining = None
+        # Saving a retrieval cue does not confirm a change of priority. A legacy
+        # service may have no per-source receipt, so report only verified links.
+        receipt, caution = {}, ""
+        if feedback:
+            linked = result.get("linked_feedback")
+            verified = {n for n in linked if type(n) is int and n in feedback} if isinstance(linked, list) else set()
+            receipt = {"linked_feedback": sorted(verified), "unconfirmed_feedback": sorted(feedback - verified)}
+            if feedback - verified:
+                caution = ("Some feedback links are unconfirmed. Follow the user's words over earlier inferences. "
+                           "Do not claim those changes were saved or retry the batch. ")
+        if remaining is None:
+            caution += "Remaining count unavailable. Do not retry this batch. "
+        return {**receipt, "indexed": result["written"], "skipped": result["skipped"], "remaining": remaining,
                 **({"experiences_indexed": result["experiences_indexed"]} if "experiences_indexed" in result else {}),
                 # A host ended a turn with only "Memory's updated.": its answer to the user had stayed unwritten, so
                 # this asks for the reply first. A host that had written its answer then paused recording on its own
                 # (2026-11-16): nothing told it that it was finished. A host that had answered before calling wrote
                 # a second answer after it (seventh maturity attempt): it is told not to write it again.
-                "note": ("Done. Now write your reply to the user's message, once. If you already wrote it before "
+                "note": (caution + "Done. Now write your reply to the user's message, once. If you already wrote it before "
                          "calling this tool, do not write it again: end your turn with no more than a word and call "
                          "no other tool. Do not describe the indexing beyond a few words.")}
     except httpx.HTTPStatusError as error:

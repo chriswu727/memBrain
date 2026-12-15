@@ -30,10 +30,13 @@ def witness(original, shown, qualifier):
     return {**original, "revision": ref["event_revision"]}
 
 
-def _matches(ref, item):
+def _matches(ref, item, *, criterion=False):
     if (type(ref.get("revision")) is not int or ("revision" in item and ref["revision"] != item["revision"])
-            or type(ref.get("sequence")) is not int or ref["sequence"] != item.get("sequence")
-            or ref.get("mode") not in ("use", "switch", "stop", "exception")):
+            or type(ref.get("sequence")) is not int or ref["sequence"] != item.get("sequence")):
+        return False
+    if criterion and ref.get("mode") == "feedback":
+        return True  # The full statement, stance and order are checked by classify below.
+    if ref.get("mode") not in ("use", "switch", "stop", "exception"):
         return False
     spans = [ref.get(key) for key in ("purpose", "action", "value")]
     for span in spans:
@@ -45,6 +48,10 @@ def _matches(ref, item):
 
 
 _CRITERIA = {
+    "confirmed": "a priority the user explicitly confirmed. Respect any exceptions",
+    "conditional": "a conditional priority. Apply only within the user's stated scope",
+    "revised": "a revised priority. Follow the latest clarification over older choices",
+    "withdrawn": "a rejected inference. Do not generalize from those choices",
     "recurring": "a possible shared decision criterion across tasks. Consider it only where relevant",
     "mixed": "mixed priorities across tasks. Check the counterexample before assuming a preference",
     "exception": "a possible shared decision criterion with an explicit exception. Keep the exception local",
@@ -70,7 +77,7 @@ def _group(history, witnesses):
         if not isinstance(event, str) or event in ids or event not in witnesses:
             return None
         item = witnesses[event]
-        if not _matches(ref, item):
+        if not _matches(ref, item, criterion="criterion_state" in history):
             return None
         ids.append(event)
         conversations.add(item["conversation_id"])
@@ -285,6 +292,9 @@ def annotate(histories, ordered, witnesses, spare):
             # User words belong only on cited data lines, never in the instruction header.
             labels = ", ".join(f"E{i + 1} ({ref['stance']})" for i, ref in zip(indices, history["sources"], strict=True))
             for i, ref in zip(indices, history["sources"], strict=True):
+                if ref["mode"] == "feedback":
+                    markers[i] += f"feedback ({ref['stance']}) · "
+                    continue
                 text = witnesses[ref["event_id"]]["text"]
                 reason = neutralize(text[slice(*ref["reason"])])
                 markers[i] += f"reason “{reason}” · "

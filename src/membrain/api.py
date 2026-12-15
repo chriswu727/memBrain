@@ -83,8 +83,19 @@ class ActivityRequest(ExperienceSource):
     semantic: bool
 
 
+class DecisionFeedback(RuntimeBody):
+    kind: Literal["confirm", "limit", "replace", "reject"]
+    quote: Annotated[str, Field(min_length=1, max_length=120)]
+    root: RuntimeRevision
+
+
+class FeedbackProposal(ExperienceSource):
+    feedback: DecisionFeedback
+    prior_source: Annotated[str, Field(min_length=64, max_length=64)] | None = None
+
+
 class MessageCueItem(RuntimeBody):
-    experience: ExperienceProposal | ExperienceConfirmation | ActivityRequest | ExperienceSource | None = None
+    experience: ExperienceProposal | FeedbackProposal | ExperienceConfirmation | ActivityRequest | ExperienceSource | None = None
     event_id: RuntimeIdentifier | None = None
     sequence: RuntimeRevision | None = None
     producer_ref: RuntimeIdentifier | None = None

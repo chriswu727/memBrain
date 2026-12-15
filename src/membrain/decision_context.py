@@ -13,6 +13,10 @@ _HEADER = (
     "Compare the remaining tradeoffs with the actual options. Never assume a standing preference."
 )
 _GUIDE = {
+    "confirmed": "The user confirmed this priority. Keep exceptions local.",
+    "conditional": "Conditional priority. Use it only in the circumstances the user specified.",
+    "revised": "Revised priority. The latest explicit feedback supersedes the earlier pattern.",
+    "withdrawn": "Rejected inference. Do not use the earlier pattern to personalize recommendations.",
     "recurring": "Possible tie-breaker only if the same need still applies.",
     "mixed": "Mixed priorities. Do not favor either side. Ask only if the answer changes the choice.",
     "exception": "One-off exception. Check whether its circumstances apply before using the pattern.",
@@ -49,6 +53,9 @@ def _example(example, workspace, boundaries):
         item = witnesses[ref["event_id"]]
         date = local_date(item["recorded_at"])
         text = neutralize(item["text"])
+        if ref["mode"] == "feedback":
+            lines.append(f"- [{date} · user feedback · {ref['stance']}] {text}")
+            continue
         reason = text[slice(*ref["reason"])]
         lines.append(f"- [{date} · {ref['stance']} · reason “{reason}”] {text}")
     return "\n".join(lines), checked[0]

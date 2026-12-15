@@ -1,0 +1,60 @@
+[
+  {
+    "reports": [
+      ["I used a nonstop flight for visiting my cousins. I wanted to avoid changing planes.", "visiting my cousins", "used", "a nonstop flight", "use", "family visit", "I wanted to avoid changing planes", "support"],
+      ["I used a direct coach for getting to the coast. I wanted to stay in one seat the whole trip.", "getting to the coast", "used", "a direct coach", "use", "coastal travel", "I wanted to stay in one seat the whole trip", "support"],
+      ["I used a train with two connections for reaching the conference. I preferred a cheaper ticket over a direct route.", "reaching the conference", "used", "a train with two connections", "use", "conference travel", "I preferred a cheaper ticket over a direct route", "counter"]
+    ],
+    "feedback": [["I still prefer a direct route even when a trip with connections costs less.", "confirm", "I still prefer a direct route even when a trip with connections costs less.", "direct travel preference"]]
+  },
+  {
+    "reports": [
+      ["我用无香洗衣液来洗床单。我希望晒干后闻不到香味。", "洗床单", "用", "无香洗衣液", "use", "床单", "我希望晒干后闻不到香味", "support"],
+      ["我用原味肥皂来清洁毛笔。我不想让笔毛沾上香气。", "清洁毛笔", "用", "原味肥皂", "use", "毛笔", "我不想让笔毛沾上香气", "support"],
+      ["我用柠檬味清洁剂来擦拭灶台。我更看重柠檬的清香。", "擦拭灶台", "用", "柠檬味清洁剂", "use", "灶台", "我更看重柠檬的清香", "counter"]
+    ],
+    "feedback": [["我选清洁产品时依然优先考虑没有香味的款式。", "confirm", "我选清洁产品时依然优先考虑没有香味的款式。", "清洁产品气味"]]
+  },
+  {
+    "reports": [
+      ["I used large print cards for announcing raffle prizes. I needed people in the back to read the numbers.", "announcing raffle prizes", "used", "large print cards", "use", "raffle", "I needed people in the back to read the numbers", "support"],
+      ["我用加粗字体来制作菜单。我想让远处的人也看得清。", "制作菜单", "用", "加粗字体", "use", "菜单", "我想让远处的人也看得清", "support"]
+    ],
+    "feedback": [["我只有在面向现场观众时才把远距离可读性放在首位。", "limit", "我只有在面向现场观众时才把远距离可读性放在首位。", "现场观众阅读"]]
+  },
+  {
+    "reports": [
+      ["我用无糖酸奶来搭配麦片。我想少吃点糖。", "搭配麦片", "用", "无糖酸奶", "use", "麦片", "我想少吃点糖", "support"],
+      ["我用新鲜草莓来装饰蛋糕。我希望少加糖。", "装饰蛋糕", "用", "新鲜草莓", "use", "蛋糕", "我希望少加糖", "support"]
+    ],
+    "feedback": [["我只在给自己准备早餐时才优先考虑低糖。", "limit", "我只在给自己准备早餐时才优先考虑低糖。", "早餐糖分"]]
+  },
+  {
+    "reports": [
+      ["I used an express courier for sending samples. I wanted the shortest transit time.", "sending samples", "used", "an express courier", "use", "sample delivery", "I wanted the shortest transit time", "support"],
+      ["I used air freight for moving exhibition pieces. I needed the fastest arrival possible.", "moving exhibition pieces", "used", "air freight", "use", "exhibition logistics", "I needed the fastest arrival possible", "support"]
+    ],
+    "feedback": [["I now prioritize a predictable delivery window over the fastest possible arrival.", "replace", "I now prioritize a predictable delivery window over the fastest possible arrival.", "delivery priorities"]]
+  },
+  {
+    "reports": [
+      ["我用纯棉布来缝制围裙。我看重天然纤维。", "缝制围裙", "用", "纯棉布", "use", "围裙", "我看重天然纤维", "support"],
+      ["我用亚麻线来编织挎包。我希望原料来自植物。", "编织挎包", "用", "亚麻线", "use", "挎包", "我希望原料来自植物", "support"]
+    ],
+    "feedback": [["我现在挑面料先看是否容易打理，天然材质已经退居其次。", "replace", "我现在挑面料先看是否容易打理，天然材质已经退居其次。", "面料选择"]]
+  },
+  {
+    "reports": [
+      ["I used a hardcover atlas for planning a road trip. I wanted a binding that would last.", "planning a road trip", "used", "a hardcover atlas", "use", "road trip", "I wanted a binding that would last", "support"],
+      ["I used a stitched notebook for keeping a garden journal. I needed a spine that could take daily wear.", "keeping a garden journal", "used", "a stitched notebook", "use", "garden journal", "I needed a spine that could take daily wear", "support"]
+    ],
+    "feedback": [["I have no general preference for durable bindings.", "reject", "I have no general preference for durable bindings.", "book binding preference"]]
+  },
+  {
+    "reports": [
+      ["我用竹制托盘来摆放茶具。我喜欢看得见自然纹路的表面。", "摆放茶具", "用", "竹制托盘", "use", "茶具", "我喜欢看得见自然纹路的表面", "support"],
+      ["I used an oak stand for displaying ceramics. I liked the visible wood grain.", "displaying ceramics", "used", "an oak stand", "use", "ceramics", "I liked the visible wood grain", "support"]
+    ],
+    "feedback": [["我并没有普遍偏爱天然纹理的习惯。", "reject", "我并没有普遍偏爱天然纹理的习惯。", "天然纹理偏好"]]
+  }
+]

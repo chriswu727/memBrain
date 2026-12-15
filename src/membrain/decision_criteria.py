@@ -2,11 +2,21 @@
 from collections import defaultdict
 
 from . import cognition
-from .experience_index import FIELDS, REVIEW_WINDOW, _original, _scope, groups_for_read
+from .experience_index import (
+    FIELDS,
+    REVIEW_WINDOW,
+    _original,
+    _scope,
+    eligible_text,
+    groups_for_read,
+)
 from .helpers import digest
+from .relationship import kept_out
 
 MAX_REPORTS = 8
 MAX_EXAMPLES = 3
+FEEDBACK_VERSION = "decision-feedback-v1"
+FEEDBACK_STATES = {"confirm": "confirmed", "limit": "conditional", "replace": "revised", "reject": "withdrawn"}
 
 
 def reason_span(text, fields, quote):
@@ -45,6 +55,9 @@ def _identity(event, fields, span):
 
 
 def _proof(event, fields):
+    if fields["mode"] == "feedback":
+        return digest([FEEDBACK_VERSION, fields["criterion_key"], _identity(event, fields, fields["reason"]),
+                       fields["stance"]])
     return digest([fields["criterion_key"], _identity(event, fields, fields["reason"]),
                    fields["stance"], fields["mode"], fields["value"], fields["action"]])
 
@@ -57,13 +70,69 @@ def is_root(event, fields):
 
 
 def reference(proposal):
-    claim = proposal.get("criterion")
+    claim = proposal.get("feedback", proposal.get("criterion"))
     return claim.get("root") if isinstance(claim, dict) else None
 
 
 def valid_stance(mode, stance):
     return ((mode in ("use", "switch") and stance in ("support", "counter"))
             or (mode == "exception" and stance == "exception"))
+
+
+def _root_key(root, event, proposal, checked, prior, submitted):
+    if type(root) is not int or not 0 < root < event["sequence"]:
+        return None
+    if root in checked:
+        original, basis = checked[root]
+    elif root in prior and root not in submitted and proposal.get("prior_source") == prior[root][2]:
+        original, basis = prior[root][:2]
+    else:
+        return None
+    # Independence is required to establish a pattern. Its original session
+    # can still supply a counterexample or a clarification.
+    if is_root(original, basis) and _scope(original) == _scope(event):
+        return basis["criterion_key"]
+
+
+def feedback_span(text, quote):
+    """An isolated fragment could omit a negation or a condition. Require the entire short statement."""
+    if (not isinstance(quote, str) or not 1 <= len(quote) <= 120
+            or quote not in (text, text.rstrip(".!。！")) or not any(ch.isalnum() for ch in quote)):
+        return None
+    return [0, len(quote)]
+
+
+def _direct_feedback(event, boundaries):
+    text = eligible_text(event)
+    if not text or kept_out(text, boundaries):
+        return None
+    segments = cognition.evidence_segments(event)
+    if len(segments) == 1 and segments[0]["act"] == "direct_statement":
+        return text
+
+
+def feedback_fields(event, claim, boundaries):
+    if (not isinstance(claim, dict) or set(claim) != {"kind", "root", "quote"}
+            or not isinstance(claim["kind"], str) or claim["kind"] not in FEEDBACK_STATES):
+        return None
+    text = _direct_feedback(event, boundaries)
+    span = feedback_span(text, claim["quote"]) if text else None
+    if span:
+        # A separate version and event-specific group keep feedback out of task histories.
+        return dict(version=FEEDBACK_VERSION, mode="feedback", stance=claim["kind"], reason=span,
+                    group=digest([FEEDBACK_VERSION, event["event_id"], event["revision"]]))
+
+
+def valid_feedback(event, fields, boundaries):
+    span = fields.get("reason")
+    if (not fields.get("criterion_key") or not isinstance(span, list) or len(span) != 2
+            or any(type(i) is not int for i in span)):
+        return False
+    text = event["observed"]["content"]["text"]
+    claim = {"kind": fields.get("stance"), "quote": text[slice(*span)], "root": None}
+    expected = feedback_fields(event, claim, boundaries)
+    return bool(expected and fields == dict(expected, criterion_key=fields["criterion_key"],
+                                             criterion_proof=_proof(event, fields)))
 
 
 def attach(checked, proposals, prior, submitted):
@@ -83,45 +152,59 @@ def attach(checked, proposals, prior, submitted):
                 continue
             key = _identity(event, fields, span)
         else:
-            root = claim["root"]
-            if type(root) is not int or root >= seq:
+            key = _root_key(claim["root"], event, proposal, checked, prior, submitted)
+            if not key:
                 continue
-            if root in checked:
-                original, basis = checked[root]
-            elif root in prior and root not in submitted and proposal.get("prior_source") == prior[root][2]:
-                original, basis = prior[root][:2]
-            else:
-                continue
-            # Independence is required to establish a pattern. A counterexample
-            # can still qualify it in the very session that supplied the root.
-            if not is_root(original, basis) or _scope(original) != _scope(event):
-                continue
-            key = basis["criterion_key"]
         fields.update(criterion_key=key, reason=span, stance=claim["stance"])
         fields["criterion_proof"] = _proof(event, fields)
 
 
+def attach_feedback(feedback, checked, proposals, prior, submitted):
+    """A clarification has no tool or task of its own and cannot anchor another decision."""
+    for seq, (event, fields) in feedback.items():
+        proposal = proposals[seq]
+        key = _root_key(reference(proposal), event, proposal, checked, prior, submitted)
+        if key:
+            fields["criterion_key"] = key
+            fields["criterion_proof"] = _proof(event, fields)
+            yield event["event_id"], fields
+
+
 def classify(sources, items):
-    """Use only displayed originals. A counterexample cannot be outvoted by more reports."""
+    """Reconstruct the latest explicit clarification, never resolve a dispute by counting votes."""
     if not 2 <= len(sources) <= MAX_REPORTS or sources[0].get("stance") != "support":
         return None
     stances, choices = set(), []
-    last = 0
+    last, feedback = 0, None
     for ref in sources:
         item = items[ref["event_id"]]
         span = ref.get("reason")
-        if (ref.get("automatic") or not valid_stance(ref["mode"], ref.get("stance"))
-                or not isinstance(span, list) or len(span) != 2 or any(type(i) is not int for i in span)
-                or reason_span(item["text"], ref, item["text"][slice(*span)]) != span
-                or ref["sequence"] <= last):
+        if (ref.get("automatic") or ref["sequence"] <= last or not isinstance(span, list)
+                or len(span) != 2 or any(type(i) is not int for i in span)):
             return None
         last = ref["sequence"]
+        quote = item["text"][slice(*span)]
+        if ref["mode"] == "feedback":
+            if (not isinstance(ref.get("stance"), str) or ref["stance"] not in FEEDBACK_STATES
+                    or feedback_span(item["text"], quote) != span or set(FIELDS).intersection(ref)):
+                return None
+            feedback = ref["stance"]
+            stances.clear()
+            continue
+        if not valid_stance(ref["mode"], ref.get("stance")) or reason_span(item["text"], ref, quote) != span:
+            return None
         stances.add(ref["stance"])
         if ref["stance"] == "support":
             choices.append((item["conversation_id"], item["text"][slice(*ref["purpose"])].casefold(),
                             item["text"][slice(*ref["value"])].casefold()))
     if not any(a != x and b != y and c != z for a, b, c in choices for x, y, z in choices):
         return None
+    if feedback:
+        # Stances always refer to the original reason. A later disagreement reopens
+        # uncertainty. Similar behavior alone cannot undo a limit or a rejection.
+        if (feedback == "confirm" and "counter" in stances) or (feedback == "replace" and "support" in stances):
+            return "mixed"
+        return FEEDBACK_STATES[feedback]
     return "mixed" if "counter" in stances else "exception" if "exception" in stances else "recurring"
 
 
@@ -134,14 +217,16 @@ def _view(key, ids, verified):
         return None
     sources, items = [], {}
     for event, fields, _ in reports:
-        if (fields.get("criterion_key") != key or _scope(event) != _scope(first)
-                or not valid_stance(fields["mode"], fields.get("stance"))
-                or not _valid_reason(event, fields, fields.get("reason"))
-                or fields.get("criterion_proof") != _proof(event, fields)):
+        if fields.get("criterion_key") != key or _scope(event) != _scope(first):
+            return None
+        roles = () if fields["mode"] == "feedback" else FIELDS
+        if roles and (not valid_stance(fields["mode"], fields.get("stance"))
+                      or not _valid_reason(event, fields, fields.get("reason"))
+                      or fields.get("criterion_proof") != _proof(event, fields)):
             return None
         items[event["event_id"]] = _original(event)
         sources.append({**{k: event[k] for k in ("event_id", "revision", "sequence")},
-                        **{k: fields[k] for k in (*FIELDS, "reason", "mode", "stance")}})
+                        **{k: fields[k] for k in (*roles, "reason", "mode", "stance")}})
     state = classify(sources, items)
     if state:
         return {"criterion_state": state, "reviewed_by_host": True, "sources": sources}
@@ -163,6 +248,46 @@ def _members(conn, params, ranked):
             "AND experience->>'criterion_key'=g.key LIMIT %s) c", (ranked, *params, MAX_REPORTS + 1)):
         members[row["key"]].add(row["event_id"])
     return members
+
+
+def include_review_evidence(service, conn, principal, brain, rows, previous):
+    """Recover whole bounded criteria even after feedback ages out of the mention window."""
+    criteria = {row["criterion"] for row in rows if row["criterion"]}
+    if not criteria:
+        return {}
+    members = _members(conn, service._params(principal, brain["id"]), sorted(criteria))
+    missing = {i for ids in members.values() if 2 <= len(ids) <= MAX_REPORTS for i in ids}
+    missing.difference_update(row["document"]["event_id"] for row in rows)
+    if missing:
+        scopes = {_scope(row["document"]) for row in rows}
+        events = service._events(conn, principal, brain, event_ids=missing, limit=len(missing))
+        rows.extend({"document": event} for event in events
+                    if event["sequence"] <= previous and _scope(event) in scopes)
+    return members
+
+
+def order_for_feedback(members, candidates, ranked, groups):
+    """Keep a criterion correctable even when its newer members fill the handout."""
+    roots = {entry[2]["criterion_key"]: entry for entry in candidates if is_root(entry[1], entry[2])}
+    # An old singleton still needs a matching term. Only a complete reviewed
+    # group can supply a dormant root without one, after stronger task matches.
+    ranked_ids = {entry[0] for entry in ranked}
+    dormant = [key for key, root in roots.items() if root[0] not in ranked_ids]
+    if dormant:
+        verified = _independent(groups)
+        for key in sorted(dormant, key=lambda k: roots[k][0], reverse=True):
+            if not 2 <= len(members[key]) <= MAX_REPORTS or not _view(key, members[key], verified):
+                del roots[key]
+            else:
+                ranked.append(roots[key])
+    seen = set()
+    for entry in ranked:
+        key = entry[2].get("criterion_key")
+        if key in roots and key not in seen:
+            yield roots[key]
+            seen.add(key)
+        if entry is not roots.get(key):
+            yield entry
 
 
 def examples(service, conn, principal, brain, workspace):
