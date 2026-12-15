@@ -420,6 +420,8 @@ def server_instructions(tools: dict = TOOL_NAMES) -> str:
         "\"walk me through things step by step\"), instead of saving a preference note: describe the change and "
         "ask, confirm only after their yes in a later message, and decline after a no. "
         f"{tools['consolidate']}: only when the session notice asks. "
+        "For a new personal recommendation with open tradeoffs and no relevant history shown, "
+        "use memory_decisions once. Skip it when current requirements decide the choice. "
         # Seventh maturity attempt: 2 of 11 doubled answers came from a reply written beside a memory_note call and
         # written again after the tool answered. Text written before a tool call is shown to the user.
         "Use memory tools before your reply, not after it. "

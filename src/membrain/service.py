@@ -1559,6 +1559,17 @@ class MemoryService:
             brain = self._brain(conn, principal, brain_id)
             return read(self, conn, principal, brain, windows, query, target)
 
+    def decision_examples(self, principal, brain_id, *, workspace=None):
+        """Reviewed tradeoffs for a new task in this project, without a search term or a new observation."""
+        from .decision_criteria import examples
+
+        if workspace is not None and (not isinstance(workspace, str) or not 1 <= len(workspace) <= 256
+                                      or "\0" in workspace):
+            raise DomainError("validation_failed", "Invalid workspace label.")
+        with reading(), self.database.transaction(principal) as conn:
+            brain = self._brain(conn, principal, brain_id)
+            return {"examples": examples(self, conn, principal, brain, workspace)}
+
     def timeline(self, principal, brain_id, *, roles=("user",), max_characters=8000, max_item_characters=1500,
                  limit=200, exclude_conversation=None, event_ids=None, conversation_id=None, before_sequence=None,
                  erasure=False, experiences=False, experience_context=False):

@@ -457,6 +457,11 @@ def create_app(settings: Settings | None = None, service=None, jobs=None, *, aft
                                       body.get('query'), conversation_id=body.get('conversation_id'),
                                       branch_id=body.get('branch_id'))
 
+    @app.get("/v1/brains/{brain_id}/decision-examples")
+    def decision_examples(brain_id: str, workspace: str | None = None,
+                          principal: Principal = Depends(authenticate)):
+        return service.decision_examples(principal, brain_id, workspace=workspace)
+
     @app.get("/v1/brains/{brain_id}/timeline")
     def timeline(brain_id: str, role: list[str] = Query(default=["user"]), max_characters: int = 8000,
                  max_item_characters: int = 1500, limit: int = 200, exclude_conversation: str | None = None,

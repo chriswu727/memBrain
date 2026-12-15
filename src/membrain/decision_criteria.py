@@ -2,10 +2,11 @@
 from collections import defaultdict
 
 from . import cognition
-from .experience_index import FIELDS, _original, _scope, groups_for_read
+from .experience_index import FIELDS, REVIEW_WINDOW, _original, _scope, groups_for_read
 from .helpers import digest
 
 MAX_REPORTS = 8
+MAX_EXAMPLES = 3
 
 
 def reason_span(text, fields, quote):
@@ -153,16 +154,60 @@ def _independent(groups):
             for e, f, value in reports if not f.get("automatic") and not f.get("review_pair")}
 
 
-def read(service, conn, principal, brain, keys, groups, rows, remaining):
-    """Require every indexed member. Fill at most one group from an explicit hit."""
-    params = service._params(principal, brain["id"])
-    ranked = list(dict.fromkeys(keys[seq] for seq in sorted(keys, reverse=True)))[:MAX_REPORTS]
+def _members(conn, params, ranked):
+    """Fetch every member of each candidate, with one extra row to detect oversized groups."""
     members = defaultdict(set)
     for row in conn.execute(
             "SELECT g.key,c.event_id FROM unnest(%s::text[]) g(key) CROSS JOIN LATERAL ("
             "SELECT event_id FROM memory_message_cues WHERE tenant_id=%s AND owner_id=%s AND brain_id=%s "
             "AND experience->>'criterion_key'=g.key LIMIT %s) c", (ranked, *params, MAX_REPORTS + 1)):
         members[row["key"]].add(row["event_id"])
+    return members
+
+
+def examples(service, conn, principal, brain, workspace):
+    """Discover complete decisions independently of keyword hits, under the same brain lock."""
+    params = service._params(principal, brain["id"])
+    # Limit the indexed scan before looking at original events. A singleton
+    # carries no shared priority, but a recent challenge can find an old root.
+    recent = conn.execute(
+        "SELECT c.key, max(e.sequence) AS latest FROM ("
+        "SELECT event_id,event_revision,experience->>'criterion_key' AS key FROM memory_message_cues "
+        "WHERE tenant_id=%s AND owner_id=%s AND brain_id=%s AND experience->>'criterion_key' IS NOT NULL "
+        "ORDER BY created_at DESC,event_id LIMIT %s) c "
+        "JOIN memory_events e ON e.tenant_id=%s AND e.owner_id=%s AND e.brain_id=%s "
+        "AND e.id=c.event_id AND e.revision=c.event_revision AND e.is_current AND NOT e.deleted "
+        "AND NOT e.suppressed AND NOT e.retired AND e.branch_id='main' "
+        "AND e.document #>> '{observed,actor_ref}'='user' "
+        "AND e.document #>> '{observed,workspace_ref}' IS NOT DISTINCT FROM %s::text "
+        "GROUP BY c.key ORDER BY latest DESC",
+        (*params, REVIEW_WINDOW, *params, workspace))
+    keys = [row["key"] for row in recent]
+    if not keys:
+        return []
+    members = _members(conn, params, keys)
+    ranked = [key for key in keys if 2 <= len(members[key]) <= MAX_REPORTS][:MAX_REPORTS]
+    if not ranked:
+        return []
+    ids = set().union(*(members[key] for key in ranked))
+    events = service._events(conn, principal, brain, event_ids=ids, limit=len(ids))
+    rows = [{"document": event} for event in events if _scope(event) == ("user", workspace, "main")]
+    groups, _ = groups_for_read(service, conn, principal, brain, rows, None, singletons=True)
+    verified = _independent(groups)
+    result = []
+    for key in ranked:
+        if view := _view(key, members[key], verified):
+            originals = [_original(verified[ref["event_id"]][0]) for ref in view["sources"]]
+            result.append({"criterion": view, "originals": originals})
+            if len(result) == MAX_EXAMPLES:
+                break
+    return result
+
+
+def read(service, conn, principal, brain, keys, groups, rows, remaining):
+    """Require every indexed member. Fill at most one group from an explicit hit."""
+    ranked = list(dict.fromkeys(keys[seq] for seq in sorted(keys, reverse=True)))[:MAX_REPORTS]
+    members = _members(conn, service._params(principal, brain["id"]), ranked)
     direct = {r["document"]["event_id"] for r in rows}
     visible = _independent(groups)
     views, context = [], None

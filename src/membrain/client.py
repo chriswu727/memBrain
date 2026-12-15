@@ -256,6 +256,12 @@ class MemoryClient:
         brain = self._scope(brain_id=brain_id)["brain_ref"]
         return self._request("GET", f"v1/brains/{quote(brain, safe='')}/dashboard")
 
+    def decision_examples(self, *, workspace: str | None = None, brain_id: str | None = None) -> JsonObject:
+        """Recent complete decision groups for one project. No label selects unlabelled reports only."""
+        brain = self._scope(brain_id=brain_id)["brain_ref"]
+        params = {} if workspace is None else {"workspace": workspace}
+        return self._request("GET", f"v1/brains/{quote(brain, safe='')}/decision-examples", params=params)
+
     def timeline(self, *, roles: Sequence[str] = ("user",), max_characters: int = 8000,
                  max_item_characters: int = 1500, limit: int = 200, exclude_conversation: str | None = None,
                  event_ids: Sequence[str] = (), conversation_id: str | None = None,
