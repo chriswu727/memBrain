@@ -160,11 +160,14 @@ def _reviewable(service, conn, principal, brain, by_sequence, keys, previous):
         yield event, proposal, boundaries
 
 
-def _recent_anchors(conn, params):
-    """Use the most recent activity on a reviewed task, independent of the age of its first report."""
+def _recent_reviewed(conn, params, *, linked):
+    """Two independent index windows. Busy tasks cannot displace every first report."""
+    predicate = ("experience->>'review_pair' IS NOT NULL" if linked else
+                 "experience IS NOT NULL AND NOT (experience ?| ARRAY['automatic','review_pair']) "
+                 "AND experience->>'mode' IN ('use','switch','stop')")
     return conn.execute(
-        "SELECT e.document FROM (SELECT event_id,event_revision FROM memory_message_cues "
-        "WHERE tenant_id=%s AND owner_id=%s AND brain_id=%s AND experience->>'review_pair' IS NOT NULL "
+        "SELECT e.document,c.cue_text FROM (SELECT event_id,event_revision,cue_text FROM memory_message_cues "
+        "WHERE tenant_id=%s AND owner_id=%s AND brain_id=%s AND " + predicate + " "
         "ORDER BY created_at DESC,event_id LIMIT %s) c "
         "JOIN memory_events e ON e.tenant_id=%s AND e.owner_id=%s AND e.brain_id=%s "
         "AND e.id=c.event_id AND e.revision=c.event_revision AND e.is_current AND NOT e.deleted "
@@ -191,12 +194,64 @@ def _anchored(reports):
             and all(f.get("anchor_proof") == _binding(root[0], e) for e, f, _ in later))
 
 
+def _terms(text):
+    words, pairs, _ = cognition._terms(text)
+    return words | pairs
+
+
+def _discovery_order(candidates, queries, rows, previous):
+    """Suggest originals for human or host comparison. Scores never establish membership."""
+    cues = {row["document"]["event_id"]: row["cue_text"] for row in rows}
+    documents, frequency = {}, defaultdict(Counter)
+    for latest, root, _, reports in candidates:
+        # A change can refer to a later tool or use an alternate description the
+        # host supplied earlier. Never present a cue or a later member as the original.
+        terms = set()
+        for event, _, _ in reports:
+            terms.update(_terms(event["observed"]["content"]["text"]))
+            terms.update(_terms(cues[event["event_id"]]))
+        documents[latest] = terms
+        frequency[_scope(root)].update(terms)
+
+    query_terms = {q["sequence"]: _terms(q["observed"]["content"]["text"])
+                   for batch in queries.values() for q in batch}
+    matches, fallback = [], []
+    by_latest = {candidate[0]: candidate for candidate in candidates}
+    for latest, root, fields, _ in candidates:
+        scope = _scope(root)
+        best = 0
+        for query in queries[scope]:
+            if query["scope"]["conversation_id"] == root["scope"]["conversation_id"]:
+                continue
+            common = documents[latest] & query_terms[query["sequence"]]
+            if common:
+                score = sum(1 / frequency[scope][term] for term in sorted(common))
+                matches.append((score, latest, query["sequence"]))
+                best = max(best, score)
+        # Do not surface a long-dormant singleton without a matching signal.
+        if best or fields.get("review_pair") or latest > previous - RECENT_EVENTS:
+            fallback.append((best, latest))
+
+    # Give a different pending message a chance before filling spare places
+    # with alternate matches for an already represented message.
+    represented, used = set(), set()
+    for _, latest, seq in sorted(matches, reverse=True):
+        if seq not in represented and latest not in used:
+            yield by_latest[latest]
+            represented.add(seq)
+            used.add(latest)
+    for _, latest in sorted(fallback, reverse=True):
+        if latest not in used:
+            yield by_latest[latest]
+
+
 def prior_reports(service, conn, principal, brain, fresh, through, *, previous=None):
     """Read-only comparison candidates for one bounded review, never additional pending messages."""
     params = service._params(principal, brain["id"])
     if not fresh:
         return {}
-    if previous is None:
+    presenting = previous is None
+    if presenting:
         cursor = conn.execute(
             "SELECT reviewed_through_sequence AS seq FROM memory_cue_progress "
             "WHERE tenant_id=%s AND owner_id=%s AND brain_id=%s", params).fetchone()
@@ -205,25 +260,15 @@ def prior_reports(service, conn, principal, brain, fresh, through, *, previous=N
         return {}
     boundaries = _boundary_view(_state(service, conn, principal, brain["id"]))
     protected = _protected(conn, params, [event["event_id"] for event in fresh])
-    conversations = defaultdict(set)
+    queries = defaultdict(list)
     for event in fresh:
         if (event["event_id"] not in protected and (text := eligible_text(event))
                 and not kept_out(text, boundaries)):
-            conversations[_scope(event)].add(event["scope"]["conversation_id"])
-    if not conversations:
+            queries[_scope(event)].append(event)
+    if not queries:
         return {}
-    rows = conn.execute(
-        "SELECT e.document FROM memory_events e JOIN memory_message_cues c "
-        "ON (c.tenant_id,c.owner_id,c.brain_id,c.event_id,c.event_revision)="
-        "(e.tenant_id,e.owner_id,e.brain_id,e.id,e.revision) "
-        "WHERE e.tenant_id=%s AND e.owner_id=%s AND e.brain_id=%s AND e.sequence>%s AND e.sequence<=%s "
-        "AND e.is_current AND NOT e.deleted AND NOT e.suppressed AND NOT e.retired AND e.document IS NOT NULL "
-        "AND c.experience IS NOT NULL AND NOT (c.experience ?| ARRAY['automatic','review_pair']) "
-        "AND c.experience->>'mode' IN ('use','switch','stop') ORDER BY e.sequence DESC LIMIT 12",
-        (*params, max(0, previous - RECENT_EVENTS), previous)).fetchall()
-    rows = [row for row in rows if conversations.get(_scope(row["document"]), set())
-            - {row["document"]["scope"]["conversation_id"]}]
-    rows.extend(row for row in _recent_anchors(conn, params) if _scope(row["document"]) in conversations)
+    rows = [row for linked in (False, True) for row in _recent_reviewed(conn, params, linked=linked)
+            if row["document"]["sequence"] <= previous and _scope(row["document"]) in queries]
     if not rows:
         return {}
     groups, _ = groups_for_read(service, conn, principal, brain, rows, None, singletons=True,
@@ -231,15 +276,18 @@ def prior_reports(service, conn, principal, brain, fresh, through, *, previous=N
     candidates = []
     for _, _, reports in groups.values():
         event, fields, _ = reports[0]
-        if fields.get("review_pair"):
-            if (reports[-1][0]["sequence"] > previous
-                    or not conversations[_scope(event)] - {event["scope"]["conversation_id"]}):
-                continue
-        elif len(reports) != 1:
+        if not fields.get("review_pair") and len(reports) != 1:
+            continue
+        if not any(q["scope"]["conversation_id"] != event["scope"]["conversation_id"]
+                   for q in queries[_scope(event)]):
             continue
         candidates.append((reports[-1][0]["sequence"], event, fields, reports))
+    # The submitted subset can change ranking. Revalidate all eligible
+    # identities on write, independent of display order or character limits.
+    if presenting:
+        candidates = _discovery_order(candidates, queries, rows, previous)
     offered = {}
-    for _, event, fields, reports in sorted(candidates, reverse=True):
+    for _, event, fields, reports in candidates:
         seq = event["sequence"]
         identity = [*params, previous, through, review_token(brain), event["event_id"], event["revision"], seq]
         if fields.get("review_pair"):
@@ -281,12 +329,53 @@ def prepare(service, conn, principal, brain, by_sequence, keys, previous, throug
     return result, updates
 
 
+def _review_series(checked, proposals):
+    """Validate a whole new series before assigning any links. No inferred or transitive membership."""
+    series, reserved, claims = {}, set(), Counter()
+    for seq, proposal in proposals.items():
+        if "same_purpose_as" in proposal:
+            claims[seq] += 1
+            if type(other := proposal["same_purpose_as"]) is int:
+                claims[other] += 1
+        if "same_task" not in proposal:
+            continue
+        reserved.add(seq)
+        claims[seq] += 1
+        members = proposal["same_task"]
+        if not isinstance(members, list) or len(members) >= REVIEW_WINDOW:
+            continue
+        for member in members:
+            if type(member) is int:
+                reserved.add(member)
+                claims[member] += 1
+        if len(members) >= 2 and all(type(member) is int and member > seq for member in members):
+            series[seq] = [seq, *sorted(members)]
+
+    for root, ids in series.items():
+        if any(seq not in checked or claims[seq] != 1 for seq in ids):
+            continue
+        original = checked[root][0]
+        pair = _binding(original, checked[ids[1]][0])
+        staged = []
+        for seq in ids:
+            event, fields = checked[seq]
+            linked = dict(fields, review_pair=pair)
+            if seq > ids[1]:
+                linked["anchor_proof"] = _binding(original, event)
+            staged.append((event, linked, None))
+        if _anchored(staged):
+            for seq, (_, linked, _) in zip(ids, staged, strict=True):
+                checked[seq][1].update(linked)
+    return reserved
+
+
 def _link_reviewed(checked, proposals, prior, submitted):
-    """Only a previously verified original may receive multiple independent matches."""
+    """Keep legacy pairs and extensions disjoint from explicit new series."""
+    reserved = _review_series(checked, proposals)
     edges = []
     for newer in checked:
         older = proposals[newer].get("same_purpose_as")
-        if type(older) is not int or older >= newer:
+        if type(older) is not int or older >= newer or newer in reserved or older in reserved:
             continue
         if older in checked or (older in prior and older not in submitted
                                 and proposals[newer].get("prior_source") == prior[older][2]):

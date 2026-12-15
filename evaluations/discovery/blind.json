@@ -1,0 +1,52 @@
+[
+  [
+    ["I use Doodle to schedule volunteers for the Alder rowing regatta. The dock needs coverage at sunrise.", "schedule volunteers for the Alder rowing regatta", "use", "Doodle", "use", "sunrise"],
+    ["I switched to SignUpGenius for assigning volunteer shifts at the Alder rowing regatta. The boathouse has its own slot.", "assigning volunteer shifts at the Alder rowing regatta", "switched to", "SignUpGenius", "switch", "boathouse"],
+    ["I stopped using SignUpGenius to staff the Alder regatta with volunteers. A marshal ended up on two shifts.", "staff the Alder regatta with volunteers", "stopped using", "SignUpGenius", "stop", "marshal"]
+  ],
+  [
+    ["我用 Notion 来登记青藤书屋的旧书捐赠。那套科幻小说缺了第三册。", "登记青藤书屋的旧书捐赠", "用", "Notion", "use", "科幻小说"],
+    ["我改用 飞书表格 来给青藤书屋收到的捐书造册。现在有一栏专门记扉页题词。", "给青藤书屋收到的捐书造册", "改用", "飞书表格", "switch", "扉页题词"],
+    ["我不再用 飞书表格 来记录青藤书屋获赠的二手书。合订本的编号全乱了。", "记录青藤书屋获赠的二手书", "不再用", "飞书表格", "stop", "合订本"]
+  ],
+  [
+    ["I use Sheets to log hive weights at Meadow Apiary. The old scale has a brass dial.", "log hive weights at Meadow Apiary", "use", "Sheets", "use", "brass"],
+    ["我改用 Airtable 来记录 Meadow Apiary 每箱蜜蜂的称重结果。砝码还放在仓库里。", "记录 Meadow Apiary 每箱蜜蜂的称重结果", "改用", "Airtable", "switch", "砝码"],
+    ["I stopped using Airtable to record how much each Meadow Apiary hive weighs. The chart rounded to whole kilograms.", "record how much each Meadow Apiary hive weighs", "stopped using", "Airtable", "stop", "kilograms"]
+  ],
+  [
+    ["我用 手机日历 来安排全家的牙科复诊时间。前台给了我一张小卡片。", "安排全家的牙科复诊时间", "用", "手机日历", "use", "卡片"],
+    ["I switched to Fantastical to schedule dental follow-ups for my family. The twins need adjacent appointments.", "schedule dental follow-ups for my family", "switched to", "Fantastical", "switch", "twins"],
+    ["I stopped using Fantastical for booking the family dentist checkups. Two reminders arrived during breakfast.", "booking the family dentist checkups", "stopped using", "Fantastical", "stop", "breakfast"]
+  ],
+  [
+    ["I use Inkscape to draw the layout of my Sunday crossword. The corner squares are shaded.", "draw the layout of my Sunday crossword", "use", "Inkscape", "use", "shaded"],
+    ["For designing my Sunday crossword grid, I switched to CrossFire. It supports rotational symmetry.", "designing my Sunday crossword grid", "switched to", "CrossFire", "switch", "rotational"],
+    ["I stopped using CrossFire for laying out my Sunday crossword puzzle. A printout clipped the bottom row.", "laying out my Sunday crossword puzzle", "stopped using", "CrossFire", "stop", "printout"]
+  ],
+  [
+    ["I use Doodle to schedule volunteers for the Birch rowing regatta. The rescue launch needs a spare skipper.", "schedule volunteers for the Birch rowing regatta", "use", "Doodle", "use", "skipper"],
+    ["I switched to SignUpGenius for organizing the volunteer rota at the Birch regatta. We added a shift at the pontoon.", "organizing the volunteer rota at the Birch regatta", "switched to", "SignUpGenius", "switch", "pontoon"],
+    ["I stopped using SignUpGenius to assign volunteer shifts for the Birch rowing regatta. The exports dropped the announcer.", "assign volunteer shifts for the Birch rowing regatta", "stopped using", "SignUpGenius", "stop", "announcer"]
+  ],
+  [
+    ["我用 JProfiler 来分析 Northwind 结账服务的 CPU 热点。最耗时的是税款计算。", "分析 Northwind 结账服务的 CPU 热点", "用", "JProfiler", "use", "税款"],
+    ["I switched to VisualVM to profile CPU usage in the Northwind checkout service. A currency conversion loop stands out.", "profile CPU usage in the Northwind checkout service", "switched to", "VisualVM", "switch", "currency"],
+    ["我不再用 VisualVM 来排查 Northwind 结账服务占用 CPU 的代码。采样时漏掉了优惠券校验。", "排查 Northwind 结账服务占用 CPU 的代码", "不再用", "VisualVM", "stop", "优惠券"]
+  ],
+  [
+    ["I use Sheets to log hive temperatures at Meadow Apiary. The first sensor sits by the brood frame.", "log hive temperatures at Meadow Apiary", "use", "Sheets", "use", "brood"],
+    ["I switched to Grafana to track the temperature inside each Meadow Apiary hive. The graph shows a dip at midnight.", "track the temperature inside each Meadow Apiary hive", "switched to", "Grafana", "switch", "midnight"],
+    ["I stopped using Grafana for monitoring heat levels in the Meadow Apiary hives. A faulty probe flattened the whole curve.", "monitoring heat levels in the Meadow Apiary hives", "stopped using", "Grafana", "stop", "probe"]
+  ],
+  [
+    ["我用 水彩笔 来标记汉江沿岸的候鸟观测点。江滩上有几只白鹭。", "标记汉江沿岸的候鸟观测点", "用", "水彩笔", "use", "白鹭"],
+    ["我改用 QGIS 来绘制汉江候鸟观察点的分布图。图例里加了芦苇荡。", "绘制汉江候鸟观察点的分布图", "改用", "QGIS", "switch", "芦苇荡"],
+    ["我不再用 QGIS 来在地图上标注汉江边观察候鸟的位置。桥墩旁边的点位偏了。", "在地图上标注汉江边观察候鸟的位置", "不再用", "QGIS", "stop", "桥墩"]
+  ],
+  [
+    ["I use Strava to measure the distance of my bike commute. The route goes past a windmill.", "measure the distance of my bike commute", "use", "Strava", "use", "windmill"],
+    ["我改用 码表 来统计骑车上班的里程。新装的磁铁离辐条很近。", "统计骑车上班的里程", "改用", "码表", "switch", "磁铁"],
+    ["我不再用 码表 来测量自行车通勤距离。车轮周长设错了。", "测量自行车通勤距离", "不再用", "码表", "stop", "周长"]
+  ]
+]

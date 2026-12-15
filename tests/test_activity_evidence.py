@@ -23,6 +23,35 @@ def test_host_exposes_only_the_original_and_keeps_only_its_token_between_calls()
         assert item["experience"]["prior_source"] == "f" * 64
 
 
+@pytest.mark.parametrize("extra", [[], [11], [True], [0]])
+def test_host_series_ids_must_come_from_the_same_handout(extra):
+    client, state = Handout(), {}
+    client.offer["supports_series"] = True
+    rows = client.offer["items"]
+    rows.insert(1, {**rows[0], "sequence": 8})
+    for i, row in enumerate(rows):
+        row["conversation_id"] = f"private-{i // 2}"
+    offer = host.consolidate(client, handed_out=state)
+    assert "same_task" in offer["instructions"]
+    assert "private-" not in str((offer, state))
+    assert [m["session"] for m in offer["messages"]] == [1, 1, 2]
+    entries = [dict(id=k, cues=["art supplies"], experience=USE.copy()) for k in (7, 8, 9)]
+    entries[0]["experience"]["same_task"] = [8, 9, *extra]
+    host.consolidate(client, entries, handed_out=state)
+    assert client.written[0]["experience"]["same_task"] == ([7, 8, 9] if extra else [8, 9])
+
+
+def test_an_older_service_never_receives_the_new_series_field():
+    client, state = Handout(), {}
+    client.offer["items"].insert(1, {**client.offer["items"][0], "sequence": 8})
+    offer = host.consolidate(client, handed_out=state)
+    assert "same_task" not in offer["instructions"]
+    entries = [dict(id=k, cues=["art supplies"], experience=USE.copy()) for k in (7, 8, 9)]
+    entries[0]["experience"]["same_task"] = [8, 9]
+    host.consolidate(client, entries, handed_out=state)
+    assert "same_task" not in client.written[0]["experience"]
+
+
 @pytest.mark.parametrize("stateful", [True, False])
 def test_only_a_current_stateful_handout_can_forward_a_link(stateful):
     client, state = Handout(), {} if stateful else None

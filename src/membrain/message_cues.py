@@ -271,6 +271,7 @@ def pending(service, principal, brain_id, *, limit=20, max_characters=6000, item
         review = {}
         if whole_conversations and items:
             review["experience_review"] = review_token(brain)
+            review["supports_series"] = True
             for item, row in zip(items, rows):
                 if item["text"] == row["text"] and item["event_id"] not in overruled:
                     item["experience_source"] = source_key(params, item["event_id"], item["sequence"])

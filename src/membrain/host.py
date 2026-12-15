@@ -161,22 +161,25 @@ EXPERIENCE_INSTRUCTIONS = (
     'statement, each at most 60 characters. Preserve distinguishing qualifiers. Modes are use, switch '
     '(explicit change, quote the new choice), stop and exception (explicit one-off). '
     'Use "experience":"confirm" only if all candidate fields agree and no link is needed. Cues alone permit '
-    'literal extraction. For the same exact task worded differently in two new conversations, annotate both '
-    'fully and set "same_purpose_as" in the later object to the earlier id. Use each new id only once. '
-    'Skip a link if the person, target, direction or goal differs or is unclear.')
+    'literal extraction. Compare each report directly to the first, across languages. For the same task '
+    'worded differently across new conversations (session numbers are local to this batch), annotate each '
+    'fully. For two, set "same_purpose_as" on the later experience to the first id. '
+    'Never chain or overlap groups. Skip links if person, target, direction or goal differs or is unclear.')
 
 
 def _offer_experiences(result, offered, batch):
     """Only complete messages. Keep fingerprints, never source text or draft quotes, between calls."""
     from .choices import report
 
-    sources, confirmations = {}, {}
+    sources, confirmations, sessions = {}, {}, {}
     for message, original in zip(result["messages"], offered["messages"], strict=True):
         source = original.get("experience_source")
         if not isinstance(source, str) or len(source) != 64 or original.get("experience_eligible") is False:
             continue
         seq = message["id"]
         sources[seq] = source
+        if conversation := original.get("conversation_id"):
+            message["session"] = sessions.setdefault(conversation, len(sessions) + 1)
         message["activity"] = "literal" if report(message["text"]) else "review"
         if isinstance(candidate := original.get("experience_candidate"), dict):
             message["candidate"] = candidate
@@ -184,6 +187,12 @@ def _offer_experiences(result, offered, batch):
     if sources:
         batch.update(sources=sources, confirmations=confirmations)
         result["instructions"] += EXPERIENCE_INSTRUCTIONS
+        if offered.get("supports_series") is True and len(sources) >= 3:
+            batch["supports_series"] = True
+            result["instructions"] += (
+                ' For three or more new reports set "same_task" only on the first experience to a list of '
+                'all later message ids. Start with two non-exceptions in different words. Include later '
+                'one-offs and conflicting choices. Do not add pair links to these reports.')
         for kind in ("earlier", "anchors"):
             if earlier := offered.get(kind):
                 batch.setdefault("prior", {}).update({row["sequence"]: row["prior_source"] for row in earlier})
@@ -215,6 +224,14 @@ def _experience_proposal(entry, item, batch):
     fields = {key: proposal.get(key) for key in ("purpose", "action", "value", "mode")}
     if (all(isinstance(value, str) and value.strip() and len(value) <= 60 for value in fields.values())
             and fields["mode"] in ("use", "switch", "stop", "exception")):
+        if batch.get("supports_series") and "same_task" in proposal:
+            # Preserve competing claims if part of the list is invalid. Including
+            # the root itself makes the whole request ineligible for linking.
+            members = proposal["same_task"]
+            valid = [k for k in members if type(k) is int and k in batch["sources"]] if isinstance(members, list) else []
+            if not isinstance(members, list) or len(valid) != len(members) or len(valid) >= CONSOLIDATION_MESSAGES:
+                valid = sorted({entry["id"], *valid})
+            fields["same_task"] = valid
         other = proposal.get("same_purpose_as")
         if type(other) is int and other < entry["id"]:
             if other in batch.get("sources", {}):

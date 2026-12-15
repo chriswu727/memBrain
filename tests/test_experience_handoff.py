@@ -113,3 +113,34 @@ def test_two_mcp_sessions_with_disjoint_cues_and_only_one_search_hit(tmp_path, a
     finally:
         with suppress(desktop.DesktopError):
             desktop.stop(directory)
+
+
+@pytest.mark.skipif(not embedded_database.available(), reason="embedded PostgreSQL required")
+def test_normal_review_can_reconstruct_an_entire_return_over_http(tmp_path, monkeypatch):
+    from test_review_series import REPORTS
+
+    monkeypatch.setenv("MEMBRAIN_SEMANTIC", "0")
+    directory = tmp_path / "brain"
+    try:
+        host.start(directory)
+        with host.ready_client(directory) as client:
+            for n, (text, _) in enumerate(REPORTS):
+                _turn(directory, f"conversation-{n}", text, "OK.", str(n))
+            assert "memory_consolidate" in plugin.session_start({"session_id": "next"}, directory)
+            server = create_server(client, directory=directory)
+            offer = _call(server, "memory_consolidate", {})
+            assert "same_task" in offer["instructions"]
+            assert [m["session"] for m in offer["messages"]] == list(range(1, len(REPORTS) + 1))
+            entries = [dict(id=m["id"], cues=["grocery supplies"], experience=dict(proposal))
+                       for m, (_, proposal) in zip(offer["messages"], REPORTS, strict=True)]
+            entries[0]["experience"]["same_task"] = [item["id"] for item in entries[1:]]
+            saved = _call(server, "memory_consolidate", {"cues": entries})
+            assert saved["experiences_indexed"] == len(entries) and saved["remaining"] == 0
+            ids = [row["event_id"] for row in client.timeline()["items"]]
+            change, = client.timeline(event_ids=ids, experiences=True)["experience_comparisons"]
+            assert change["resumed"] and len(change["sources"]) == len(REPORTS)
+            opening = plugin.session_start({"session_id": "fresh"}, directory)
+            assert "return to an earlier choice" in opening and "Current choice unconfirmed" in opening
+    finally:
+        with suppress(desktop.DesktopError):
+            desktop.stop(directory)
