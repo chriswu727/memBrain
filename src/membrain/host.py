@@ -193,10 +193,20 @@ def _offer_experiences(result, offered, batch):
                 ' For three or more new reports set "same_task" only on the first experience to a list of '
                 'all later message ids. Start with two non-exceptions in different words. Include later '
                 'one-offs and conflicting choices. Do not add pair links to these reports.')
+        if offered.get("supports_criteria") is True:
+            batch["criterion_roots"] = {row["sequence"] for row in offered.get("earlier", []) if row.get("reason")}
+            result["instructions"] += (
+                ' For an independent choice with an explicit reason add experience.criterion = '
+                '{"quote":"exact reason","stance":"support"} (separate span, up to 60 characters). '
+                'Across different tasks compare reasons directly. For the same tradeoff add "root" inside '
+                'criterion with the first supporting message id (new or earlier marked criterion_root). '
+                'Use stance "counter" for contrary priorities or "exception" for explicit one-offs. '
+                'Skip guesses, sensitive traits and same-task links.')
         for kind in ("earlier", "anchors"):
             if earlier := offered.get(kind):
                 batch.setdefault("prior", {}).update({row["sequence"]: row["prior_source"] for row in earlier})
-                result[kind] = [{"id": row["sequence"], "date": local_date(row["recorded_at"]), "text": row["text"]}
+                result[kind] = [{"id": row["sequence"], "date": local_date(row["recorded_at"]), "text": row["text"],
+                                 **({"criterion_root": True} if row["sequence"] in batch.get("criterion_roots", ()) else {})}
                                 for row in earlier]
         if batch.get("prior"):
             result["instructions"] += (
@@ -238,6 +248,19 @@ def _experience_proposal(entry, item, batch):
                 fields["same_purpose_as"] = other
             elif other in batch.get("prior", {}):
                 fields.update(same_purpose_as=other, prior_source=batch["prior"][other])
+        claim = proposal.get("criterion")
+        if ("criterion_roots" in batch and isinstance(claim, dict) and "same_purpose_as" not in proposal
+                and "same_task" not in proposal and isinstance(claim.get("quote"), str)
+                and 1 <= len(claim["quote"]) <= 60 and claim.get("stance") in ("support", "counter", "exception")):
+            criterion = {"quote": claim["quote"], "stance": claim["stance"]}
+            root = claim.get("root")
+            if "root" not in claim:
+                fields["criterion"] = criterion
+            elif type(root) is int and 0 < root < entry["id"]:
+                if root in batch["sources"]:
+                    fields["criterion"] = dict(criterion, root=root)
+                elif root in batch["criterion_roots"]:
+                    fields.update(criterion=dict(criterion, root=root), prior_source=batch["prior"][root])
         item["experience"] = {**fields, **batch["experience_review"]}
 
 
@@ -2675,7 +2698,7 @@ def recall_context(client, query: str, *, current_conversation: str | None = Non
 
         histories = reviewed_changes(found)
     elif interpret and found.get("complete") is True:
-        for key in ("experience_comparisons", "experience_histories"):
+        for key in ("decision_criteria", "experience_comparisons", "experience_histories"):
             if isinstance(found.get(key), list):
                 histories.extend(found[key])
     partner = found.get("experience_context") if expand and found.get("complete") is True else None

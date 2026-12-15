@@ -1639,7 +1639,7 @@ class MemoryService:
                              and {"assistant", "user"}.issubset(roles))
                 statement_matches, histories = statement_sources(
                     self, conn, principal, brain, rows[:limit], lineage, full_page=full_page)
-            reports = None
+            reports, criteria = None, []
             # A short, complete session handoff can reuse the same snapshot as the original lines.
             handoff = (exclude_conversation is not None and roles == ("user",) and before_sequence is None
                        and conversation_id is None and len(rows) <= 100)
@@ -1649,11 +1649,19 @@ class MemoryService:
                 expand = bool(experience_context and event_ids and "user" in roles and len(rows) < limit
                               and exclude_conversation is None and before_sequence is None and conversation_id is None)
                 incomplete = [] if expand else None
+                keys = {}
                 reports = experience_index.groups_for_read(self, conn, principal, brain, rows, overruled,
-                                                           incomplete=incomplete)
+                                                           incomplete=incomplete, criteria=keys)
                 if expand:
                     partner = experience_index.history_for_read(
                         self, conn, principal, brain, incomplete, rows, limit - len(rows))
+                if keys:
+                    from . import decision_criteria
+
+                    criteria, context = decision_criteria.read(
+                        self, conn, principal, brain, keys, reports[0], rows,
+                        limit - len(rows) if expand and not partner else 0)
+                    partner = partner or context
             if erasure:
                 from .erasure import erased_with
 
@@ -1703,6 +1711,8 @@ class MemoryService:
                   "next_before_sequence": items[-1]["sequence"] if items and not complete else None}
         if reports and complete:
             result.update(experience_index.describe(reports, self.embedding_provider))
+            if criteria:
+                result["decision_criteria"] = criteria
             if partner:
                 originals = partner["originals"] if "originals" in partner else [partner["original"]]
                 sizes = [len(item["text"]) for item in originals]

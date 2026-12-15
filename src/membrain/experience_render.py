@@ -44,11 +44,23 @@ def _matches(ref, item):
     return first[1] <= middle[0] and middle[1] <= last[0]
 
 
+_CRITERIA = {
+    "recurring": "a possible shared decision criterion across tasks. Consider it only where relevant",
+    "mixed": "mixed priorities across tasks. Check the counterexample before assuming a preference",
+    "exception": "a possible shared decision criterion with an explicit exception. Keep the exception local",
+}
+
+
 def _group(history, witnesses):
-    if not isinstance(history, dict) or ("state" in history) == ("possible_state" in history):
+    if not isinstance(history, dict) or len(history.keys() & {"state", "possible_state", "criterion_state"}) != 1:
         return None
-    state = history.get("state", history.get("possible_state"))
-    hint = _HINTS.get(state) if isinstance(state, str) else None
+    if "criterion_state" in history:
+        if history.get("reviewed_by_host") is not True:
+            return None
+        state, hints = history["criterion_state"], _CRITERIA
+    else:
+        state, hints = history.get("state", history.get("possible_state")), _HINTS
+    hint = hints.get(state) if isinstance(state, str) else None
     refs = history.get("sources")
     if not hint or not isinstance(refs, list) or not 2 <= len(refs) <= len(witnesses):
         return None
@@ -68,10 +80,17 @@ def _group(history, witnesses):
         return None
     if "state" in history and (type(count) is not int or not 1 <= count <= len(conversations)):
         return None
+    if "criterion_state" in history:
+        from .decision_criteria import classify
+
+        if classify(refs, witnesses) != state:
+            return None
     return ids, hint
 
 
 def _transition(group):
+    if "criterion_state" in group:
+        return group.get("reviewed_by_host") is True
     if group.get("state", group.get("possible_state")) in ("changed", "stopped"):
         return True
     # A later report can resolve a switch or leave a stop uncertain. A
@@ -86,7 +105,7 @@ def reviewed_changes(page):
     if page.get("complete") is not True:
         return []
     changes = []
-    for key in ("experience_histories", "experience_comparisons"):
+    for key in ("experience_histories", "experience_comparisons", "decision_criteria"):
         groups = page.get(key)
         if not isinstance(groups, list):
             continue
@@ -104,11 +123,17 @@ def supplement(context, witnesses, unavailable, allowed):
     """Every extra original must be cited together with a direct, complete search hit."""
     from .experience_index import MAX_ANCHORED_REPORTS, MAX_HISTORY_REPORTS
 
-    if ("comparison" in context) == ("history" in context):
+    if len(context.keys() & {"comparison", "history", "criterion"}) != 1:
         return None
     originals = context.get("originals")
     minimum, maximum = 2, MAX_HISTORY_REPORTS
-    if "comparison" in context:
+    if "criterion" in context:
+        from .decision_criteria import MAX_REPORTS
+
+        change, maximum = context["criterion"], MAX_REPORTS
+        if not isinstance(change, dict) or "criterion_state" not in change or "original" in context:
+            return None
+    elif "comparison" in context:
         change = context["comparison"]
         if not isinstance(change, dict) or change.get("reviewed_by_host") is not True or "possible_state" not in change:
             return None
@@ -254,7 +279,16 @@ def annotate(histories, ordered, witnesses, spare):
                            for i, ref in zip(indices, history["sources"], strict=True))
         markers = {i: f"E{i + 1} · " for i in indices}
         condition = "If the purposes match, " if "possible_state" in history else ""
-        if "choice_evidence" in history:
+        if "criterion_state" in history:
+            from .privacy import neutralize
+
+            # User words belong only on cited data lines, never in the instruction header.
+            labels = ", ".join(f"E{i + 1} ({ref['stance']})" for i, ref in zip(indices, history["sources"], strict=True))
+            for i, ref in zip(indices, history["sources"], strict=True):
+                text = witnesses[ref["event_id"]]["text"]
+                reason = neutralize(text[slice(*ref["reason"])])
+                markers[i] += f"reason “{reason}” · "
+        elif "choice_evidence" in history:
             hint = _choice_hint(history, witnesses, positions)
             if not hint:
                 continue

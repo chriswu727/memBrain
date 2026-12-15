@@ -1,0 +1,42 @@
+[
+  [
+    ["I used Kdenlive for cutting trailers. I needed to edit without internet access.", "cutting trailers", "used", "Kdenlive", "use", "trailers", "I needed to edit without internet access", "support"],
+    ["I used Anki for studying botany. I wanted the cards available offline.", "studying botany", "used", "Anki", "use", "botany", "I wanted the cards available offline", "support"],
+    ["I used OsmAnd for planning hikes. I needed maps that work without a signal.", "planning hikes", "used", "OsmAnd", "use", "hikes", "I needed maps that work without a signal", "support"]
+  ],
+  [
+    ["我用手摇磨豆机来研磨咖啡豆。清晨得尽量安静。", "研磨咖啡豆", "用", "手摇磨豆机", "use", "研磨咖啡", "清晨得尽量安静", "support"],
+    ["我用静音键盘来整理会议记录。我不想让按键声打扰旁人。", "整理会议记录", "用", "静音键盘", "use", "会议记录", "我不想让按键声打扰旁人", "support"],
+    ["我用软毛扫帚来清扫客厅地板。我在意的是打扫时声音小。", "清扫客厅地板", "用", "软毛扫帚", "use", "客厅地板", "我在意的是打扫时声音小", "support"]
+  ],
+  [
+    ["I used Scribus for laying out brochures. I needed to avoid subscription fees.", "laying out brochures", "used", "Scribus", "use", "brochures", "I needed to avoid subscription fees", "support"],
+    ["I used Audacity for trimming interviews. I wanted software without monthly payments.", "trimming interviews", "used", "Audacity", "use", "interviews", "I wanted software without monthly payments", "support"],
+    ["I used Photoshop for retouching portraits. I now value shared presets over avoiding subscriptions.", "retouching portraits", "used", "Photoshop", "use", "portraits", "I now value shared presets over avoiding subscriptions", "counter"]
+  ],
+  [
+    ["I used titanium pegs for pitching tents. I needed to keep my pack light.", "pitching tents", "used", "titanium pegs", "use", "tents", "I needed to keep my pack light", "support"],
+    ["I used carbon poles for trekking. I wanted less weight on the trail.", "trekking", "used", "carbon poles", "use", "trekking", "I wanted less weight on the trail", "support"],
+    ["I used cast iron for baking cornbread. I now prioritize heat retention over low weight.", "baking cornbread", "used", "cast iron", "use", "cornbread", "I now prioritize heat retention over low weight", "counter"]
+  ],
+  [
+    ["I used FreeCAD for drafting floorplans. I needed precise measurements.", "drafting floorplans", "used", "FreeCAD", "use", "floorplans", "I needed precise measurements", "support"],
+    ["I used calipers for sizing dowels. I wanted accuracy down to a tenth of a millimeter.", "sizing dowels", "used", "calipers", "use", "dowels", "I wanted accuracy down to a tenth of a millimeter", "support"],
+    ["Just this once I used string for measuring garlands. Speed mattered more than precision on this occasion.", "measuring garlands", "used", "string", "exception", "garlands", "Speed mattered more than precision on this occasion", "exception"]
+  ],
+  [
+    ["我用硅胶垫来烘烤杏仁饼。我想让清洗更省事。", "烘烤杏仁饼", "用", "硅胶垫", "use", "烘烤杏仁饼", "我想让清洗更省事", "support"],
+    ["I used waxed paper for wrapping caramel. I wanted an easy cleanup.", "wrapping caramel", "used", "waxed paper", "use", "caramel", "I wanted an easy cleanup", "support"],
+    ["Just this once I used a grater for shredding carrots. Texture took priority over easy washing this time.", "shredding carrots", "used", "a grater", "exception", "carrots", "Texture took priority over easy washing this time", "exception"]
+  ],
+  [
+    ["我用再生纸来印制活动海报。我希望减少新纸浆的消耗。", "印制活动海报", "用", "再生纸", "use", "活动海报", "我希望减少新纸浆的消耗", "support"],
+    ["我用旧布料来缝制靠垫套。我想节省新材料。", "缝制靠垫套", "用", "旧布料", "use", "缝制靠垫套", "我想节省新材料", "support"],
+    ["我用蓝色墨水来填写展品标签。蓝字和底色反差更明显。", "填写展品标签", "用", "蓝色墨水", "use", "展品标签", "蓝字和底色反差更明显", "unrelated"]
+  ],
+  [
+    ["I used Graphviz for diagramming dependencies. I wanted a plain text file for version control.", "diagramming dependencies", "used", "Graphviz", "use", "dependencies", "I wanted a plain text file for version control", "support"],
+    ["我用Typst来排版实验报告。我需要能在版本库里逐行对比改动的纯文本。", "排版实验报告", "用", "Typst", "use", "实验报告", "我需要能在版本库里逐行对比改动的纯文本", "support"],
+    ["I used VLC for screening documentaries. I needed reliable subtitle playback.", "screening documentaries", "used", "VLC", "use", "documentaries", "I needed reliable subtitle playback", "unrelated"]
+  ]
+]

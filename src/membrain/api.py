@@ -50,7 +50,14 @@ class SourceMessagesRead(RuntimeBody):
     messages: Annotated[list[NoteSource], Field(min_length=1, max_length=64)]
 
 
+class CriterionProposal(RuntimeBody):
+    quote: Annotated[str, Field(min_length=1, max_length=60)]
+    stance: Literal["support", "counter", "exception"]
+    root: RuntimeRevision | None = None
+
+
 class ExperienceProposal(RuntimeBody):
+    criterion: CriterionProposal | None = None
     same_purpose_as: RuntimeRevision | None = None
     same_task: Annotated[list[RuntimeRevision], Field(max_length=63)] | None = None
     prior_source: Annotated[str, Field(min_length=64, max_length=64)] | None = None
