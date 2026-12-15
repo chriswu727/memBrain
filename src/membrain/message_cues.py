@@ -89,7 +89,7 @@ def write(service, principal, brain_id, items, *, model_version=None, reviewed_t
         raise DomainError("validation_failed", "A model version must contain 1 to 200 characters.")
     by_event, by_source, by_sequence = {}, {}, {}
     requested = any(isinstance(item, dict) and "experience" in item for item in items)
-    proposals = {}
+    proposals, feedback_sequences = {}, set()
     for item in items:
         if not isinstance(item, dict):
             raise DomainError("validation_failed", "Each item names one message and its cues.")
@@ -99,6 +99,8 @@ def write(service, principal, brain_id, items, *, model_version=None, reviewed_t
             by_event[event_id] = text
         elif type(item.get("sequence")) is int and 0 < item["sequence"] < 2**63:
             seq = item["sequence"]
+            if isinstance(item.get("experience"), dict) and "feedback" in item["experience"]:
+                feedback_sequences.add(seq)
             if seq in by_sequence:
                 proposals.pop(seq, None)  # An ambiguous identity is never evidence.
             elif (reviewed is not None and seq <= reviewed and text and not producer and not key
@@ -110,6 +112,7 @@ def write(service, principal, brain_id, items, *, model_version=None, reviewed_t
         else:
             raise DomainError("validation_failed",
                               "Name a message by event_id, by sequence, or by producer_ref and source_event_key.")
+    feedback_events, linked = {}, []
     params = service._params(principal, brain_id)
     current = ("AND is_current AND NOT deleted AND NOT suppressed AND NOT retired AND document IS NOT NULL "
                "AND document->'observed'->>'event_kind'='message' ")
@@ -135,6 +138,8 @@ def write(service, principal, brain_id, items, *, model_version=None, reviewed_t
                     "SELECT id,revision,sequence FROM memory_events WHERE tenant_id=%s AND owner_id=%s AND brain_id=%s "
                     "AND sequence=ANY(%s::bigint[]) " + current, (*params, sorted(by_sequence), *cutoff)):
                 found[row["id"]] = (row["revision"], by_sequence[row["sequence"]])
+                if row["sequence"] in feedback_sequences:
+                    feedback_events[row["id"]] = row["sequence"]
         if by_source:
             for row in conn.execute(
                     "SELECT id,revision,producer_ref,source_key FROM memory_events WHERE tenant_id=%s AND owner_id=%s "
@@ -206,7 +211,10 @@ def write(service, principal, brain_id, items, *, model_version=None, reviewed_t
             written += affected
             if experience:
                 indexed += affected
+                if affected and experience["mode"] == "feedback":
+                    linked.append(feedback_events[event])
     return {**({"experiences_indexed": indexed} if requested else {}),
+            **({"linked_feedback": sorted(linked)} if feedback_sequences else {}),
             "written": written, "skipped": len(by_event) + len(by_source) + len(by_sequence) - written,
             "embedded": written if embedded else 0, **({} if reviewed is None else {"reviewed_through_sequence": reviewed})}
 
@@ -276,6 +284,7 @@ def pending(service, principal, brain_id, *, limit=20, max_characters=6000, item
             review["experience_review"] = review_token(brain)
             review["supports_series"] = True
             review["supports_criteria"] = True
+            review["supports_decision_feedback"] = True
             for item, row in zip(items, rows):
                 if item["text"] == row["text"] and item["event_id"] not in overruled:
                     item["experience_source"] = source_key(params, item["event_id"], item["sequence"])
@@ -382,7 +391,8 @@ def _withdraw_criteria(conn, params, removed):
     if keys:
         conn.execute(
             "UPDATE memory_message_cues "
-            "SET experience=experience-ARRAY['criterion_key','criterion_proof','reason','stance'] "
+            "SET experience=CASE WHEN experience->>'mode'='feedback' THEN NULL ELSE "
+            "experience-ARRAY['criterion_key','criterion_proof','reason','stance'] END "
             "WHERE tenant_id=%s AND owner_id=%s AND brain_id=%s AND experience->>'criterion_key'=ANY(%s::text[])",
             (*params, sorted(keys)))
 

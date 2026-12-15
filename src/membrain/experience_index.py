@@ -150,12 +150,13 @@ def _reviewable(service, conn, principal, brain, by_sequence, keys, previous):
             continue
         if "source" in proposal:
             source = source_key(params, event["event_id"], event["sequence"])
-            allowed = {"source", "confirmation", "semantic", *review_token(brain)}
+            allowed = ({"source", "feedback", "prior_source", *review_token(brain)} if "feedback" in proposal
+                       else {"source", "confirmation", "semantic", *review_token(brain)})
             if proposal["source"] != source or set(proposal) - allowed:
                 continue
             if "semantic" in proposal and ("confirmation" in proposal or type(proposal["semantic"]) is not bool):
                 continue
-        elif "semantic" in proposal or "confirmation" in proposal:
+        elif "semantic" in proposal or "confirmation" in proposal or "feedback" in proposal:
             continue
         yield event, proposal, boundaries
 
@@ -166,7 +167,8 @@ def _recent_reviewed(conn, params, *, linked):
                  "experience IS NOT NULL AND NOT (experience ?| ARRAY['automatic','review_pair']) "
                  "AND experience->>'mode' IN ('use','switch','stop')")
     return conn.execute(
-        "SELECT e.document,c.cue_text FROM (SELECT event_id,event_revision,cue_text FROM memory_message_cues "
+        "SELECT e.document,c.cue_text,c.criterion FROM (SELECT event_id,event_revision,cue_text,"
+        "experience->>'criterion_key' AS criterion FROM memory_message_cues "
         "WHERE tenant_id=%s AND owner_id=%s AND brain_id=%s AND " + predicate + " "
         "ORDER BY created_at DESC,event_id LIMIT %s) c "
         "JOIN memory_events e ON e.tenant_id=%s AND e.owner_id=%s AND e.brain_id=%s "
@@ -201,7 +203,7 @@ def _terms(text):
 
 def _discovery_order(candidates, queries, rows, previous):
     """Suggest originals for human or host comparison. Scores never establish membership."""
-    cues = {row["document"]["event_id"]: row["cue_text"] for row in rows}
+    cues = {row["document"]["event_id"]: row["cue_text"] for row in rows if "cue_text" in row}
     documents, choices, frequency = {}, {}, defaultdict(Counter)
     for latest, root, _, reports in candidates:
         # A change can refer to a later tool or use an alternate description the
@@ -283,6 +285,18 @@ def prior_reports(service, conn, principal, brain, fresh, through, *, previous=N
             if row["document"]["sequence"] <= previous and _scope(row["document"]) in queries]
     if not rows:
         return {}
+    # An earlier clarification can mention its original task. Recheck feedback
+    # inside the mention window so it cannot veto a later correction of itself.
+    criteria = {row["criterion"] for row in rows if row["criterion"]}
+    if criteria:
+        rows.extend(conn.execute(
+            "SELECT e.document FROM memory_events e JOIN memory_message_cues c "
+            "ON c.tenant_id=e.tenant_id AND c.owner_id=e.owner_id AND c.brain_id=e.brain_id "
+            "AND c.event_id=e.id AND c.event_revision=e.revision "
+            "WHERE e.tenant_id=%s AND e.owner_id=%s AND e.brain_id=%s AND e.sequence>%s AND e.sequence<=%s "
+            "AND e.is_current AND NOT e.deleted AND NOT e.suppressed AND NOT e.retired AND e.document IS NOT NULL "
+            "AND c.experience->>'mode'='feedback' AND c.experience->>'criterion_key'=ANY(%s::text[])",
+            (*params, brain["durable_sequence"] - RECENT_EVENTS, previous, sorted(criteria))))
     groups, _ = groups_for_read(service, conn, principal, brain, rows, None, singletons=True,
                                 pending=(previous, through))
     from .decision_criteria import is_root
@@ -290,7 +304,7 @@ def prior_reports(service, conn, principal, brain, fresh, through, *, previous=N
     candidates = []
     for _, _, reports in groups.values():
         event, fields, _ = reports[0]
-        if not fields.get("review_pair") and len(reports) != 1:
+        if fields.get("mode") == "feedback" or (not fields.get("review_pair") and len(reports) != 1):
             continue
         if not is_root(event, fields) and all(q["scope"]["conversation_id"] == event["scope"]["conversation_id"]
                                              for q in queries[_scope(event)]):
@@ -299,7 +313,10 @@ def prior_reports(service, conn, principal, brain, fresh, through, *, previous=N
     # The submitted subset can change ranking. Revalidate all eligible
     # identities on write, independent of display order or character limits.
     if presenting:
-        candidates = _discovery_order(candidates, queries, rows, previous)
+        from .decision_criteria import order_for_feedback
+
+        ranked = _discovery_order(candidates, queries, rows, previous)
+        candidates = order_for_feedback(conn, params, candidates, list(ranked), groups) if criteria else ranked
     offered = {}
     for _, event, fields, reports in candidates:
         seq = event["sequence"]
@@ -314,8 +331,14 @@ def prior_reports(service, conn, principal, brain, fresh, through, *, previous=N
 
 def prepare(service, conn, principal, brain, by_sequence, keys, previous, through, submitted):
     """Recheck original event, revision and policy under the write lock after cue preparation."""
-    result, checked = {}, {}
+    from . import decision_criteria
+
+    result, checked, feedback = {}, {}, {}
     for event, proposal, boundaries in _reviewable(service, conn, principal, brain, by_sequence, keys, previous):
+        if "feedback" in proposal:
+            if fields := decision_criteria.feedback_fields(event, proposal["feedback"], boundaries):
+                feedback[event["sequence"]] = event, fields
+            continue
         automatic = "source" in proposal and "confirmation" not in proposal
         if automatic:
             # Legacy semantic requests are compatible only with the literal fallback.
@@ -336,15 +359,15 @@ def prepare(service, conn, principal, brain, by_sequence, keys, previous, throug
                 **({"automatic": True} if automatic else {})}
             if "source" not in by_sequence[event["sequence"]]:
                 checked[event["sequence"]] = event, result[event["event_id"]]
-    from . import decision_criteria
-
     prior = {}
-    if any(type(ref) is int and 0 < ref <= previous for s in checked
+    proposed = {**checked, **feedback}
+    if any(type(ref) is int and 0 < ref <= previous for s in proposed
            for ref in (by_sequence[s].get("same_purpose_as"), decision_criteria.reference(by_sequence[s]))):
-        prior = prior_reports(service, conn, principal, brain, [event for event, _ in checked.values()],
+        prior = prior_reports(service, conn, principal, brain, [event for event, _ in proposed.values()],
                               through, previous=previous)
     updates = _link_reviewed(checked, by_sequence, prior, submitted)
     decision_criteria.attach(checked, by_sequence, prior, submitted)
+    result.update(decision_criteria.attach_feedback(feedback, checked, by_sequence, prior, submitted))
     return result, updates
 
 
@@ -676,7 +699,20 @@ def groups_for_read(service, conn, principal, brain, rows, note_overrides, *, si
     mentions = _mentions(conn, params, brain, events, pending)
     if mentions is None:
         return {}, False
-    result = {}
+    from .decision_criteria import valid_feedback
+
+    result, clarifications = {}, defaultdict(set)
+    for key in list(candidates):
+        row = groups[key][0]
+        fields = row["experience"]
+        if fields.get("mode") != "feedback":
+            continue
+        candidates.remove(key)
+        event = events[row["event_id"]]
+        if (len(groups[key]) == 1 and row["event_id"] not in blocked
+                and row["event_revision"] == event["revision"] and valid_feedback(event, fields, boundaries)):
+            clarifications[fields["criterion_key"]].add(row["event_id"])
+            result[key] = _scope(event), "", [(event, fields, "")]
     for key in sorted(candidates):
         ids = {r["event_id"] for r in groups[key]}
         if ids & blocked:
@@ -707,6 +743,10 @@ def groups_for_read(service, conn, principal, brain, rows, note_overrides, *, si
             reports.sort(key=lambda r: r[0]["sequence"])
             if key in pairs and not _anchored(reports):
                 continue
+            # A verified clarification can name the original task. It is itself
+            # required evidence when reconstructing this exact criterion.
+            if len(reports) == 1 and fields.get("criterion_key"):
+                ids.update(clarifications[fields["criterion_key"]])
             if any(phrase in content for event_id, content in mentions[_scope(event)].items()
                    if event_id not in ids for phrase in phrases):
                 continue
@@ -780,6 +820,8 @@ def describe(snapshot, provider):
     histories, comparisons = [], []
     for key, group in groups.items():
         reports = group[2]
+        if reports[0][1]["mode"] == "feedback":
+            continue
         linked = bool(reports[0][1].get("review_pair"))
         if not linked:
             unpaired[key] = group
