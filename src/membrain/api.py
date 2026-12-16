@@ -94,8 +94,22 @@ class FeedbackProposal(ExperienceSource):
     prior_source: Annotated[str, Field(min_length=64, max_length=64)] | None = None
 
 
+class ChoiceOutcome(RuntimeBody):
+    choice: RuntimeRevision
+    kind: Literal["benefit", "cost"]
+    quote: Annotated[str, Field(min_length=1, max_length=120)]
+    compare_to: RuntimeRevision | None = None
+
+
+class OutcomeProposal(ExperienceSource):
+    outcome: ChoiceOutcome
+    prior_source: Annotated[str, Field(min_length=64, max_length=64)] | None = None
+    comparison_source: Annotated[str, Field(min_length=64, max_length=64)] | None = None
+
+
 class MessageCueItem(RuntimeBody):
-    experience: ExperienceProposal | FeedbackProposal | ExperienceConfirmation | ActivityRequest | ExperienceSource | None = None
+    experience: (ExperienceProposal | FeedbackProposal | OutcomeProposal | ExperienceConfirmation
+                 | ActivityRequest | ExperienceSource | None) = None
     event_id: RuntimeIdentifier | None = None
     sequence: RuntimeRevision | None = None
     producer_ref: RuntimeIdentifier | None = None

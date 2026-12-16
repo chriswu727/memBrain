@@ -172,7 +172,13 @@ def attach_feedback(feedback, checked, proposals, prior, submitted):
 
 def classify(sources, items):
     """Reconstruct the latest explicit clarification, never resolve a dispute by counting votes."""
-    if not 2 <= len(sources) <= MAX_REPORTS or sources[0].get("stance") != "support":
+    if not 2 <= len(sources) <= MAX_REPORTS:
+        return None
+    if "outcome_root" in sources[0]:
+        from .choice_outcomes import classify as classify_outcomes
+
+        return classify_outcomes(sources, items)
+    if sources[0].get("stance") != "support":
         return None
     stances, choices = set(), []
     last, feedback = 0, None
@@ -213,6 +219,10 @@ def _view(key, ids, verified):
         return None
     reports = sorted((verified[i] for i in ids), key=lambda r: r[0]["sequence"])
     first, basis, _ = reports[0]
+    if "outcome_root" in basis:
+        from .choice_outcomes import view
+
+        return view(key, reports)
     if not is_root(first, basis):
         return None
     sources, items = [], {}
@@ -266,9 +276,26 @@ def include_review_evidence(service, conn, principal, brain, rows, previous):
     return members
 
 
+def reviewed_outcomes(members, groups):
+    """Only an intact, visible chain can supply a result to compare in another review."""
+    if not members:
+        return {}
+    verified = _independent(groups)
+    outcomes = {}
+    for key, ids in members.items():
+        if not 2 <= len(ids) <= MAX_REPORTS or not ids <= verified.keys():
+            continue
+        if not all("outcome_root" in verified[i][1] for i in ids):
+            continue
+        if view := _view(key, ids, verified):
+            first = next(ref for ref in view["sources"] if ref["mode"] == "outcome")
+            outcomes[key] = verified[first["event_id"]][0]["observed"]["content"]["text"]
+    return outcomes
+
+
 def order_for_feedback(members, candidates, ranked, groups):
     """Keep a criterion correctable even when its newer members fill the handout."""
-    roots = {entry[2]["criterion_key"]: entry for entry in candidates if is_root(entry[1], entry[2])}
+    roots = {entry[2]["criterion_key"]: entry for entry in candidates if is_root(entry[1], entry[2]) or "first_outcome" in entry[2]}
     # An old singleton still needs a matching term. Only a complete reviewed
     # group can supply a dormant root without one, after stronger task matches.
     ranked_ids = {entry[0] for entry in ranked}
