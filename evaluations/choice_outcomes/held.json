@@ -1,0 +1,242 @@
+[
+  {
+    "choices": [
+      [
+        "I used a headlamp for mending a fishing net.",
+        "mending a fishing net",
+        "used",
+        "headlamp",
+        "net repair"
+      ],
+      [
+        "I used a page clip for outdoor cello practice.",
+        "outdoor cello practice",
+        "used",
+        "page clip",
+        "sheet music setup"
+      ]
+    ],
+    "results": [
+      [
+        "Under the lamp I held the mesh taut with one hand and worked the shuttle with the other.",
+        "benefit",
+        "net handling"
+      ],
+      [
+        "I played through the whole piece without taking a hand off the cello to catch the score.",
+        "benefit",
+        "playing in the wind"
+      ]
+    ]
+  },
+  {
+    "choices": [
+      [
+        "周末我用硅胶垫做了花生糖。",
+        "做了花生糖",
+        "用",
+        "硅胶垫",
+        "糖果制作"
+      ],
+      [
+        "I used a flexible mold for casting plaster rosettes.",
+        "casting plaster rosettes",
+        "used",
+        "flexible mold",
+        "decorative plasterwork"
+      ]
+    ],
+    "results": [
+      [
+        "我把放凉的花生糖从垫子上一揭就取下了完整的一大片。",
+        "benefit",
+        "糖片脱模"
+      ],
+      [
+        "I flexed the sides and all six plaster flowers came out intact.",
+        "benefit",
+        "casting results"
+      ]
+    ]
+  },
+  {
+    "choices": [
+      [
+        "我用打孔模板给皮带打了孔。",
+        "给皮带打了孔",
+        "用",
+        "打孔模板",
+        "皮具加工"
+      ],
+      [
+        "我用定量勺分了一盘曲奇面糊。",
+        "分了一盘曲奇面糊",
+        "用",
+        "定量勺",
+        "饼干烘焙"
+      ]
+    ],
+    "results": [
+      [
+        "有了模板我就省掉了每条皮带都要重新量孔距的步骤。",
+        "benefit",
+        "皮带孔距"
+      ],
+      [
+        "我按一块一勺分完整盘曲奇都没再拿秤称。",
+        "benefit",
+        "面糊分量"
+      ]
+    ]
+  },
+  {
+    "choices": [
+      [
+        "I used a box fan for drying prints.",
+        "drying prints",
+        "used",
+        "box fan",
+        "darkroom equipment"
+      ],
+      [
+        "I used an electric grinder for milling spices.",
+        "milling spices",
+        "used",
+        "electric grinder",
+        "spice preparation"
+      ]
+    ],
+    "results": [
+      [
+        "I missed two beeps from my darkroom timer over the fan noise.",
+        "cost",
+        "darkroom timing"
+      ],
+      [
+        "I had to replay a voice message because the whine of the grinder drowned it out.",
+        "cost",
+        "kitchen noise"
+      ]
+    ]
+  },
+  {
+    "choices": [
+      [
+        "我用帆布袋装了水彩本。",
+        "装了水彩本",
+        "用",
+        "帆布袋",
+        "绘画用品携带"
+      ],
+      [
+        "I used paper sleeves for storing seeds.",
+        "storing seeds",
+        "used",
+        "paper sleeves",
+        "seed storage"
+      ]
+    ],
+    "results": [
+      [
+        "我到画室才发现雨水透过帆布泡皱了纸页。",
+        "cost",
+        "画本受潮"
+      ],
+      [
+        "I lost a batch of seeds when damp from the shed soaked through the sleeves.",
+        "cost",
+        "shed humidity"
+      ]
+    ]
+  },
+  {
+    "choices": [
+      [
+        "I used a folding crate for hauling stage props.",
+        "hauling stage props",
+        "used",
+        "folding crate",
+        "theater transport"
+      ],
+      [
+        "我用硬壳箱带了潜水脚蹼。",
+        "带了潜水脚蹼",
+        "用",
+        "硬壳箱",
+        "潜水装备运输"
+      ]
+    ],
+    "results": [
+      [
+        "I slid the flattened crate under the train seat and had the whole footwell to myself.",
+        "benefit",
+        "train luggage space"
+      ],
+      [
+        "我一路都得把脚搁在那个占满座位前面空间的硬壳箱上。",
+        "cost",
+        "车厢行李空间"
+      ]
+    ]
+  },
+  {
+    "choices": [
+      [
+        "我用彩釉罐存了散茶。",
+        "存了散茶",
+        "用",
+        "彩釉罐",
+        "茶叶存放"
+      ],
+      [
+        "I used a clear bobbin box for organizing embroidery thread.",
+        "organizing embroidery thread",
+        "used",
+        "clear bobbin box",
+        "sewing supplies"
+      ]
+    ],
+    "results": [
+      [
+        "我得逐个开盖才能看出哪个茶罐快空了。",
+        "cost",
+        "茶叶余量"
+      ],
+      [
+        "I spotted the two thread colors running low right through the lid.",
+        "benefit",
+        "thread inventory"
+      ]
+    ]
+  },
+  {
+    "choices": [
+      [
+        "I used a row counter for knitting a shawl.",
+        "knitting a shawl",
+        "used",
+        "row counter",
+        "knitting equipment"
+      ],
+      [
+        "I used a mechanical clicker for counting laps.",
+        "counting laps",
+        "used",
+        "mechanical clicker",
+        "track workouts"
+      ]
+    ],
+    "results": [
+      [
+        "I resumed the shawl on the right row after a week away thanks to the number on the dial.",
+        "benefit",
+        "knitting progress"
+      ],
+      [
+        "I lost my lap count during a water break when the clicker reset in my pocket.",
+        "cost",
+        "lap total"
+      ]
+    ]
+  }
+]

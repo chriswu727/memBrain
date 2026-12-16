@@ -150,13 +150,18 @@ def _reviewable(service, conn, principal, brain, by_sequence, keys, previous):
             continue
         if "source" in proposal:
             source = source_key(params, event["event_id"], event["sequence"])
-            allowed = ({"source", "feedback", "prior_source", *review_token(brain)} if "feedback" in proposal
-                       else {"source", "confirmation", "semantic", *review_token(brain)})
+            allowed = {"source", *review_token(brain)}
+            if "outcome" in proposal:
+                allowed.update(("outcome", "prior_source", "comparison_source"))
+            elif "feedback" in proposal:
+                allowed.update(("feedback", "prior_source"))
+            else:
+                allowed.update(("confirmation", "semantic"))
             if proposal["source"] != source or set(proposal) - allowed:
                 continue
             if "semantic" in proposal and ("confirmation" in proposal or type(proposal["semantic"]) is not bool):
                 continue
-        elif "semantic" in proposal or "confirmation" in proposal or "feedback" in proposal:
+        elif set(proposal).intersection(("semantic", "confirmation", "feedback", "outcome", "comparison_source")):
             continue
         yield event, proposal, boundaries
 
@@ -285,21 +290,46 @@ def prior_reports(service, conn, principal, brain, fresh, through, *, previous=N
             if row["document"]["sequence"] <= previous and _scope(row["document"]) in queries]
     if not rows:
         return {}
-    from .decision_criteria import include_review_evidence, is_root, order_for_feedback
+    from .decision_criteria import (
+        include_review_evidence,
+        is_root,
+        order_for_feedback,
+        reviewed_outcomes,
+    )
 
     # Extra sources can verify a candidate, never become new discovery candidates.
     original_ids = {row["document"]["event_id"] for row in rows}
     members = include_review_evidence(service, conn, principal, brain, rows, previous)
     groups, _ = groups_for_read(service, conn, principal, brain, rows, None, singletons=True,
                                 pending=(previous, through))
+    outcomes = reviewed_outcomes(members, groups)
+    # Another reported activity in the same conversation is not independent.
+    # A later statement can still describe the result of this choice.
+    result_scopes = set()
+    for scope, batch in queries.items():
+        if len({q["scope"]["conversation_id"] for q in batch}) > 1:
+            continue
+        for q in batch:
+            text = q["observed"]["content"]["text"]
+            if len(text) <= 120 and not report(text) and not review_candidate(text):
+                parts = cognition.evidence_segments(q)
+                if len(parts) == 1 and parts[0]["act"] == "direct_statement":
+                    result_scopes.add(scope)
+                    break
     candidates = []
     for _, _, reports in groups.values():
         event, fields, _ = reports[0]
         if event["event_id"] not in original_ids or (not fields.get("review_pair") and len(reports) != 1):
             continue
+        if "outcome_root" in fields:
+            if fields["criterion_key"] not in outcomes:
+                continue
+            if fields["outcome_root"] == event["sequence"]:
+                fields = dict(fields, first_outcome=outcomes[fields["criterion_key"]])
         if not is_root(event, fields) and all(q["scope"]["conversation_id"] == event["scope"]["conversation_id"]
                                              for q in queries[_scope(event)]):
-            continue
+            if fields.get("review_pair") or fields["mode"] not in ("use", "switch") or _scope(event) not in result_scopes:
+                continue
         candidates.append((reports[-1][0]["sequence"], event, fields, reports))
     # The submitted subset can change ranking. Revalidate all eligible
     # identities on write, independent of display order or character limits.
@@ -314,16 +344,22 @@ def prior_reports(service, conn, principal, brain, fresh, through, *, previous=N
             identity.append([[e["event_id"], e["revision"]] for e, _, _ in reports])
         if fields.get("criterion_proof"):
             identity.append(fields["criterion_proof"])
+        if "first_outcome" in fields:
+            identity.append(fields["first_outcome"])
         offered[seq] = event, fields, digest(identity)
     return offered
 
 
 def prepare(service, conn, principal, brain, by_sequence, keys, previous, through, submitted):
     """Recheck original event, revision and policy under the write lock after cue preparation."""
-    from . import decision_criteria
+    from . import choice_outcomes, decision_criteria
 
-    result, checked, feedback = {}, {}, {}
+    result, checked, feedback, outcomes = {}, {}, {}, {}
     for event, proposal, boundaries in _reviewable(service, conn, principal, brain, by_sequence, keys, previous):
+        if "outcome" in proposal:
+            if fields := choice_outcomes.result_fields(event, proposal["outcome"], boundaries):
+                outcomes[event["sequence"]] = event, fields
+            continue
         if "feedback" in proposal:
             if fields := decision_criteria.feedback_fields(event, proposal["feedback"], boundaries):
                 feedback[event["sequence"]] = event, fields
@@ -349,14 +385,18 @@ def prepare(service, conn, principal, brain, by_sequence, keys, previous, throug
             if "source" not in by_sequence[event["sequence"]]:
                 checked[event["sequence"]] = event, result[event["event_id"]]
     prior = {}
-    proposed = {**checked, **feedback}
+    proposed = {**checked, **feedback, **outcomes}
     if any(type(ref) is int and 0 < ref <= previous for s in proposed
-           for ref in (by_sequence[s].get("same_purpose_as"), decision_criteria.reference(by_sequence[s]))):
+           for ref in (by_sequence[s].get("same_purpose_as"), decision_criteria.reference(by_sequence[s]),
+                       by_sequence[s].get("outcome", {}).get("choice"),
+                       by_sequence[s].get("outcome", {}).get("compare_to"))):
         prior = prior_reports(service, conn, principal, brain, [event for event, _ in proposed.values()],
                               through, previous=previous)
     updates = _link_reviewed(checked, by_sequence, prior, submitted)
     decision_criteria.attach(checked, by_sequence, prior, submitted)
     result.update(decision_criteria.attach_feedback(feedback, checked, by_sequence, prior, submitted))
+    choice_outcomes.attach(conn, service._params(principal, brain["id"]), outcomes, checked, by_sequence,
+                           prior, submitted, updates, result)
     return result, updates
 
 
@@ -688,18 +728,20 @@ def groups_for_read(service, conn, principal, brain, rows, note_overrides, *, si
     mentions = _mentions(conn, params, brain, events, pending)
     if mentions is None:
         return {}, False
+    from .choice_outcomes import valid_result
     from .decision_criteria import valid_feedback
 
     result, clarifications = {}, defaultdict(set)
     for key in list(candidates):
         row = groups[key][0]
         fields = row["experience"]
-        if fields.get("mode") != "feedback":
+        if fields.get("mode") not in ("feedback", "outcome"):
             continue
+        validate = valid_feedback if fields["mode"] == "feedback" else valid_result
         candidates.remove(key)
         event = events[row["event_id"]]
         if (len(groups[key]) == 1 and row["event_id"] not in blocked
-                and row["event_revision"] == event["revision"] and valid_feedback(event, fields, boundaries)):
+                and row["event_revision"] == event["revision"] and validate(event, fields, boundaries)):
             clarifications[fields["criterion_key"]].add(row["event_id"])
             result[key] = _scope(event), "", [(event, fields, "")]
     for key in sorted(candidates):
@@ -809,7 +851,7 @@ def describe(snapshot, provider):
     histories, comparisons = [], []
     for key, group in groups.items():
         reports = group[2]
-        if reports[0][1]["mode"] == "feedback":
+        if reports[0][1]["mode"] in ("feedback", "outcome"):
             continue
         linked = bool(reports[0][1].get("review_pair"))
         if not linked:

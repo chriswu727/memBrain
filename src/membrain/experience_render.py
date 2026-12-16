@@ -1,5 +1,7 @@
 """Label only complete groups of first-person reports already visible to the host."""
 
+from .choice_outcomes import CAUTION, GUIDANCE
+
 _HINTS = {
     "pattern": "repeated use for the same purpose",
     "uncertain": "differing choices with no clear resolution",
@@ -34,7 +36,7 @@ def _matches(ref, item, *, criterion=False):
     if (type(ref.get("revision")) is not int or ("revision" in item and ref["revision"] != item["revision"])
             or type(ref.get("sequence")) is not int or ref["sequence"] != item.get("sequence")):
         return False
-    if criterion and ref.get("mode") == "feedback":
+    if criterion and ref.get("mode") in ("feedback", "outcome"):
         return True  # The full statement, stance and order are checked by classify below.
     if ref.get("mode") not in ("use", "switch", "stop", "exception"):
         return False
@@ -48,6 +50,7 @@ def _matches(ref, item, *, criterion=False):
 
 
 _CRITERIA = {
+    **{k: f"{v[0].lower()}{v[1:]} {CAUTION.rstrip('.')}" for k, v in GUIDANCE.items()},
     "confirmed": "a priority the user explicitly confirmed. Respect any exceptions",
     "conditional": "a conditional priority. Apply only within the user's stated scope",
     "revised": "a revised priority. Follow the latest clarification over older choices",
@@ -83,7 +86,7 @@ def _group(history, witnesses):
         conversations.add(item["conversation_id"])
         projects.add(tuple(item.get("workspaces", ())))
     count = history.get("conversations")  # Can cover just the period after a switch.
-    if len(conversations) < 2 or len(projects) != 1:
+    if (len(conversations) < 2 and state not in GUIDANCE) or len(projects) != 1:
         return None
     if "state" in history and (type(count) is not int or not 1 <= count <= len(conversations)):
         return None
@@ -292,6 +295,13 @@ def annotate(histories, ordered, witnesses, spare):
             # User words belong only on cited data lines, never in the instruction header.
             labels = ", ".join(f"E{i + 1} ({ref['stance']})" for i, ref in zip(indices, history["sources"], strict=True))
             for i, ref in zip(indices, history["sources"], strict=True):
+                if ref["mode"] == "outcome":
+                    choice = next(r for r in history["sources"] if r["sequence"] == ref["choice"])
+                    markers[i] += f"{ref['stance']} after E{positions[choice['event_id']] + 1} · "
+                    continue
+                if ref["stance"] == "choice":
+                    markers[i] += "choice · "
+                    continue
                 if ref["mode"] == "feedback":
                     markers[i] += f"feedback ({ref['stance']}) · "
                     continue

@@ -1,5 +1,6 @@
 """On-demand evidence for the host's own judgment about an unfamiliar task."""
 
+from .choice_outcomes import CAUTION, GUIDANCE
 from .decision_criteria import MAX_EXAMPLES, MAX_REPORTS
 from .experience_render import _group, witness
 from .helpers import local_date
@@ -48,11 +49,21 @@ def _example(example, workspace, boundaries):
     checked = _group(view, witnesses)
     if not checked or len(checked[0]) != len(witnesses):
         return None
-    lines = [_GUIDE[view["criterion_state"]]]
+    state = view["criterion_state"]
+    lines = [f"{GUIDANCE[state]} {CAUTION}" if state in GUIDANCE else _GUIDE[state]]
+    choices = (ref for ref in view["sources"] if ref["mode"] in ("use", "switch"))
+    labels = {ref["sequence"]: n for n, ref in enumerate(choices, 1)}
     for ref in view["sources"]:
         item = witnesses[ref["event_id"]]
         date = local_date(item["recorded_at"])
         text = neutralize(item["text"])
+        if state in GUIDANCE:
+            if ref["mode"] == "outcome":
+                label = f"{ref['stance']} after choice {labels[ref['choice']]}"
+            else:
+                label = f"choice {labels[ref['sequence']]}"
+            lines.append(f"- [{date} · {label}] {text}")
+            continue
         if ref["mode"] == "feedback":
             lines.append(f"- [{date} · user feedback · {ref['stance']}] {text}")
             continue

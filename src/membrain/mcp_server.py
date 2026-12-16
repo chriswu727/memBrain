@@ -131,7 +131,7 @@ def create_server(client: MemoryClient | None, *, directory=None, require_turn_c
         @tool(annotations=READ_ONLY)
         async def memory_decisions() -> dict[str, Any]:
             """Find past tradeoffs in this project when recommending something new for this user.
-            No shared keywords needed. Consider only directly relevant reasons. Explicit constraints win.
+            No shared keywords needed. Consider only relevant reasons or reported results. Explicit constraints win.
             Skip general questions, choices for other people and decisions the user has already made."""
             from membrain.decision_context import for_host
 
