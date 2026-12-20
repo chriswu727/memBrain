@@ -1,0 +1,90 @@
+[
+  [
+    "felt feet",
+    "moving stools",
+    "I stopped waking the baby.",
+    "Within a week lint had jammed every pad.",
+    "nursery floor protection",
+    "silicone rollers",
+    "sliding stage sets",
+    "By Friday the bearings were full of lint.",
+    true
+  ],
+  [
+    "a travel steamer",
+    "straightening costumes",
+    "I could finish every shirt before rehearsal.",
+    "The steam kept setting off the smoke alarm.",
+    "backstage pressing",
+    "an indoor smoker",
+    "curing trout",
+    "It set off the alarm before dinner.",
+    true
+  ],
+  [
+    "a wired buzzer",
+    "checking the kiln",
+    "I heard the signal from the yard.",
+    "The bell startled everyone at night.",
+    "夜间噪音",
+    "a clockwork timer",
+    "baking bread",
+    "夜间噪音让室友睡不好。",
+    true
+  ],
+  [
+    "a zip pouch",
+    "storing tickets",
+    "I got through the gate in seconds.",
+    "The zipper snagged on my lining.",
+    "单手操作",
+    "a folding wallet",
+    "carrying receipts",
+    "单手操作还是挺费劲的。",
+    true
+  ],
+  [
+    "a thermal mug",
+    "carrying broth",
+    "My soup stayed piping hot.",
+    "I burned my tongue on the first sip.",
+    "heat retention",
+    "a vacuum flask",
+    "packing tea",
+    "我打开以后第一口就烫到了嘴唇。",
+    true
+  ],
+  [
+    "elastic straps",
+    "securing camping mats",
+    "I could pack up in minutes.",
+    "The buckles cracked in the frost.",
+    "cold weather gear",
+    "a hinged case",
+    "shipping samples",
+    "低温一冻塑料就脆了。",
+    false
+  ],
+  [
+    "a map sleeve",
+    "hiking in the rain",
+    "My route stayed readable.",
+    "I got glare from the glossy cover.",
+    "trail visibility",
+    "a visor",
+    "checking gauges",
+    "The visor cut the glare almost entirely.",
+    false
+  ],
+  [
+    "a resin stamp",
+    "marking parcels",
+    "All my labels came out clear.",
+    "The ink bled onto my fingers.",
+    "印染清洁",
+    "a stencil",
+    "decorating mugs",
+    "这次清洗以后手上没留下颜色。",
+    true
+  ]
+]

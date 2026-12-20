@@ -129,11 +129,23 @@ def consolidation_batch(client, *, include_prior=False) -> dict:
         if messages:
             for kind in ("earlier", "anchors"):
                 if offered.get(kind):
-                    offered[kind] = [item for item in offered[kind] if visible(item["text"])
-                                     and ("first_outcome" not in item or visible(item["first_outcome"]))]
+                    offered[kind] = _visible_prior(offered[kind], visible)
             return {**offered, "messages": messages}
         client.write_message_cues([], reviewed_through_sequence=offered["through_sequence"])
     return {**offered, "items": [], "messages": [], "through_sequence": None}
+
+
+def _visible_prior(rows, visible):
+    """Recheck the entire linked set against the host's current topic boundaries."""
+    shown = {r["sequence"] for r in rows if visible(r["text"])}
+    for row in rows:
+        if "first_outcome" not in row:
+            continue
+        later = row.get("later_outcomes", [])
+        group = {row["sequence"], *(r["choice"] for r in later)}
+        if not group <= shown or not visible(row["first_outcome"]) or not all(visible(r["text"]) for r in later):
+            shown.difference_update(group)
+    return [r for r in rows if r["sequence"] in shown]
 
 
 def consolidation_notice(client, tools: dict | None = TOOL_NAMES) -> str:
@@ -227,7 +239,10 @@ def _offer_experiences(result, offered, batch):
                 'effect across tasks, even with different wording or opposite results, add "compare_to" inside '
                 'outcome with the first choice id whose result you linked in this batch or an earlier '
                 'outcome_root. Keep unrelated effects separate. Skip ambiguous links. '
-                'Use first_outcome only for matching. Never infer causation or a preference.')
+                'Compare the practical effect in first_outcome and any later_outcomes, including downsides. '
+                'Each later result names its own choice id. A shared session or vocabulary is a clue only. '
+                'Never infer causation or a preference.')
+        local_sessions = {m["id"]: m["session"] for m in result["messages"] if "session" in m}
         for kind in ("earlier", "anchors"):
             if earlier := offered.get(kind):
                 batch.setdefault("prior", {}).update({row["sequence"]: row["prior_source"] for row in earlier})
@@ -235,10 +250,15 @@ def _offer_experiences(result, offered, batch):
                 for row in earlier:
                     seq = row["sequence"]
                     example = {"id": seq, "date": local_date(row["recorded_at"]), "text": row["text"]}
+                    if session := local_sessions.get(row.get("same_session_as")):
+                        example["session"] = session
                     if seq in batch.get("criterion_roots", ()):
                         example["criterion_root"] = True
                     if seq in batch.get("outcome_roots", ()):
                         example.update(outcome_root=True, first_outcome=row["first_outcome"])
+                        if row.get("later_outcomes"):
+                            example["later_outcomes"] = [{"choice": r["choice"], "text": r["text"]}
+                                                         for r in row["later_outcomes"]]
                     result[kind].append(example)
         if batch.get("prior"):
             result["instructions"] += (
@@ -2893,10 +2913,15 @@ def recall_context(client, query: str, *, current_conversation: str | None = Non
             selected[item["event_id"]] = (item, line, place)
             used += len(line) + 1
 
-    def by_time(entry):
-        return entry[0].get("recorded_at") or "", entry[0]["event_id"]
+    def in_recording_order(entries):
+        # A timestamp can repeat, move backwards or omit fractional seconds.
+        # Use the same order as the verified history whenever every row has it.
+        if all(type(row.get("sequence")) is int for row, _, _ in entries):
+            return sorted(entries, key=lambda entry: entry[0]["sequence"])
+        # Adjacent replies and older clients can lack sequence numbers.
+        return sorted(entries, key=lambda entry: (entry[0].get("recorded_at") or "", entry[0]["event_id"]))
 
-    ordered = sorted(selected.values(), key=by_time)
+    ordered = in_recording_order(selected.values())
     marked = any(place for *_, place in [*note_lines, *ordered])
     final_header = _recall_header(bool(note_lines), workspace, marked)
     if witnesses:
@@ -2929,7 +2954,7 @@ def recall_context(client, query: str, *, current_conversation: str | None = Non
                     return block
                 extra_lines = [(item, f"- [{local_date(item['recorded_at']) or 'undated'} · user said] {item['text']}", "")
                                for item in originals]
-                extended = sorted([*ordered, *extra_lines], key=by_time)
+                extended = in_recording_order([*ordered, *extra_lines])
                 cost = sum(len(line) + 1 for _, line, _ in extra_lines)
                 notice, additions = experience_render.annotate([change], extended, complete, spare - cost)
                 if notice:

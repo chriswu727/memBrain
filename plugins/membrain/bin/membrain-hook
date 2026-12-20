@@ -3,7 +3,7 @@
 # `start` installs or updates the runtime and starts the service in the background (these hosts have no async hooks).
 # Without uvx on the path, uv runs the runtime with `uv tool run`, the command uvx stands for. Without either, or
 # before the runtime can run, session-start tells the agent so, since the runtime that would say it is missing.
-package=${MEMBRAIN_PACKAGE:-"membrain-ai[embedded] @ https://github.com/chriswu727/membrain/archive/82b0563a1f6b57810330d22a3e6e92645457bc66.zip"}
+package=${MEMBRAIN_PACKAGE:-"membrain-ai[embedded] @ https://github.com/chriswu727/membrain/archive/acb102cc0173d7d3adbb327689948dedce69415f.zip"}
 if command -v uvx >/dev/null 2>&1; then run=uvx; elif command -v uv >/dev/null 2>&1; then run="uv tool run"; else run=; fi
 notice() {
   [ "$1" = session-start ] && printf '%s\n' "{\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\"$2\"}}"

@@ -288,8 +288,12 @@ def reviewed_outcomes(members, groups):
         if not all("outcome_root" in verified[i][1] for i in ids):
             continue
         if view := _view(key, ids, verified):
-            first = next(ref for ref in view["sources"] if ref["mode"] == "outcome")
-            outcomes[key] = verified[first["event_id"]][0]["observed"]["content"]["text"]
+            results = []
+            for ref in view["sources"]:
+                if ref["mode"] == "outcome":
+                    event, _, cue = verified[ref["event_id"]]
+                    results.append((ref["choice"], event["observed"]["content"]["text"], cue))
+            outcomes[key] = results
     return outcomes
 
 
