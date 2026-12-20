@@ -4,6 +4,7 @@ import asyncio
 import contextlib
 import functools
 import os
+import threading
 from typing import Any, Literal
 
 import httpx
@@ -289,20 +290,33 @@ def create_server(client: MemoryClient | None, *, directory=None, require_turn_c
 
     handed_out: dict[str, Any] = {}  # The batch this connection handed out last: how far it reaches and its ids.
 
+    review_lock = threading.Lock()
+
+    def review(cues, reviewed_through, search):
+        # Protect the connection's handout through the entire synchronous call,
+        # even if the waiting MCP task is cancelled.
+        if not review_lock.acquire(blocking=False):
+            return {"error": "Another review call is in progress. Do not replay a submission."}
+        try:
+            from membrain import host
+
+            if directory is not None and host.paused(directory):
+                return {"error": host.CONSOLIDATION_PAUSED}
+            return host.consolidate(client, cues, reviewed_through, handed_out=handed_out, search=search)
+        finally:
+            review_lock.release()
+
     @tool(annotations=WRITE, description=(
         "Index earlier messages so memory can find them later. Call it without arguments to receive a batch of the "
-        "user's earlier messages and what to do with them; then call it once more with cues as that result says. "
+        "user's earlier messages. Optionally search once when offered, then submit cues once as instructed. "
         "Do this when the session notice asks for it, at most a few times in a conversation."))
     async def memory_consolidate(cues: list[dict[str, Any]] | None = None,
-                                 reviewed_through: int | None = None) -> dict[str, Any]:
+                                 reviewed_through: int | None = None,
+                                 search: list[dict[str, Any]] | None = None) -> dict[str, Any]:
         # ``reviewed_through`` is for callers that keep no connection between the two calls. In one connection the
         # batch handed out last is the one being answered: a stand-in model echoed a different number for one batch
         # in nine, and a smaller one would have the same messages offered again without end.
-        from membrain import host
-
-        if directory is not None and host.paused(directory):
-            return {"error": host.CONSOLIDATION_PAUSED}
-        return await asyncio.to_thread(host.consolidate, client, cues, reviewed_through, handed_out=handed_out)
+        return await asyncio.to_thread(review, cues, reviewed_through, search)
 
     from membrain.relationship import BOUNDARY_TOOL_DESCRIPTION
 

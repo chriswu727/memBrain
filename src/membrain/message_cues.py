@@ -230,7 +230,7 @@ _UNREVIEWED = (
 
 
 def pending(service, principal, brain_id, *, limit=20, max_characters=6000, item_characters=600,
-            whole_conversations=False, include_prior=False) -> dict:
+            whole_conversations=False, include_prior=False, search=None) -> dict:
     """The user's messages not yet reviewed for cues, oldest first, for whoever writes cues to read.
 
     ``through_sequence`` is what to pass back to ``write`` as ``reviewed_through_sequence`` once these have been
@@ -301,7 +301,9 @@ def pending(service, principal, brain_id, *, limit=20, max_characters=6000, item
             room = min(1200, max_characters - sum(len(item["text"]) for item in items))
             # Apply display limits only here. A later write must recheck every eligible
             # candidate, including a short report that fit after longer ones were skipped.
-            earlier = prior_reports(service, conn, principal, brain, fresh, through) if room > 0 else {}
+            earlier = prior_reports(service, conn, principal, brain, fresh, through, search=search) if room > 0 else {}
+            if room > 0 and fresh and search is None:
+                review["supports_experience_search"] = True
             _offer_prior(review, earlier, room, item_characters)
     return {**review, "items": [item for item in items if item["event_id"] not in overruled],
             "through_sequence": through, "remaining": remaining, "recording_paused": False}

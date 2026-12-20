@@ -2,6 +2,8 @@
 
 Literal spans verify the words, not their interpretation. Never promote these hints into facts.
 """
+import re
+import unicodedata
 from collections import Counter, defaultdict
 
 from . import cognition
@@ -203,10 +205,15 @@ def _anchored(reports):
 
 def _terms(text):
     words, pairs, _ = cognition._terms(text)
+    # Preserve whole words in other scripts as well as the existing stems and
+    # character pairs. An earlier host cue can be in any language.
+    if not text.isascii():
+        normalized = unicodedata.normalize("NFKC", text).casefold()
+        words.update(word for word in re.findall(r"[^\W_]+", normalized) if not word.isascii() and len(word) > 1)
     return words | pairs
 
 
-def _discovery_order(candidates, queries, rows, previous, outcomes):
+def _discovery_order(candidates, queries, rows, previous, outcomes, search=None):
     """Suggest originals for human or host comparison. Scores never establish membership."""
     cues = {row["document"]["event_id"]: row["cue_text"] for row in rows if "cue_text" in row}
     documents, choices, frequency = {}, {}, defaultdict(Counter)
@@ -232,14 +239,20 @@ def _discovery_order(candidates, queries, rows, previous, outcomes):
         effects[latest] = evidence
         frequency[_scope(root)].update(terms | evidence)
 
-    query_terms = {q["sequence"]: _terms(q["observed"]["content"]["text"])
-                   for batch in queries.values() for q in batch}
+    # A host may translate a task or abstract a consequence after seeing a batch.
+    # Only the search terms change. Scopes and evidence always come from the originals.
+    query_terms = {}
+    for batch in queries.values():
+        for q in batch:
+            seq = q["sequence"]
+            phrases = search[seq] if search is not None else [q["observed"]["content"]["text"]]
+            query_terms[seq] = set().union(*(_terms(phrase) for phrase in phrases))
     matches, mentions, continuations, consequences, fallback = [], [], [], [], []
     by_latest = {candidate[0]: candidate for candidate in candidates}
     for latest, root, fields, _ in candidates:
         scope = _scope(root)
         best = 0
-        if "same_session_as" in fields:
+        if search is None and "same_session_as" in fields:
             continuations.append((0, latest, fields["same_session_as"]))
         for query in queries[scope]:
             if (query["scope"]["conversation_id"] == root["scope"]["conversation_id"]
@@ -260,7 +273,8 @@ def _discovery_order(candidates, queries, rows, previous, outcomes):
                     mentions.append(match)
                 best = max(best, score)
         # Do not surface a long-dormant singleton without a matching signal.
-        if best or fields.get("review_pair") or fields.get("outcome_root") or latest > previous - RECENT_EVENTS:
+        if best or (search is None and (fields.get("review_pair") or fields.get("outcome_root")
+                                        or latest > previous - RECENT_EVENTS)):
             fallback.append((best, latest))
 
     # Give a different pending message a chance before filling spare places
@@ -270,7 +284,9 @@ def _discovery_order(candidates, queries, rows, previous, outcomes):
     used = set()
     # Preserve strong direct task and named-choice matches. Give a relevant
     # effect its own place ahead of alternate matches or recency alone.
-    for ranking in (matches, mentions, continuations, consequences):
+    rankings = ((matches, mentions, continuations, consequences) if search is None
+                else (matches, consequences, mentions))
+    for ranking in rankings:
         represented = set()
         for _, latest, seq in sorted(ranking, reverse=True):
             if seq not in represented and latest not in used:
@@ -282,7 +298,7 @@ def _discovery_order(candidates, queries, rows, previous, outcomes):
             yield by_latest[latest]
 
 
-def prior_reports(service, conn, principal, brain, fresh, through, *, previous=None):
+def prior_reports(service, conn, principal, brain, fresh, through, *, previous=None, search=None):
     """Read-only comparison candidates for one bounded review, never additional pending messages."""
     params = service._params(principal, brain["id"])
     if not fresh:
@@ -299,6 +315,8 @@ def prior_reports(service, conn, principal, brain, fresh, through, *, previous=N
     protected = _protected(conn, params, [event["event_id"] for event in fresh])
     queries = defaultdict(list)
     for event in fresh:
+        if search is not None and event["sequence"] not in search:
+            continue
         if (event["event_id"] not in protected and (text := eligible_text(event))
                 and not kept_out(text, boundaries)):
             queries[_scope(event)].append(event)
@@ -358,8 +376,15 @@ def prior_reports(service, conn, principal, brain, fresh, through, *, previous=N
     # The submitted subset can change ranking. Revalidate all eligible
     # identities on write, independent of display order or character limits.
     if presenting:
-        ranked = _discovery_order(candidates, queries, rows, previous, outcomes)
-        candidates = order_for_feedback(members, candidates, list(ranked), groups) if members else ranked
+        ranked = list(_discovery_order(candidates, queries, rows, previous, outcomes, search))
+        if search is not None:
+            # Only hits, plus the other choices needed to show a matched history
+            # intact. Never fill spare places with unrelated recent or dormant roots.
+            keys = {f["criterion_key"] for _, _, f, _ in ranked if "criterion_key" in f}
+            seen = {r[0] for r in ranked}
+            ranked.extend(r for r in candidates if r[0] not in seen and r[2].get("criterion_key") in keys)
+            candidates = ranked
+        candidates = order_for_feedback(members, candidates, ranked, groups) if members else ranked
     offered = {}
     for _, event, fields, reports in candidates:
         seq = event["sequence"]

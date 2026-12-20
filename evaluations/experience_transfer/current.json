@@ -1,0 +1,14 @@
+[
+  ["a rubber mat","standing at the counter","用了橡胶垫，站一下午脚跟也没那么疼了。",["rubber mat standing","heel pain foot fatigue","long hours on feet"],false],
+  ["a wire basket","washing berries","换了金属篮，细小的果子从缝里掉出去了。",["wire basket washing berries","small pieces fall through gaps","losing contents"],true],
+  ["a wax pencil","labeling lab samples","冷藏后那些蜡笔写的编号还是看得清。",["wax pencil on sample labels","readable markings when cold","refrigeration legibility"],false],
+  ["a desk fan","cooling my workspace","El ventilador me arruinó la grabación con ese zumbido.",["desk fan","background hum","recording noise"],true],
+  ["a folding ruler","checking cabinet dimensions","En la bisagra de la regla plegable me pillé un dedo.",["folding ruler hinge","finger pinch injury"],false],
+  ["a linen bag","keeping bread","パンを麻袋に入れたら翌朝にはカチカチになった。",["linen bread bag","stale and hard overnight","drying out"],true],
+  ["a handlebar mirror","checking traffic","Mit dem Lenkerspiegel sehe ich nachts nur die Lichter hinter mir.",["handlebar mirror","night visibility","headlights behind me"],true],
+  ["a bamboo screen","shading seedlings","Le brise-vue en bambou est tombé à la première rafale.",["bamboo screen","wind gust blew it down","stability"],false],
+  ["a manual grinder","preparing coffee","수동 분쇄기를 돌릴 때마다 손목이 아팠어요.",["manual coffee grinder","wrist pain from repeated motion"],true],
+  ["a clip light","reading in bed","The clip light kept my partner awake.",["clip light reading","night disturbance","sleep interruption"],false],
+  ["a shoulder strap","carrying my camera","The camera strap left a red line on my neck.",["camera shoulder strap","skin irritation","pressure marks"],false],
+  ["a cork panel","displaying photos","我用软木板挂照片，取下来时墙上没留一点痕迹。",["cork panel photos","wall damage","no marks after removal"],true]
+]
