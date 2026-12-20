@@ -294,7 +294,6 @@ def pending(service, principal, brain_id, *, limit=20, max_characters=6000, item
                     elif candidate := review_candidate(item["text"]):
                         item["experience_candidate"] = candidate
         if whole_conversations and include_prior and through:
-            from .decision_criteria import is_root
             from .experience_index import prior_reports
 
             fresh = [row["report_event"] for item, row in zip(items, rows)
@@ -303,23 +302,47 @@ def pending(service, principal, brain_id, *, limit=20, max_characters=6000, item
             # Apply display limits only here. A later write must recheck every eligible
             # candidate, including a short report that fit after longer ones were skipped.
             earlier = prior_reports(service, conn, principal, brain, fresh, through) if room > 0 else {}
-            for seq, (event, fields, token) in earlier.items():
-                text = event["observed"]["content"]["text"]
-                if len(text) > min(room, item_characters):
-                    continue
-                kind = "anchors" if fields.get("review_pair") else "earlier"
-                review.setdefault(kind, []).append({
-                    "sequence": seq, "text": text, "recorded_at": event["system_time"]["recorded_at"],
-                    "prior_source": token, **({"reason": fields["reason"]} if is_root(event, fields) else {})})
-                room -= len(text)
-                first = fields.get("first_outcome")
-                if first and len(first) <= min(room, item_characters):
-                    review[kind][-1].update(outcome_root=True, first_outcome=first)
-                    room -= len(first)
-                if len(review.get("earlier", [])) + len(review.get("anchors", [])) == 4 or room == 0:
-                    break
+            _offer_prior(review, earlier, room, item_characters)
     return {**review, "items": [item for item in items if item["event_id"] not in overruled],
             "through_sequence": through, "remaining": remaining, "recording_paused": False}
+
+
+def _offer_prior(review, earlier, room, item_characters):
+    """Fit whole comparisons. A missing downside must never leave only the first benefit."""
+    from .decision_criteria import is_root
+
+    slots = 4
+    for seq, (_, fields, _) in earlier.items():
+        if fields.get("outcome_root", seq) != seq:
+            continue  # Only the first choice can introduce the group.
+        later = fields.get("later_outcomes", [])
+        choices = list(dict.fromkeys([seq, *(r["choice"] for r in later)]))
+        if len(choices) > slots or any(i not in earlier for i in choices):
+            continue
+        texts = [earlier[i][0]["observed"]["content"]["text"] for i in choices]
+        if "first_outcome" in fields:
+            texts.extend([fields["first_outcome"], *(r["text"] for r in later)])
+        size = sum(map(len, texts))
+        if size > room or any(len(t) > item_characters for t in texts):
+            continue
+        kind = "anchors" if fields.get("review_pair") else "earlier"
+        for i in choices:
+            event, meta, token = earlier[i]
+            row = {"sequence": i, "text": event["observed"]["content"]["text"],
+                   "recorded_at": event["system_time"]["recorded_at"], "prior_source": token}
+            if "same_session_as" in meta:
+                row["same_session_as"] = meta["same_session_as"]
+            if is_root(event, meta):
+                row["reason"] = meta["reason"]
+            if "first_outcome" in meta:
+                row.update(outcome_root=True, first_outcome=meta["first_outcome"])
+                if later:
+                    row["later_outcomes"] = later
+            review.setdefault(kind, []).append(row)
+        room -= size
+        slots -= len(choices)
+        if not slots or not room:
+            break
 
 
 def ranked_events(conn, params, text, query_embedding, *, limit) -> list[tuple[str, int, float]]:

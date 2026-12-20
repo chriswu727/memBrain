@@ -206,11 +206,12 @@ def _terms(text):
     return words | pairs
 
 
-def _discovery_order(candidates, queries, rows, previous):
+def _discovery_order(candidates, queries, rows, previous, outcomes):
     """Suggest originals for human or host comparison. Scores never establish membership."""
     cues = {row["document"]["event_id"]: row["cue_text"] for row in rows if "cue_text" in row}
     documents, choices, frequency = {}, {}, defaultdict(Counter)
-    for latest, root, _, reports in candidates:
+    effects = {}
+    for latest, root, fields, reports in candidates:
         # A change can refer to a later tool or use an alternate description the
         # host supplied earlier. Never present a cue or a later member as the original.
         terms = set()
@@ -221,20 +222,35 @@ def _discovery_order(candidates, queries, rows, previous):
         # Match its whole term set, including values found only in a later report.
         choices[latest] = [_terms(value) for _, fields, value in reports if fields["mode"] in ("use", "switch")]
         documents[latest] = terms
-        frequency[_scope(root)].update(terms)
+        # A new task may share only a consequence with a past choice.
+        # Count each term at most once per candidate, even after repeated reports.
+        evidence = set()
+        for target, text, cue in outcomes.get(fields.get("criterion_key"), ()):
+            if target == root["sequence"]:
+                evidence.update(_terms(text))
+                evidence.update(_terms(cue))
+        effects[latest] = evidence
+        frequency[_scope(root)].update(terms | evidence)
 
     query_terms = {q["sequence"]: _terms(q["observed"]["content"]["text"])
                    for batch in queries.values() for q in batch}
-    matches, mentions, fallback = [], [], []
+    matches, mentions, continuations, consequences, fallback = [], [], [], [], []
     by_latest = {candidate[0]: candidate for candidate in candidates}
     for latest, root, fields, _ in candidates:
         scope = _scope(root)
         best = 0
+        if "same_session_as" in fields:
+            continuations.append((0, latest, fields["same_session_as"]))
         for query in queries[scope]:
             if (query["scope"]["conversation_id"] == root["scope"]["conversation_id"]
                     and not fields.get("criterion_key")):
                 continue
             terms = query_terms[query["sequence"]]
+            related = effects[latest] & terms
+            if related:
+                score = sum(1 / frequency[scope][term] for term in sorted(related))
+                consequences.append((score, latest, query["sequence"]))
+                best = max(best, score)
             common = documents[latest] & terms
             if common:
                 score = sum(1 / frequency[scope][term] for term in sorted(common))
@@ -244,7 +260,7 @@ def _discovery_order(candidates, queries, rows, previous):
                     mentions.append(match)
                 best = max(best, score)
         # Do not surface a long-dormant singleton without a matching signal.
-        if best or fields.get("review_pair") or latest > previous - RECENT_EVENTS:
+        if best or fields.get("review_pair") or fields.get("outcome_root") or latest > previous - RECENT_EVENTS:
             fallback.append((best, latest))
 
     # Give a different pending message a chance before filling spare places
@@ -252,7 +268,9 @@ def _discovery_order(candidates, queries, rows, previous):
     # Preserve the strongest task matches first. A popular tool shared by
     # unrelated tasks must not crowd out the original for a new switch.
     used = set()
-    for ranking in (matches, mentions):
+    # Preserve strong direct task and named-choice matches. Give a relevant
+    # effect its own place ahead of alternate matches or recency alone.
+    for ranking in (matches, mentions, continuations, consequences):
         represented = set()
         for _, latest, seq in sorted(ranking, reverse=True):
             if seq not in represented and latest not in used:
@@ -305,36 +323,42 @@ def prior_reports(service, conn, principal, brain, fresh, through, *, previous=N
     outcomes = reviewed_outcomes(members, groups)
     # Another reported activity in the same conversation is not independent.
     # A later statement can still describe the result of this choice.
-    result_scopes = set()
+    sessions = {(_scope(r["document"]), r["document"]["scope"]["conversation_id"]) for r in rows}
+    result_sessions = {}
     for scope, batch in queries.items():
-        if len({q["scope"]["conversation_id"] for q in batch}) > 1:
-            continue
         for q in batch:
+            session = scope, q["scope"]["conversation_id"]
+            if session not in sessions or session in result_sessions:
+                continue
             text = q["observed"]["content"]["text"]
             if len(text) <= 120 and not report(text) and not review_candidate(text):
                 parts = cognition.evidence_segments(q)
                 if len(parts) == 1 and parts[0]["act"] == "direct_statement":
-                    result_scopes.add(scope)
-                    break
+                    result_sessions[session] = q["sequence"]
     candidates = []
     for _, _, reports in groups.values():
         event, fields, _ = reports[0]
         if event["event_id"] not in original_ids or (not fields.get("review_pair") and len(reports) != 1):
             continue
         if "outcome_root" in fields:
-            if fields["criterion_key"] not in outcomes:
+            history = outcomes.get(fields["criterion_key"])
+            if not history:
                 continue
             if fields["outcome_root"] == event["sequence"]:
-                fields = dict(fields, first_outcome=outcomes[fields["criterion_key"]])
-        if not is_root(event, fields) and all(q["scope"]["conversation_id"] == event["scope"]["conversation_id"]
-                                             for q in queries[_scope(event)]):
-            if fields.get("review_pair") or fields["mode"] not in ("use", "switch") or _scope(event) not in result_scopes:
-                continue
+                fields = dict(fields, first_outcome=history[0][1],
+                              later_outcomes=[{"choice": seq, "text": text} for seq, text, _ in history[1:]])
+        session = _scope(event), event["scope"]["conversation_id"]
+        if (session in result_sessions and not fields.get("review_pair") and fields["mode"] in ("use", "switch")
+                and ("criterion_key" not in fields or "outcome_root" in fields)):
+            fields = dict(fields, same_session_as=result_sessions[session])
+        elif not is_root(event, fields) and all(q["scope"]["conversation_id"] == session[1]
+                                               for q in queries[session[0]]):
+            continue
         candidates.append((reports[-1][0]["sequence"], event, fields, reports))
     # The submitted subset can change ranking. Revalidate all eligible
     # identities on write, independent of display order or character limits.
     if presenting:
-        ranked = _discovery_order(candidates, queries, rows, previous)
+        ranked = _discovery_order(candidates, queries, rows, previous, outcomes)
         candidates = order_for_feedback(members, candidates, list(ranked), groups) if members else ranked
     offered = {}
     for _, event, fields, reports in candidates:
@@ -344,8 +368,8 @@ def prior_reports(service, conn, principal, brain, fresh, through, *, previous=N
             identity.append([[e["event_id"], e["revision"]] for e, _, _ in reports])
         if fields.get("criterion_proof"):
             identity.append(fields["criterion_proof"])
-        if "first_outcome" in fields:
-            identity.append(fields["first_outcome"])
+        if "outcome_root" in fields:
+            identity.append([(target, text) for target, text, _ in outcomes[fields["criterion_key"]]])
         offered[seq] = event, fields, digest(identity)
     return offered
 
@@ -666,8 +690,11 @@ def groups_for_read(service, conn, principal, brain, rows, note_overrides, *, si
               if row["document"]["observed"]["actor_role"] == "user"}
     if len(events) < (1 if singletons or incomplete is not None else 2):
         return {}, False
+    # Only the review needs the semantic cues. They rank eligible evidence
+    # locally and must never appear in an original, a handout or a write token.
+    columns = ",cue_text" if pending else ""
     indexed = conn.execute(
-        "SELECT event_id,event_revision,experience FROM memory_message_cues "
+        f"SELECT event_id,event_revision,experience{columns} FROM memory_message_cues "
         "WHERE tenant_id=%s AND owner_id=%s AND brain_id=%s AND experience IS NOT NULL "
         "AND event_id=ANY(%s::text[])", (*params, sorted(events))).fetchall()
     if len(indexed) < (1 if singletons or incomplete is not None else 2):
@@ -743,7 +770,7 @@ def groups_for_read(service, conn, principal, brain, rows, note_overrides, *, si
         if (len(groups[key]) == 1 and row["event_id"] not in blocked
                 and row["event_revision"] == event["revision"] and validate(event, fields, boundaries)):
             clarifications[fields["criterion_key"]].add(row["event_id"])
-            result[key] = _scope(event), "", [(event, fields, "")]
+            result[key] = _scope(event), "", [(event, fields, row.get("cue_text") or "")]
     for key in sorted(candidates):
         ids = {r["event_id"] for r in groups[key]}
         if ids & blocked:
