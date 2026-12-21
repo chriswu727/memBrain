@@ -4,6 +4,7 @@ import asyncio
 import contextlib
 import functools
 import os
+import secrets
 import threading
 from typing import Any, Literal
 
@@ -19,6 +20,7 @@ from membrain.client import (
     prepared_context,
     recalled_context,
 )
+from membrain.decision_check import DecisionCheck
 from membrain.host_forget import plain_error
 
 READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False)
@@ -128,16 +130,22 @@ def create_server(client: MemoryClient | None, *, directory=None, require_turn_c
 
         # The host starts its server in the session's directory: lines from other projects are marked.
         workspace = label(os.getcwd())
+        decision_connection = secrets.token_hex(16)
 
         @tool(annotations=READ_ONLY)
-        async def memory_decisions() -> dict[str, Any]:
+        async def memory_decisions(check: DecisionCheck | None = None) -> dict[str, Any]:
             """Find past tradeoffs in this project when recommending something new for this user.
             No shared keywords needed. Consider only relevant reasons or reported results. Explicit constraints win.
-            Skip general questions, choices for other people and decisions the user has already made."""
+            Skip general questions, choices for other people and decisions the user has already made.
+            Call without arguments first. Optional check evaluates a returned reference for the current situation.
+            The host judges fit to the cited setting. Use unknown if uncertain. Compare the same strategy
+            (option) against its alternative (baseline) on the reported effect. Supply only real, authorized
+            measurements. If a relevant condition is measurable, include environment and each trial's
+            condition in the same units. No trial is run or saved."""
             from membrain.decision_context import for_host
 
             try:
-                return await asyncio.to_thread(for_host, client, workspace)
+                return await asyncio.to_thread(for_host, client, workspace, connection=decision_connection, check=check)
             except (MemoryActionError, httpx.HTTPError, ValueError) as error:
                 if pending is not None and isinstance(error, httpx.ConnectError):
                     raise

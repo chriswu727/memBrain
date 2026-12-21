@@ -1,6 +1,7 @@
 """Bind observed results to actual choices. Never derive a motive or a cause from a result."""
 
 import json
+from typing import NamedTuple
 
 from .experience_index import FIELDS, _original, _scope
 from .helpers import DomainError, digest
@@ -238,6 +239,12 @@ def _after_dispute(reports):
     return latest, {r["choice"] for r in reports if r["choice"] > max(conflict, contrary)}
 
 
+class Lessons(NamedTuple):
+    guidance: str
+    labels: dict
+    checks: list[dict]
+
+
 def lessons(sources, items):
     """Derive scoped advice from verified witnesses on every read. Never count mentions as trials."""
     choices = {r["sequence"]: r for r in sources if r["mode"] != "outcome"}
@@ -259,11 +266,12 @@ def lessons(sources, items):
             repeated = [kind for kind, targets in unknown.items()
                         if _independent((choices[t] for t in targets), items)]
             if repeated:
-                return ("Both benefits and downsides were reported. Repeated " + " and ".join(repeated)
-                        + " evidence has counterexamples. Suspend transfer until the conditions are clear. "
-                        + CAUTION), labels
+                guidance = ("Both benefits and downsides were reported. Repeated " + " and ".join(repeated)
+                            + " evidence has counterexamples. Suspend transfer until the conditions are clear. "
+                            + CAUTION)
+                return Lessons(guidance, labels, [])
         return None
-    advice = []
+    advice, checks = [], []
     for root, sides in buckets.items():
         disputed = len(sides) > 1
         if disputed:
@@ -274,23 +282,32 @@ def lessons(sources, items):
         # with the same wording is enough to question a separate grouping.
         overlaps = any(phrases[root] & phrases[k] and other.keys() - {kind}
                        for k, other in buckets.items() if k != root)
+        check = {"setting": labels[root], "confidence": "limited"}
         if overlaps:
+            check["basis"] = "overlap"
             summary = "overlapping counterevidence. Check applicability first"
         elif unknown.keys() - {kind}:
+            check["basis"] = "unscoped_counterexample"
             summary = "Unscoped counterevidence. Check applicability first"
         elif _independent((choices[t] for t in targets), items):
             if disputed:
-                summary = f"recent {kind} after conflicting results. Recheck earlier exceptions before applying"
+                check.update(confidence="tentative", basis="previous_conflict", direction=kind)
+                summary = f"recent {kind} after conflicting results. Verify against current evidence before applying"
             else:
+                check.update(confidence="supported", basis="independent_choices", direction=kind)
                 summary = ("recurring benefit. Consider if applicable" if kind == "benefit"
                            else "recurring cost. Prefer a safeguard if applicable")
         elif disputed:
+            check["basis"] = "conflict"
             summary = "conflicting results. Suspend transfer and check what differed"
         else:
+            check["basis"] = "insufficient_trials"
             summary = f"{kind} lacks independent confirmation. Check before relying on it"
+        checks.append(check)
         advice.append(f"{labels[root]}: {summary}.")
-    return ("Within this example, match conditions before transfer. If they overlap or are unclear, check first. "
-            + " ".join(advice) + " " + CAUTION), labels
+    guidance = ("Within this example, match conditions before transfer. If they overlap or are unclear, check first. "
+                + " ".join(advice) + " " + CAUTION)
+    return Lessons(guidance, labels, checks)
 
 
 def view(key, reports):
