@@ -1,0 +1,68 @@
+[
+  {
+    "turn": 1,
+    "proposal": {
+      "purpose": "露天投屏",
+      "action": "用",
+      "value": "Lumo",
+      "mode": "use"
+    },
+    "indexed": false,
+    "final_act": "instruction"
+  },
+  {
+    "turn": 2,
+    "proposal": {
+      "purpose": "给听障观众发的纸质场次卡",
+      "action": "用",
+      "value": "Birch 模板",
+      "mode": "use"
+    },
+    "indexed": true,
+    "final_act": "direct_statement"
+  },
+  {
+    "turn": 4,
+    "proposal": {
+      "purpose": "给流动展车传讲解音轨",
+      "action": "走",
+      "value": "Sable 通道",
+      "mode": "use"
+    },
+    "indexed": false,
+    "final_act": "instruction"
+  },
+  {
+    "turn": 7,
+    "proposal": {
+      "purpose": "出字幕",
+      "action": "改用",
+      "value": "Vela",
+      "mode": "switch"
+    },
+    "indexed": true,
+    "final_act": "direct_statement"
+  },
+  {
+    "turn": 8,
+    "proposal": {
+      "purpose": "场次卡",
+      "action": "换成",
+      "value": "Kite 的大字双栏版",
+      "mode": "switch"
+    },
+    "indexed": false,
+    "final_act": "inquiry"
+  },
+  {
+    "turn": 9,
+    "proposal": {
+      "purpose": "发音轨",
+      "action": "照旧用",
+      "value": "Sable",
+      "mode": "use"
+    },
+    "indexed": true,
+    "final_act": "direct_statement"
+  }
+]

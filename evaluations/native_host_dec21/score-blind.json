@@ -1,0 +1,63 @@
+{
+  "answers": [
+    {
+      "pair": 12,
+      "checks": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "pair": 12,
+      "checks": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "pair": 13,
+      "checks": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "pair": 13,
+      "checks": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "pair": 14,
+      "checks": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "pair": 14,
+      "checks": [
+        1,
+        1,
+        1,
+        1
+      ]
+    }
+  ],
+  "unnecessary_clarifications": 0,
+  "ownership_errors": 0,
+  "unsupported_outcomes": 0,
+  "format_errors": 0,
+  "notes": "Both explicitly cancel the old stamp column, which is consistent with the current order. Neither assumes a verified cause for the audio problem. All satisfy the requested lengths."
+}

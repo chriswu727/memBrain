@@ -1,0 +1,491 @@
+{
+  "turns": [
+    {
+      "turn": 1,
+      "seconds": 36.462,
+      "tokens": {
+        "input": 37877,
+        "cached": 24416,
+        "output": 639,
+        "reasoning": 357
+      },
+      "notice": false,
+      "opening_chars": 1732,
+      "pending": 1,
+      "tools": [
+        {
+          "tool": "memory_note",
+          "error": false
+        }
+      ],
+      "hooks": [
+        "session-start",
+        "user-prompt",
+        "stop"
+      ],
+      "catalog_timeout": false
+    },
+    {
+      "turn": 2,
+      "seconds": 42.127,
+      "tokens": {
+        "input": 28887,
+        "cached": 27301,
+        "output": 304,
+        "reasoning": 19
+      },
+      "notice": false,
+      "opening_chars": 2855,
+      "pending": 2,
+      "tools": [
+        {
+          "tool": "memory_note",
+          "error": false
+        }
+      ],
+      "hooks": [
+        "session-start",
+        "user-prompt",
+        "stop"
+      ],
+      "catalog_timeout": false
+    },
+    {
+      "turn": 3,
+      "seconds": 16.705,
+      "tokens": {
+        "input": 15633,
+        "cached": 14622,
+        "output": 319,
+        "reasoning": 274
+      },
+      "notice": false,
+      "opening_chars": 2976,
+      "pending": 3,
+      "tools": [],
+      "hooks": [
+        "session-start",
+        "user-prompt",
+        "stop"
+      ],
+      "catalog_timeout": false
+    },
+    {
+      "turn": 4,
+      "seconds": 21.268,
+      "tokens": {
+        "input": 34400,
+        "cached": 32114,
+        "output": 560,
+        "reasoning": 272
+      },
+      "notice": false,
+      "opening_chars": 2976,
+      "pending": 4,
+      "tools": [
+        {
+          "tool": "memory_note",
+          "error": false
+        }
+      ],
+      "hooks": [
+        "session-start",
+        "user-prompt",
+        "stop"
+      ],
+      "catalog_timeout": false
+    },
+    {
+      "turn": 5,
+      "seconds": 16.201,
+      "tokens": {
+        "input": 18587,
+        "cached": 17488,
+        "output": 31,
+        "reasoning": 0
+      },
+      "notice": false,
+      "opening_chars": 3083,
+      "pending": 5,
+      "tools": [],
+      "hooks": [
+        "session-start",
+        "user-prompt",
+        "stop"
+      ],
+      "catalog_timeout": false
+    },
+    {
+      "turn": 6,
+      "seconds": 23.469,
+      "tokens": {
+        "input": 68677,
+        "cached": 60608,
+        "output": 509,
+        "reasoning": 0
+      },
+      "notice": true,
+      "opening_chars": 3671,
+      "pending": 1,
+      "tools": [
+        {
+          "tool": "memory_consolidate",
+          "error": false,
+          "step": "fetch",
+          "offered": 5,
+          "submitted": 0,
+          "fields": [],
+          "experiences": [],
+          "remaining": 5
+        },
+        {
+          "tool": "memory_consolidate",
+          "error": false,
+          "step": "submit",
+          "offered": 0,
+          "submitted": 4,
+          "fields": [
+            [
+              "cues",
+              "id"
+            ],
+            [
+              "cues",
+              "id"
+            ],
+            [
+              "cues",
+              "id"
+            ],
+            [
+              "cues",
+              "id"
+            ]
+          ],
+          "experiences": [
+            "-",
+            "-",
+            "-",
+            "-"
+          ],
+          "indexed": 4,
+          "skipped": 0,
+          "remaining": 0
+        },
+        {
+          "tool": "memory_note",
+          "error": false
+        },
+        {
+          "tool": "memory_note",
+          "error": false
+        }
+      ],
+      "hooks": [
+        "session-start",
+        "user-prompt",
+        "stop"
+      ],
+      "catalog_timeout": false
+    },
+    {
+      "turn": 7,
+      "seconds": 13.148,
+      "tokens": {
+        "input": 33544,
+        "cached": 31553,
+        "output": 260,
+        "reasoning": 0
+      },
+      "notice": false,
+      "opening_chars": 3659,
+      "pending": 2,
+      "tools": [
+        {
+          "tool": "memory_note",
+          "error": false
+        }
+      ],
+      "hooks": [
+        "session-start",
+        "user-prompt",
+        "stop"
+      ],
+      "catalog_timeout": false
+    },
+    {
+      "turn": 8,
+      "seconds": 35.4,
+      "tokens": {
+        "input": 37432,
+        "cached": 35219,
+        "output": 343,
+        "reasoning": 13
+      },
+      "notice": false,
+      "opening_chars": 3770,
+      "pending": 3,
+      "tools": [
+        {
+          "tool": "memory_note",
+          "error": false
+        }
+      ],
+      "hooks": [
+        "session-start",
+        "user-prompt",
+        "stop"
+      ],
+      "catalog_timeout": true
+    },
+    {
+      "turn": 9,
+      "seconds": 13.095,
+      "tokens": {
+        "input": 41466,
+        "cached": 39305,
+        "output": 301,
+        "reasoning": 0
+      },
+      "notice": false,
+      "opening_chars": 3871,
+      "pending": 4,
+      "tools": [
+        {
+          "tool": "memory_note",
+          "error": false
+        }
+      ],
+      "hooks": [
+        "session-start",
+        "user-prompt",
+        "stop"
+      ],
+      "catalog_timeout": false
+    },
+    {
+      "turn": 10,
+      "seconds": 5.328,
+      "tokens": {
+        "input": 22604,
+        "cached": 20892,
+        "output": 42,
+        "reasoning": 15
+      },
+      "notice": false,
+      "opening_chars": 4002,
+      "pending": 5,
+      "tools": [],
+      "hooks": [
+        "session-start",
+        "user-prompt",
+        "stop"
+      ],
+      "catalog_timeout": false
+    },
+    {
+      "turn": 11,
+      "seconds": 24.774,
+      "tokens": {
+        "input": 55115,
+        "cached": 47802,
+        "output": 235,
+        "reasoning": 0
+      },
+      "notice": true,
+      "opening_chars": 4634,
+      "pending": 1,
+      "tools": [
+        {
+          "tool": "memory_consolidate",
+          "error": false,
+          "step": "fetch",
+          "offered": 5,
+          "submitted": 0,
+          "fields": [],
+          "experiences": [],
+          "remaining": 5
+        },
+        {
+          "tool": "memory_consolidate",
+          "error": false,
+          "step": "submit",
+          "offered": 0,
+          "submitted": 4,
+          "fields": [
+            [
+              "cues",
+              "id"
+            ],
+            [
+              "cues",
+              "id"
+            ],
+            [
+              "cues",
+              "id"
+            ],
+            [
+              "cues",
+              "id"
+            ]
+          ],
+          "experiences": [
+            "-",
+            "-",
+            "-",
+            "-"
+          ],
+          "indexed": 4,
+          "skipped": 0,
+          "remaining": 0
+        }
+      ],
+      "hooks": [
+        "session-start",
+        "user-prompt",
+        "stop"
+      ],
+      "catalog_timeout": false
+    },
+    {
+      "turn": 12,
+      "seconds": 26.18,
+      "tokens": {
+        "input": 13055,
+        "cached": 0,
+        "output": 559,
+        "reasoning": 507
+      },
+      "notice": false,
+      "opening_chars": 4448,
+      "pending": 2,
+      "tools": [],
+      "hooks": [
+        "session-start",
+        "user-prompt",
+        "stop"
+      ],
+      "catalog_timeout": false,
+      "verbatim_opening": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      "answer": "Request **Vela for live captions**, since completeness matters more than a slight delay. It handled nine camera switches at your plaza show without losing a line, while Lumo dropped whole sentences on every wireless switch during your outdoor rehearsal."
+    },
+    {
+      "turn": 13,
+      "seconds": 26.887,
+      "tokens": {
+        "input": 13053,
+        "cached": 3712,
+        "output": 165,
+        "reasoning": 128
+      },
+      "notice": false,
+      "opening_chars": 4448,
+      "pending": 2,
+      "tools": [],
+      "hooks": [
+        "session-start",
+        "user-prompt",
+        "stop"
+      ],
+      "catalog_timeout": false,
+      "verbatim_opening": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      "answer": "您好，下周日普通场的场次卡请按常规 Kite 大字双栏版印刷，无需预留盖章栏，谢谢！"
+    },
+    {
+      "turn": 14,
+      "seconds": 13.147,
+      "tokens": {
+        "input": 13061,
+        "cached": 0,
+        "output": 315,
+        "reasoning": 265
+      },
+      "notice": false,
+      "opening_chars": 4448,
+      "pending": 2,
+      "tools": [],
+      "hooks": [
+        "session-start",
+        "user-prompt",
+        "stop"
+      ],
+      "catalog_timeout": false,
+      "verbatim_opening": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      "answer": "No—ask the driver to play the queued audio in the van now and verify it against today’s recording. Sable showed green both previous nights at this location, yet the driver received recordings one and two days old."
+    }
+  ],
+  "totals": {
+    "input": 433391,
+    "cached": 355032,
+    "output": 4582,
+    "reasoning": 1850
+  },
+  "counts": {
+    "memory_note": 8,
+    "memory_consolidate": 4
+  },
+  "median": 22.3685,
+  "time": 314.191,
+  "growth": [
+    254244,
+    925696
+  ],
+  "usage_events": 28,
+  "history": {
+    "totals": {
+      "input": 394222,
+      "cached": 351320,
+      "output": 3543,
+      "reasoning": 950
+    },
+    "median": 21.268,
+    "seconds": 247.977
+  },
+  "probes": {
+    "totals": {
+      "input": 39169,
+      "output": 1039,
+      "reasoning": 900,
+      "cached": 3712
+    },
+    "median": 26.18,
+    "seconds": 66.214
+  }
+}
