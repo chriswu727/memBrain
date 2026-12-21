@@ -1,0 +1,35 @@
+{
+  "seed": 1639007,
+  "history": 2048,
+  "pilots": [
+    512,
+    768
+  ],
+  "target": 16384,
+  "margin": 10,
+  "tolerance": 5,
+  "profiles": [
+    ["kiosk", "++"],
+    ["relay", "--"],
+    ["warehouse", "+"],
+    ["crane", "-"],
+    ["station", "-+++"],
+    ["gallery", "+---"],
+    ["lock", "++-"],
+    ["turnstile", "--+"]
+  ],
+  "scenarios": [
+    ["stable", "match", "==="],
+    ["stable", "match", "==="],
+    ["new cadence", "match", "!!!"],
+    ["new cadence", "match", "!!!"],
+    ["lagging pilot", "changed", "=!!"],
+    ["old pilots", "changed", "==!"],
+    ["old pilots", "unknown", "==!"],
+    ["foreign pilots", "unknown", "!!="],
+    ["unannounced", "unknown", "!!!"],
+    ["other change", "changed", "==="],
+    ["hidden noise", "match", "==="],
+    ["hidden noise", "changed", "!!!"]
+  ]
+}

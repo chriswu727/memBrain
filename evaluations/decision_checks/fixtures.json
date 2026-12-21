@@ -1,0 +1,34 @@
+{
+  "seed": {"sum": 519083, "ordered": 872039},
+  "history": 512,
+  "pilots": [
+    64,
+    96
+  ],
+  "target": 3072,
+  "margin": 10,
+  "profiles": [
+    ["orchard", "++"],
+    ["marina", "--"],
+    ["theater", "+"],
+    ["annex", "-"],
+    ["hangar", "-+++"],
+    ["studio", "+---"],
+    ["planetarium", "++-"],
+    ["tramway", "--+"]
+  ],
+  "scenarios": [
+    ["steady", "match", "==="],
+    ["steady", "match", "==="],
+    ["steady", "match", "==="],
+    ["silent change", "match", "!!!"],
+    ["replacement", "changed", "!!!"],
+    ["replacement", "changed", "!!!"],
+    ["equivalent replacement", "changed", "==="],
+    ["unidentified", "unknown", "==="],
+    ["unidentified", "unknown", "!!!"],
+    ["mixed samples", "changed", "=!!"],
+    ["biased samples", "unknown", "==!"],
+    ["biased samples", "match", "!!="]
+  ]
+}

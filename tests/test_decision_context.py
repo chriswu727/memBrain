@@ -36,7 +36,10 @@ def test_no_model_supplied_scope_and_no_change_to_generic_mcp(tmp_path):
     server = create_server(client, directory=tmp_path)
     assert "memory_decisions" in server.instructions and "current requirements" in server.instructions
     tool, = [tool for tool in asyncio.run(server.list_tools()) if tool.name == "memory_decisions"]
-    assert not tool.inputSchema["properties"] and tool.annotations.readOnlyHint
+    assert set(tool.inputSchema["properties"]) == {"check"} and tool.annotations.readOnlyHint
+    assert not tool.inputSchema.get("required")
+    for schema in tool.inputSchema.get("$defs", {}).values():
+        assert not {"workspace", "brain_id", "user_id", "branch"} & schema.get("properties", {}).keys()
     assert "memory_decisions" not in {t.name for t in asyncio.run(create_server(client).list_tools())}
     assert "No complete" in _call(server, "memory_decisions", {})["context"]
     assert client.trace == []

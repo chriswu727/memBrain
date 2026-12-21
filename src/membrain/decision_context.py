@@ -3,7 +3,7 @@
 from .choice_outcomes import CAUTION, GUIDANCE, lessons
 from .decision_criteria import MAX_EXAMPLES, MAX_OUTCOME_SOURCES
 from .experience_render import _group, witness
-from .helpers import local_date
+from .helpers import digest, local_date
 from .privacy import neutralize
 from .relationship import kept_out
 
@@ -52,7 +52,7 @@ def _example(example, workspace, boundaries):
     state = view["criterion_state"]
     scoped = lessons(view["sources"], witnesses) if state in GUIDANCE else None
     guide = f"{GUIDANCE[state]} {CAUTION}" if state in GUIDANCE else _GUIDE[state]
-    lines = [scoped[0] if scoped else guide]
+    lines = [scoped.guidance if scoped else guide]
     choices = (ref for ref in view["sources"] if ref["mode"] in ("use", "switch"))
     labels = {ref["sequence"]: n for n, ref in enumerate(choices, 1)}
     for ref in view["sources"]:
@@ -64,7 +64,7 @@ def _example(example, workspace, boundaries):
                 label = f"{ref['stance']} after choice {labels[ref['choice']]}"
                 if scoped and (setting := ref.get("setting")):
                     condition = neutralize(item["text"][slice(*setting["span"])])
-                    label += f' · {scoped[1][setting["root"]]} "{condition}"'
+                    label += f' · {scoped.labels[setting["root"]]} "{condition}"'
             else:
                 label = f"choice {labels[ref['sequence']]}"
             lines.append(f"- [{date} · {label}] {text}")
@@ -74,10 +74,13 @@ def _example(example, workspace, boundaries):
             continue
         reason = text[slice(*ref["reason"])]
         lines.append(f"- [{date} · {ref['stance']} · reason “{reason}”] {text}")
-    return "\n".join(lines), checked[0]
+    checks = scoped.checks if scoped else []
+    if state in GUIDANCE and not checks:
+        checks = [{"setting": None, "confidence": "limited", "basis": "unscoped"}]
+    return "\n".join(lines), checked[0], checks
 
 
-def for_host(client, workspace, *, limit=2200):
+def for_host(client, workspace, *, limit=2200, connection=None, check=None):
     """Spend the budget only on complete groups. Never keep a partial set or cache an old answer."""
     from .host import _boundaries, _trace
 
@@ -85,15 +88,44 @@ def for_host(client, workspace, *, limit=2200):
     page = client.decision_examples(workspace=workspace)
     if not isinstance(page, dict) or not isinstance(page.get("examples"), list):
         raise ValueError("Invalid decision examples.")
-    context, ids = _HEADER, []
+    context, ids, assessments = _HEADER, [], []
+    position = 0
     for example in page["examples"][:MAX_EXAMPLES]:
         group = _example(example, workspace, boundaries)
         if group:
-            lines, sources = group
+            lines, sources, checks = group
             if len(context) + len(lines) + len(_END) + 1 <= limit and not set(sources).intersection(ids):
                 context += "\n" + lines
                 ids.extend(sources)
+                position += 1
+                if connection and checks:
+                    assessments.append((position, example, sources, checks))
+    # Rebuild the same bounded page on every call. A different brain, revision,
+    # visible set, position or MCP connection must not silently retarget a check.
+    available = []
+    if assessments:
+        snapshot = digest([connection, client.brain_id, workspace, context,
+                           [example for _, example, _, _ in assessments]])
+        for number, _, sources, checks in assessments:
+            for assessment in checks:
+                ref = digest([snapshot, number, assessment])[:24]
+                if check is not None and check.ref == ref:
+                    from .decision_check import evaluate
+
+                    _trace(client, sources)
+                    return evaluate(assessment, check)
+                available.append({"ref": ref, "example": number, **assessment})
+    if check is not None:
+        _trace(client, [])
+        return {"error": "Decision evidence changed or is unavailable. Discard the old advice.", "action": "reassess"}
     _trace(client, ids)
     if not ids:
         return {"context": "No complete recent examples available here. Use the current request alone."}
-    return {"context": context + _END}
+    result = {"context": context + _END}
+    if available:
+        result["checks"] = available
+        result["guidance"] = (
+            "Use supported history only as a routine tie-breaker when conditions match. Verify tentative or "
+            "limited evidence and changed or unknown conditions. Use check with the relevant ref, fit and stakes. "
+            "Compare two independent current trials only if safe and authorized. Never infer measurements.")
+    return result

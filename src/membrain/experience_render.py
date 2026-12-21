@@ -294,7 +294,7 @@ def annotate(histories, ordered, witnesses, spare):
 
             scoped = lessons(history["sources"], witnesses) if history["criterion_state"] in GUIDANCE else None
             if scoped:
-                hint = "outcomes worth comparing. " + scoped[0].rstrip(".")
+                hint = "outcomes worth comparing. " + scoped.guidance.rstrip(".")
             # User words belong only on cited data lines, never in the instruction header.
             labels = ", ".join(f"E{i + 1} ({ref['stance']})" for i, ref in zip(indices, history["sources"], strict=True))
             for i, ref in zip(indices, history["sources"], strict=True):
@@ -303,7 +303,7 @@ def annotate(histories, ordered, witnesses, spare):
                     markers[i] += f"{ref['stance']} after E{positions[choice['event_id']] + 1} · "
                     if scoped and (setting := ref.get("setting")):
                         text = witnesses[ref["event_id"]]["text"]
-                        markers[i] += f'{scoped[1][setting["root"]]} "{neutralize(text[slice(*setting["span"])])}" · '
+                        markers[i] += f'{scoped.labels[setting["root"]]} "{neutralize(text[slice(*setting["span"])])}" · '
                     continue
                 if ref["stance"] == "choice":
                     markers[i] += "choice · "
