@@ -1,0 +1,6 @@
+[
+  ["harbor",["dock sensors","quay instruments","rail beacons","train transmitters","visitor badges"],true],
+  ["orchard",["field meters","orchard gauges","packing scales","sorting scales","delivery cards"],false],
+  ["stage",["guitar tracks","吉他录音","voice samples","speech clips","hall monitors"],true],
+  ["workshop",["lathe probes","turning sensors","spray meters","涂装仪表","bench logs"],false]
+]

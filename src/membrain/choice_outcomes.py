@@ -17,18 +17,55 @@ GUIDANCE = {
 CAUTION = "No cause or standing preference established."
 
 
+def _setting(text, claim, seq):
+    """Store only a span in the verified result and a direct reference to the first such result."""
+    if not isinstance(claim, dict) or set(claim) - {"quote", "same_as"}:
+        return None
+    root = claim.get("same_as", seq)
+    quote = claim.get("quote")
+    if (type(root) is not int or root < 1 or ("same_as" in claim and root >= seq)
+            or not isinstance(quote, str) or not 1 <= len(quote) <= 60 or quote.strip() != quote
+            or not any(c.isalnum() for c in quote)):
+        return None
+    start = text.find(quote)
+    end = start + len(quote)
+    if start < 0 or text.find(quote, start + 1) >= 0:
+        return None
+    if any(0 < i < len(text) and all(c.isascii() and c.isalnum() for c in text[i - 1:i + 1])
+           for i in (start, end)):
+        return None
+    return {"span": [start, end], "root": root}
+
+
+def _condition(text, setting, seq):
+    if not isinstance(setting, dict) or type(setting.get("root")) is not int:
+        return None
+    span = setting.get("span")
+    if not isinstance(span, list) or len(span) != 2 or any(type(i) is not int for i in span):
+        return None
+    claim = {"quote": text[slice(*span)]}
+    if setting["root"] != seq:
+        claim["same_as"] = setting["root"]
+    return claim if _setting(text, claim, seq) == setting else None
+
+
 def result_fields(event, claim, boundaries):
     from .decision_criteria import _direct_feedback, feedback_span
 
-    if (not isinstance(claim, dict) or set(claim) - {"kind", "choice", "quote", "compare_to"}
+    if (not isinstance(claim, dict) or set(claim) - {"kind", "choice", "quote", "compare_to", "condition"}
             or claim.get("kind") not in KINDS or type(claim.get("choice")) is not int
             or not 0 < claim["choice"] < event["sequence"]):
         return None
     text = _direct_feedback(event, boundaries)
     span = feedback_span(text, claim.get("quote")) if text else None
     if span:
-        return dict(version=VERSION, mode="outcome", reason=span, stance=claim["kind"], choice=claim["choice"],
-                    group=digest([VERSION, event["event_id"], event["revision"]]))
+        fields = dict(version=VERSION, mode="outcome", reason=span, stance=claim["kind"], choice=claim["choice"],
+                      group=digest([VERSION, event["event_id"], event["revision"]]))
+        if "condition" in claim:
+            if not (setting := _setting(claim["quote"], claim["condition"], event["sequence"])):
+                return None
+            fields["setting"] = setting
+        return fields
 
 
 def _key(event, fields):
@@ -37,7 +74,8 @@ def _key(event, fields):
 
 def _proof(event, fields):
     return digest([_key(event, fields), fields["criterion_key"], fields["outcome_root"], fields["mode"],
-                   fields.get("choice"), fields["stance"], fields.get("reason"), *[fields.get(k) for k in FIELDS]])
+                   fields.get("choice"), fields["stance"], fields.get("reason"), *[fields.get(k) for k in FIELDS],
+                   *([fields["setting"]] if "setting" in fields else [])])
 
 
 def _bind(event, fields, key, root):
@@ -53,6 +91,8 @@ def valid_result(event, fields, boundaries):
         return False
     claim = dict(quote=event["observed"]["content"]["text"][slice(*span)],
                  kind=fields.get("stance"), choice=fields.get("choice"))
+    if "setting" in fields:
+        claim["condition"] = _condition(claim["quote"], fields["setting"], event["sequence"])
     expected = result_fields(event, claim, boundaries)
     if not expected:
         return False
@@ -65,7 +105,7 @@ def attach(conn, params, outcomes, checked, proposals, prior, submitted, links, 
     if not outcomes:
         return
     reserved = {old_id for old_id, _, _ in links.values()}
-    bound = {}
+    bound, settings = {}, {}
 
     def resolve(seq, token):
         if type(seq) is not int or not 0 < seq < current:
@@ -104,6 +144,15 @@ def attach(conn, params, outcomes, checked, proposals, prior, submitted, links, 
             continue
         if not key:
             key = _key(choice, meta)
+        if "setting" in fields:
+            first = fields["setting"]["root"]
+            # The comparison or target token already binds the entire earlier
+            # group. Never let a condition join two different effects or form a chain.
+            if first == current:
+                settings[current] = key
+            elif settings.get(first) != key:
+                if root not in prior or first not in prior[root][1].get("setting_roots", ()):
+                    continue
         if "criterion_key" not in meta:
             if target in prior:
                 bound[target] = (choice, meta)
@@ -125,7 +174,8 @@ def attach(conn, params, outcomes, checked, proposals, prior, submitted, links, 
 
 def link_proof(choice, result, kind):
     """The same endpoints and outcome must travel together on the wire."""
-    return digest([VERSION, [[r[k] for k in ("event_id", "revision", "sequence")] for r in (choice, result)], kind])
+    return digest([VERSION, [[r[k] for k in ("event_id", "revision", "sequence")] for r in (choice, result)], kind,
+                   *([result["setting"]] if "setting" in result else [])])
 
 
 def classify(sources, items):
@@ -135,7 +185,7 @@ def classify(sources, items):
     root = sources[0].get("outcome_root")
     if type(root) is not int:
         return None
-    choices, seen, kinds, last = {}, set(), set(), 0
+    choices, seen, kinds, settings, last = {}, set(), set(), set(), 0
     for ref in sources:
         item = items[ref["event_id"]]
         seq, mode = ref["sequence"], ref["mode"]
@@ -153,19 +203,79 @@ def classify(sources, items):
                 or feedback_span(item["text"], item["text"][slice(*span)]) != span
                 or ref.get("link") != link_proof(choices[target], ref, kind)):
             return None
+        if "setting" in ref:
+            condition = _condition(item["text"][slice(*span)], ref["setting"], seq)
+            if not condition or ("same_as" in condition and condition["same_as"] not in settings):
+                return None
+            if "same_as" not in condition:
+                settings.add(seq)
         seen.add(target)
         kinds.add(kind)
     if not seen or seen != choices.keys():
         return None
     if len(kinds) > 1:
         return "mixed_outcomes"
+    return ("repeated_" if _independent(choices.values(), items) else "observed_") + next(iter(kinds))
+
+
+def _independent(choices, items):
     decisions = []
-    for ref in choices.values():
+    for ref in choices:
         item = items[ref["event_id"]]
         decisions.append((item["conversation_id"], item["text"][slice(*ref["purpose"])].casefold(),
                           item["text"][slice(*ref["value"])].casefold()))
-    independent = any(a != x and b != y and c != z for a, b, c in decisions for x, y, z in decisions)
-    return ("repeated_" if independent else "observed_") + next(iter(kinds))
+    return any(a != x and b != y and c != z for a, b, c in decisions for x, y, z in decisions)
+
+
+def lessons(sources, items):
+    """Derive scoped advice from verified witnesses on every read. Never count mentions as trials."""
+    choices = {r["sequence"]: r for r in sources if r["mode"] != "outcome"}
+    buckets, labels, phrases = {}, {}, {}
+    for ref in sources:
+        if ref["mode"] != "outcome":
+            continue
+        root = ref.get("setting", {}).get("root")
+        if root is not None:
+            labels.setdefault(root, f"S{len(labels) + 1}")
+            text = items[ref["event_id"]]["text"]
+            phrases.setdefault(root, set()).add(text[slice(*ref["setting"]["span"])].casefold())
+        buckets.setdefault(root, {}).setdefault(ref["stance"], set()).add(ref["choice"])
+    unknown = buckets.pop(None, {})
+    if not buckets:
+        # Legacy histories still carry the choice/result links. If a repeated
+        # observation has a counterexample, call out the risk of relying on it.
+        if len(unknown) == 2:
+            repeated = [kind for kind, targets in unknown.items()
+                        if _independent((choices[t] for t in targets), items)]
+            if repeated:
+                return ("Both benefits and downsides were reported. Repeated " + " and ".join(repeated)
+                        + " evidence has counterexamples. Suspend transfer until the conditions are clear. "
+                        + CAUTION), labels
+        return None
+    advice = []
+    for root, sides in buckets.items():
+        if len(sides) > 1:
+            # A counterexample vetoes an unrestricted transfer regardless of
+            # recency or how often one successful trial was described.
+            summary = "conflicting results. Suspend transfer and check what differed"
+        else:
+            kind, targets = next(iter(sides.items()))
+            # Equal wording cannot prove equivalence, but a contrary result
+            # with the same wording is enough to question a separate grouping.
+            overlaps = any(phrases[root] & phrases[k] and other.keys() - sides.keys()
+                           for k, other in buckets.items() if k != root)
+            if overlaps:
+                summary = "overlapping counterevidence. Check applicability first"
+            elif unknown.keys() - sides.keys():
+                summary = "Unscoped counterevidence. Check applicability first"
+            elif _independent((choices[t] for t in targets), items):
+                summary = ("recurring benefit. Consider if applicable" if kind == "benefit"
+                           else "recurring cost. Prefer a safeguard if applicable")
+            else:
+                summary = f"{kind} lacks independent confirmation. Check before relying on it"
+        advice.append(f"{labels[root]}: {summary}.")
+    return ("Within this example, match conditions before transfer. If they overlap or are unclear, check first. "
+            + " ".join(advice) + " " + CAUTION), labels
 
 
 def view(key, reports):
@@ -181,6 +291,8 @@ def view(key, reports):
             target = fields["choice"]
             if target not in choices:
                 return None
+            if "setting" in fields:
+                ref["setting"] = fields["setting"]
             ref.update(choice=target, reason=fields["reason"], link=link_proof(choices[target], ref, fields["stance"]))
         else:
             if event["sequence"] == fields["outcome_root"] and _key(event, fields) != key:

@@ -1,6 +1,6 @@
 """Label only complete groups of first-person reports already visible to the host."""
 
-from .choice_outcomes import CAUTION, GUIDANCE
+from .choice_outcomes import CAUTION, GUIDANCE, lessons
 
 _HINTS = {
     "pattern": "repeated use for the same purpose",
@@ -138,9 +138,9 @@ def supplement(context, witnesses, unavailable, allowed):
     originals = context.get("originals")
     minimum, maximum = 2, MAX_HISTORY_REPORTS
     if "criterion" in context:
-        from .decision_criteria import MAX_REPORTS
+        from .decision_criteria import MAX_OUTCOME_SOURCES
 
-        change, maximum = context["criterion"], MAX_REPORTS
+        change, maximum = context["criterion"], MAX_OUTCOME_SOURCES
         if not isinstance(change, dict) or "criterion_state" not in change or "original" in context:
             return None
     elif "comparison" in context:
@@ -292,12 +292,18 @@ def annotate(histories, ordered, witnesses, spare):
         if "criterion_state" in history:
             from .privacy import neutralize
 
+            scoped = lessons(history["sources"], witnesses) if history["criterion_state"] in GUIDANCE else None
+            if scoped:
+                hint = "outcomes worth comparing. " + scoped[0].rstrip(".")
             # User words belong only on cited data lines, never in the instruction header.
             labels = ", ".join(f"E{i + 1} ({ref['stance']})" for i, ref in zip(indices, history["sources"], strict=True))
             for i, ref in zip(indices, history["sources"], strict=True):
                 if ref["mode"] == "outcome":
                     choice = next(r for r in history["sources"] if r["sequence"] == ref["choice"])
                     markers[i] += f"{ref['stance']} after E{positions[choice['event_id']] + 1} · "
+                    if scoped and (setting := ref.get("setting")):
+                        text = witnesses[ref["event_id"]]["text"]
+                        markers[i] += f'{scoped[1][setting["root"]]} "{neutralize(text[slice(*setting["span"])])}" · '
                     continue
                 if ref["stance"] == "choice":
                     markers[i] += "choice · "

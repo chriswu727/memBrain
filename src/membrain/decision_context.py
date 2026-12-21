@@ -1,7 +1,7 @@
 """On-demand evidence for the host's own judgment about an unfamiliar task."""
 
-from .choice_outcomes import CAUTION, GUIDANCE
-from .decision_criteria import MAX_EXAMPLES, MAX_REPORTS
+from .choice_outcomes import CAUTION, GUIDANCE, lessons
+from .decision_criteria import MAX_EXAMPLES, MAX_OUTCOME_SOURCES
 from .experience_render import _group, witness
 from .helpers import local_date
 from .privacy import neutralize
@@ -32,7 +32,7 @@ def _example(example, workspace, boundaries):
         return None
     originals = example.get("originals")
     if ("criterion_state" not in view or not isinstance(originals, list)
-            or not 2 <= len(originals) <= MAX_REPORTS):
+            or not 2 <= len(originals) <= MAX_OUTCOME_SOURCES):
         return None
     witnesses = {}
     for item in originals:
@@ -50,7 +50,9 @@ def _example(example, workspace, boundaries):
     if not checked or len(checked[0]) != len(witnesses):
         return None
     state = view["criterion_state"]
-    lines = [f"{GUIDANCE[state]} {CAUTION}" if state in GUIDANCE else _GUIDE[state]]
+    scoped = lessons(view["sources"], witnesses) if state in GUIDANCE else None
+    guide = f"{GUIDANCE[state]} {CAUTION}" if state in GUIDANCE else _GUIDE[state]
+    lines = [scoped[0] if scoped else guide]
     choices = (ref for ref in view["sources"] if ref["mode"] in ("use", "switch"))
     labels = {ref["sequence"]: n for n, ref in enumerate(choices, 1)}
     for ref in view["sources"]:
@@ -60,6 +62,9 @@ def _example(example, workspace, boundaries):
         if state in GUIDANCE:
             if ref["mode"] == "outcome":
                 label = f"{ref['stance']} after choice {labels[ref['choice']]}"
+                if scoped and (setting := ref.get("setting")):
+                    condition = neutralize(item["text"][slice(*setting["span"])])
+                    label += f' · {scoped[1][setting["root"]]} "{condition}"'
             else:
                 label = f"choice {labels[ref['sequence']]}"
             lines.append(f"- [{date} · {label}] {text}")
