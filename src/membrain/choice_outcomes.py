@@ -194,6 +194,8 @@ def classify(sources, items):
             return None
         last = seq
         if mode in ("use", "switch") and ref.get("stance") == "choice":
+            if "setting" in ref:
+                return None
             choices[seq] = ref
             continue
         target, kind, span = ref.get("choice"), ref.get("stance"), ref.get("reason")
@@ -227,6 +229,15 @@ def _independent(choices, items):
     return any(a != x and b != y and c != z for a, b, c in decisions for x, y, z in decisions)
 
 
+def _after_dispute(reports):
+    """Consider only choices made after the first conflict and the last contrary report."""
+    latest = reports[-1]["stance"]
+    conflict = next(r["sequence"] for r in reports if r["stance"] != reports[0]["stance"])
+    contrary = max(r["sequence"] for r in reports if r["stance"] != latest)
+    # A delayed report can stop transfer. It cannot turn an old trial into a new one.
+    return latest, {r["choice"] for r in reports if r["choice"] > max(conflict, contrary)}
+
+
 def lessons(sources, items):
     """Derive scoped advice from verified witnesses on every read. Never count mentions as trials."""
     choices = {r["sequence"]: r for r in sources if r["mode"] != "outcome"}
@@ -254,25 +265,29 @@ def lessons(sources, items):
         return None
     advice = []
     for root, sides in buckets.items():
-        if len(sides) > 1:
-            # A counterexample vetoes an unrestricted transfer regardless of
-            # recency or how often one successful trial was described.
-            summary = "conflicting results. Suspend transfer and check what differed"
+        disputed = len(sides) > 1
+        if disputed:
+            kind, targets = _after_dispute([r for r in sources if r.get("setting", {}).get("root") == root])
         else:
             kind, targets = next(iter(sides.items()))
-            # Equal wording cannot prove equivalence, but a contrary result
-            # with the same wording is enough to question a separate grouping.
-            overlaps = any(phrases[root] & phrases[k] and other.keys() - sides.keys()
-                           for k, other in buckets.items() if k != root)
-            if overlaps:
-                summary = "overlapping counterevidence. Check applicability first"
-            elif unknown.keys() - sides.keys():
-                summary = "Unscoped counterevidence. Check applicability first"
-            elif _independent((choices[t] for t in targets), items):
+        # Equal wording cannot prove equivalence, but a contrary result
+        # with the same wording is enough to question a separate grouping.
+        overlaps = any(phrases[root] & phrases[k] and other.keys() - {kind}
+                       for k, other in buckets.items() if k != root)
+        if overlaps:
+            summary = "overlapping counterevidence. Check applicability first"
+        elif unknown.keys() - {kind}:
+            summary = "Unscoped counterevidence. Check applicability first"
+        elif _independent((choices[t] for t in targets), items):
+            if disputed:
+                summary = f"recent {kind} after conflicting results. Recheck earlier exceptions before applying"
+            else:
                 summary = ("recurring benefit. Consider if applicable" if kind == "benefit"
                            else "recurring cost. Prefer a safeguard if applicable")
-            else:
-                summary = f"{kind} lacks independent confirmation. Check before relying on it"
+        elif disputed:
+            summary = "conflicting results. Suspend transfer and check what differed"
+        else:
+            summary = f"{kind} lacks independent confirmation. Check before relying on it"
         advice.append(f"{labels[root]}: {summary}.")
     return ("Within this example, match conditions before transfer. If they overlap or are unclear, check first. "
             + " ".join(advice) + " " + CAUTION), labels

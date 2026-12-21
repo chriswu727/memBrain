@@ -244,3 +244,47 @@ def test_another_host_session_can_revise_the_original_setting_without_rewriting_
     finally:
         with suppress(desktop.DesktopError):
             desktop.stop(directory)
+
+@pytest.mark.parametrize("direction", ["benefit", "cost"])
+def test_only_new_independent_trials_can_support_a_revised_direction(brain, monkeypatch, direction):
+    home = add(brain, 0)
+    add(brain, 1, same=home)
+    add(brain, 4, same=home)
+    for value, purpose in [("an envelope", "mailing prints"), ("a padded box", "moving albums")]:
+        brain.say(f"I used {value} for {purpose}.", conversation=purpose)
+        text = f"At home {value} " + ("kept everything dry." if direction == "benefit" else "let moisture in.")
+        brain.say(text, conversation=purpose)
+        page = pending(brain)
+        a, b = page["items"]
+        item = choice(page, a, dict(value=value, purpose=purpose, action="used", mode="use"))
+        result = outcome(page, b, a, direction, page["earlier"][0])
+        result["experience"]["outcome"]["condition"] = dict(quote="At home", same_as=home)
+        assert submit(brain, [item, result], page["through_sequence"])["linked_outcomes"]
+        if value == "an envelope":
+            assert "Suspend transfer" in render(brain)
+    expected = f"recent {direction} after conflicting results"
+    context = render(brain)
+    assert expected in context and TASKS[4][2] in context and TASKS[0][2] in context
+    ids = [r["event_id"] for r in discover(brain)[0]["criterion"]["sources"]]
+    assert expected in RankedHits(brain, monkeypatch).context(ids[-1:])
+    # A later contrary result from a previous trial puts the guidance on hold again.
+    message = "At home I had a different outcome this time."
+    brain.say(message, conversation="update")
+    page = pending(brain)
+    delayed = outcome(page, page["items"][0], page["earlier"][0], "benefit" if direction == "cost" else "cost")
+    delayed["experience"]["outcome"]["condition"] = dict(quote="At home", same_as=home)
+    assert submit(brain, [delayed], page["through_sequence"])["linked_outcomes"]
+    assert "Suspend transfer" in render(brain) and expected not in render(brain)
+
+
+def test_late_feedback_on_old_trials_cannot_reactivate_a_disputed_lesson(brain):
+    home = add(brain, 0)
+    add(brain, 1, same=home)
+    add(brain, 4, same=home)
+    for i in range(2):
+        brain.say(f"At home I was still happy with item {i}.", conversation=f"late-{i}")
+        page = pending(brain)
+        entry = outcome(page, page["items"][0], page["earlier"][i], "benefit")
+        entry["experience"]["outcome"]["condition"] = dict(quote="At home", same_as=home)
+        assert submit(brain, [entry], page["through_sequence"])["linked_outcomes"]
+    assert "Suspend transfer" in render(brain)
