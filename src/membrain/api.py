@@ -99,7 +99,14 @@ class OutcomeCondition(RuntimeBody):
     same_as: RuntimeRevision | None = None
 
 
+class OutcomePrediction(RuntimeBody):
+    through: RuntimeRevision
+    direction: Literal["benefit", "cost"]
+    via: Literal["use_history", "use_current", "use_target"]
+
+
 class ChoiceOutcome(RuntimeBody):
+    prediction: OutcomePrediction | None = None
     choice: RuntimeRevision
     kind: Literal["benefit", "cost"]
     quote: Annotated[str, Field(min_length=1, max_length=120)]

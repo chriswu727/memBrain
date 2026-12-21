@@ -1568,7 +1568,12 @@ class MemoryService:
             raise DomainError("validation_failed", "Invalid workspace label.")
         with reading(), self.database.transaction(principal) as conn:
             brain = self._brain(conn, principal, brain_id)
-            return {"examples": examples(self, conn, principal, brain, workspace)}
+            page = {"examples": examples(self, conn, principal, brain, workspace)}
+            if page["examples"] and not brain["recording_paused"]:
+                from .experience_index import review_token
+
+                page["prediction_window"] = dict(review_token(brain), through=brain["durable_sequence"])
+            return page
 
     def timeline(self, principal, brain_id, *, roles=("user",), max_characters=8000, max_item_characters=1500,
                  limit=200, exclude_conversation=None, event_ids=None, conversation_id=None, before_sequence=None,

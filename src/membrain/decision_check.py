@@ -31,6 +31,8 @@ class Pair(BaseModel):
 
 class Observation(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
+    on_target: Annotated[bool, Field(description="Both options measured directly under the target conditions, "
+                                                "not on a proxy or smaller pilot.")] = False
     goal: Literal["minimize", "maximize"]
     margin: Annotated[Metric, Field(ge=0, description="Minimum meaningful absolute difference, in metric units.")]
     pairs: Annotated[list[Pair], Field(min_length=1, max_length=6,
@@ -42,6 +44,7 @@ class DecisionCheck(BaseModel):
     ref: Annotated[str, Field(pattern="^[0-9a-f]{24}$")]
     fit: Literal["match", "changed", "unknown"]
     stakes: Literal["routine", "consequential"]
+    recording_capture: Annotated[str | None, Field(max_length=160)] = None
     environment: Environment | None = None
     observation: Observation | None = None
 
@@ -54,6 +57,14 @@ def evaluate(history, check: DecisionCheck):
     env = check.environment
     if env and not all(env.matches(reading) for reading in env.previous):
         result.update(fit="changed", environment_shift=True)
+    if (not impact and history.get("unreliable_trials")
+            and not (check.observation and check.observation.on_target)):
+        if result["fit"] == "match" and history["basis"] == "observed_recovery" and not check.observation:
+            return dict(result, action="use_history", reason="observed_recovery", direction=history["direction"],
+                        guidance="Use the later actual results as a tie-breaker. Previous pilot predictions failed.")
+        return dict(result, action="reassess", reason="unreliable_trials",
+                    guidance="Previous pilots repeatedly failed. Check the target directly or ask. "
+                             "Do not repeat the same pilot.")
     if observation := check.observation:
         if env:
             if any(p.condition is None or not env.matches(p.condition) for p in observation.pairs):

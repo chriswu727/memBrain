@@ -1,0 +1,18 @@
+{
+  "seed": 72810341,
+  "rows": 2048,
+  "history": 512,
+  "pilots": [96, 128],
+  "streams": [
+    ["unchanged", "000000", "000000"],
+    ["lasting switch", "111111", "111111"],
+    ["early switch", "011111", "011111"],
+    ["late switch", "000111", "000111"],
+    ["short reversal", "110000", "110000"],
+    ["oscillation", "101010", "101010"],
+    ["lagging sample", "111111", "001111"],
+    ["stale sample", "111111", "000000"],
+    ["unrelated sample", "011111", "100000"],
+    ["return with delay", "111000", "011100"]
+  ]
+}

@@ -62,6 +62,8 @@ def _example(example, workspace, boundaries):
         if state in GUIDANCE:
             if ref["mode"] == "outcome":
                 label = f"{ref['stance']} after choice {labels[ref['choice']]}"
+                if prediction := ref.get("prediction"):
+                    label += f" · predicted {prediction['direction']} ({prediction['via']})"
                 if scoped and (setting := ref.get("setting")):
                     condition = neutralize(item["text"][slice(*setting["span"])])
                     label += f' · {scoped.labels[setting["root"]]} "{condition}"'
@@ -80,7 +82,7 @@ def _example(example, workspace, boundaries):
     return "\n".join(lines), checked[0], checks
 
 
-def for_host(client, workspace, *, limit=2200, connection=None, check=None):
+def for_host(client, workspace, *, limit=2200, connection=None, check=None, predictions=None, directory=None):
     """Spend the budget only on complete groups. Never keep a partial set or cache an old answer."""
     from .host import _boundaries, _trace
 
@@ -106,14 +108,27 @@ def for_host(client, workspace, *, limit=2200, connection=None, check=None):
     if assessments:
         snapshot = digest([connection, client.brain_id, workspace, context,
                            [example for _, example, _, _ in assessments]])
-        for number, _, sources, checks in assessments:
+        for number, selected, sources, checks in assessments:
             for assessment in checks:
                 ref = digest([snapshot, number, assessment])[:24]
                 if check is not None and check.ref == ref:
                     from .decision_check import evaluate
 
                     _trace(client, sources)
-                    return evaluate(assessment, check)
+                    result = evaluate(assessment, check)
+                    if (check.recording_capture and predictions is not None and assessment["setting"]
+                            and "direction" in result and (window := page.get("prediction_window"))):
+                        from .host_recording import _target, note_revision
+
+                        revision = note_revision(directory, client, check.recording_capture)
+                        if revision == window["recording_revision"]:
+                            refs = selected["criterion"]["sources"]
+                            roots = list(dict.fromkeys(r["setting"]["root"] for r in refs if "setting" in r))
+                            setting = roots[int(assessment["setting"][1:]) - 1]
+                            result["prediction"] = predictions.issue(
+                                _target(client), window, refs[0]["outcome_root"], setting, result,
+                                on_target=bool(check.observation and check.observation.on_target))
+                    return result
                 available.append({"ref": ref, "example": number, **assessment})
     if check is not None:
         _trace(client, [])

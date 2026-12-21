@@ -254,7 +254,10 @@ def _offer_experiences(result, offered, batch):
                     'only, even across languages or contrary results, add same_as inside condition with the first '
                     'result id for that setting, never the choice id. Earlier conditions show the 1-based result '
                     'position starting with first_outcome and the root result id. Keep different settings separate. '
-                    'Omit uncertain conditions. Never infer them from a benefit or cost.')
+                    'Omit uncertain conditions. Never infer them from a benefit or cost. '
+                    'If a memory_decisions prediction was actually made for this later choice, put its token '
+                    'beside id as prediction on the result entry only. Keep compare_to and same_as. '
+                    'Never treat the prediction itself as a report.')
         local_sessions = {m["id"]: m["session"] for m in result["messages"] if "session" in m}
         for kind in ("earlier", "anchors"):
             if earlier := offered.get(kind):
@@ -431,7 +434,8 @@ def _search_experiences(client, handed_out, search):
     return result
 
 
-def consolidate(client, cues=None, reviewed_through=None, *, handed_out: dict | None = None, search=None) -> dict:
+def consolidate(client, cues=None, reviewed_through=None, *, handed_out: dict | None = None, search=None,
+                predictions=None) -> dict:
     """One call of a host's consolidation tool, the way ``memory_consolidate`` answers it over MCP.
     An optional search between handout and submission adds read-only evidence to a stateful review.
 
@@ -497,7 +501,7 @@ def consolidate(client, cues=None, reviewed_through=None, *, handed_out: dict | 
             through = reviewed_through
         if cues is not None and not isinstance(cues, list):
             return {"error": "Each entry needs the message id from the batch and a list of cue phrases."}
-        items, feedback, outcomes = [], set(), set()
+        items, feedback, outcomes, predicted = [], set(), set(), set()
         # Two earlier choices can receive their first results together. The
         # service checks the first link in sequence order before admitting the next.
         review = batch
@@ -525,6 +529,14 @@ def consolidate(client, cues=None, reviewed_through=None, *, handed_out: dict | 
                 if "outcome" in entry["experience"]:
                     outcomes.add(entry["id"])
             _experience_proposal(entry, item, review)
+            if "prediction" in entry:
+                from .host_recording import _target
+
+                predicted.add(entry["id"])
+                if predictions is not None:
+                    proposal = item.get("experience")
+                    if forecast := predictions.take(_target(client), entry["prediction"], proposal):
+                        proposal["outcome"] = dict(proposal["outcome"], prediction=forecast)
             items.append(item)
         result = client.write_message_cues(items, model_version="host-agent", reviewed_through_sequence=through)
         if not stateless and handed_out == batch:
@@ -537,7 +549,7 @@ def consolidate(client, cues=None, reviewed_through=None, *, handed_out: dict | 
             remaining = None
         # Cue indexing alone cannot verify a link. A legacy service may omit receipts.
         receipt, caution = {}, ""
-        for kind, attempted in (("feedback", feedback), ("outcomes", outcomes)):
+        for kind, attempted in (("feedback", feedback), ("outcomes", outcomes), ("predictions", predicted)):
             if not attempted:
                 continue
             linked = result.get(f"linked_{kind}")
