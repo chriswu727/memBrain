@@ -175,3 +175,32 @@ def test_lost_ticket_and_bad_capture_do_not_create_feedback(tmp_path, monkeypatc
     finally:
         with suppress(desktop.DesktopError):
             desktop.stop(directory)
+
+
+@pytest.mark.skipif(not embedded_database.available(), reason="embedded PostgreSQL required")
+def test_ticket_binds_selected_example_even_with_another_group_last(tmp_path, monkeypatch):
+    directory = tmp_path / "brain"
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("MEMBRAIN_SEMANTIC", "0")
+    project = workspace.label(str(tmp_path))
+    try:
+        host.start(directory)
+        with host.ready_client(directory) as client:
+            server = create_server(client, directory=directory)
+            add(server, directory, project, 5, "cost")
+            root, _ = add(server, directory, project, 0, "benefit")
+            add(server, directory, project, 1, "benefit", root)
+            context = turn(directory, project, "request", "Which alarm now?")
+            capture = json.JSONDecoder().raw_decode(context.split("recording_capture=", 1)[1])[0]
+            first, second = _call(server, "memory_decisions", {})["checks"]
+            assert first["example"] == 1 and second["example"] == 2
+            assert first["setting"] == second["setting"] == "S1"
+            args = dict(ref=first["ref"], fit="match", stakes="routine", recording_capture=capture)
+            forecast = _call(server, "memory_decisions", dict(check=args))
+            _, receipt = add(server, directory, project, 2, "cost", root, forecast["prediction"])
+            assert receipt["linked_predictions"] == receipt["linked_outcomes"]
+            updated, other = _call(server, "memory_decisions", {})["checks"]
+            assert updated["feedback"]["misses"] == 1 and "feedback" not in other
+    finally:
+        with suppress(desktop.DesktopError):
+            desktop.stop(directory)

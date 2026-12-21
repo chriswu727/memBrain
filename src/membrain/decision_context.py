@@ -108,7 +108,7 @@ def for_host(client, workspace, *, limit=2200, connection=None, check=None, pred
     if assessments:
         snapshot = digest([connection, client.brain_id, workspace, context,
                            [example for _, example, _, _ in assessments]])
-        for number, _, sources, checks in assessments:
+        for number, selected, sources, checks in assessments:
             for assessment in checks:
                 ref = digest([snapshot, number, assessment])[:24]
                 if check is not None and check.ref == ref:
@@ -122,7 +122,7 @@ def for_host(client, workspace, *, limit=2200, connection=None, check=None, pred
 
                         revision = note_revision(directory, client, check.recording_capture)
                         if revision == window["recording_revision"]:
-                            refs = example["criterion"]["sources"]
+                            refs = selected["criterion"]["sources"]
                             roots = list(dict.fromkeys(r["setting"]["root"] for r in refs if "setting" in r))
                             setting = roots[int(assessment["setting"][1:]) - 1]
                             result["prediction"] = predictions.issue(

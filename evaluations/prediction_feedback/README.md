@@ -26,11 +26,11 @@ We froze runtime sources before creating the streams. This is a scripted host st
 | Prior | 80 | 80 | 730,691 | 81,122 | 811,813 | 1,851,547 |
 | With predictions | 90 | 50 | 652,721 | 50,811 | 703,532 | 1,821,236 |
 
-The candidate linked all 120 forecasts. It improved ten choices and lost none relative to the prior. All ten gains came from two profiles of pilot failure (six in stale samples and four in unrelated samples, across both orientations). In 20 decisions following independently confirmed recovery, it skipped the pilot and matched the prior's 18 correct choices. There was no improvement on the first three decisions of each stream. In particular the candidate cannot anticipate an unseen switch before observing any evidence.
+The candidate linked all 120 forecasts. It improved ten choices and lost none relative to the prior. All ten gains came from two patterns of pilot failure (six in stale samples and four in unrelated samples, across both orientations). In 20 decisions following independently confirmed recovery, it skipped the pilot and matched the prior's 18 correct choices. There was no improvement on the first three decisions of each stream. In particular the candidate cannot anticipate an unseen switch before observing any evidence.
 
 The candidate used 37.5% fewer verification rounds. Selected work plus checks fell 13.3%, while the actual double-run feedback protocol saved 1.6%. The last-winner control was cheaper for just two fewer correct decisions. Always selecting the heap was cheaper still because the penalties are asymmetric. Maximizing the number of correct decisions does not minimize total work.
 
-Median first decision time after initialization was 35.53 ms on the prior and 35.66 ms on the candidate (20 profiles per arm). Subsequent medians were 50.86 and 49.24 ms (100 per arm). This includes the MCP decision calls and any pilots, excluding prompt creation, target measurements and review. The candidate used 290 decision calls versus 320, with median compact initial response size growing from 1,641 to 1,762.5 characters. Runs were sequential on one machine. These timings do not establish a general speed improvement.
+Median first decision time after initialization was 35.53 ms on the prior and 34.07 ms on the candidate (20 profiles per arm). Subsequent medians were 50.86 and 47.71 ms (100 per arm). This includes the MCP decision calls and any pilots, excluding prompt creation, target measurements and review. The candidate used 290 decision calls versus 320, with median compact initial response size growing from 1,641 to 1,762.5 characters. Runs were sequential on one machine. These timings do not establish a general speed improvement.
 
 ## Randomized transfer and missing feedback
 
@@ -62,4 +62,4 @@ python -IB "$p/stress.py" --track
 python -IB "$p/score.py" "$scratch/prior.jsonl" "$scratch/candidate.jsonl"
 ```
 
-The local SHA-256 wheel digests were `42420d967dcd2fa902c64871597f99883fda935d61f0f3c64349d3947979ae74` (prior) and `afb1fbc22a61d3e3cafa9ad5b34d28fc2e2717f722b0fbe2a1e55b2ec5136f09` (candidate). No platform, release or real-model qualification is implied.
+The local SHA-256 wheel digests were `42420d967dcd2fa902c64871597f99883fda935d61f0f3c64349d3947979ae74` (prior) and `3e2ef28f064c532759b37719352c7c5da0a62aa56773c460aa752721f7ef091f` (candidate). A separate multi-example regression initially failed because prediction issuance used the last example on the page. After binding to the selected example, we reran both candidate experiments. All choices, links and cost counts matched the first run. Timings here use the corrected build. No platform, release or real-model qualification is implied.
