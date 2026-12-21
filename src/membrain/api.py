@@ -94,11 +94,17 @@ class FeedbackProposal(ExperienceSource):
     prior_source: Annotated[str, Field(min_length=64, max_length=64)] | None = None
 
 
+class OutcomeCondition(RuntimeBody):
+    quote: Annotated[str, Field(min_length=1, max_length=60)]
+    same_as: RuntimeRevision | None = None
+
+
 class ChoiceOutcome(RuntimeBody):
     choice: RuntimeRevision
     kind: Literal["benefit", "cost"]
     quote: Annotated[str, Field(min_length=1, max_length=120)]
     compare_to: RuntimeRevision | None = None
+    condition: OutcomeCondition | None = None
 
 
 class OutcomeProposal(ExperienceSource):

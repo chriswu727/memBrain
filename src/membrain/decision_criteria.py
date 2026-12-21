@@ -1,5 +1,6 @@
 """Tentative decision criteria across tasks. Only original user reports can supply evidence."""
 from collections import defaultdict
+from typing import NamedTuple
 
 from . import cognition
 from .experience_index import (
@@ -14,6 +15,7 @@ from .helpers import digest
 from .relationship import kept_out
 
 MAX_REPORTS = 8
+MAX_OUTCOME_SOURCES = 16  # Choices plus their results. Never take a prefix of a larger group.
 MAX_EXAMPLES = 3
 FEEDBACK_VERSION = "decision-feedback-v1"
 FEEDBACK_STATES = {"confirm": "confirmed", "limit": "conditional", "replace": "revised", "reject": "withdrawn"}
@@ -172,13 +174,13 @@ def attach_feedback(feedback, checked, proposals, prior, submitted):
 
 def classify(sources, items):
     """Reconstruct the latest explicit clarification, never resolve a dispute by counting votes."""
-    if not 2 <= len(sources) <= MAX_REPORTS:
+    if not 2 <= len(sources) <= MAX_OUTCOME_SOURCES:
         return None
     if "outcome_root" in sources[0]:
         from .choice_outcomes import classify as classify_outcomes
 
         return classify_outcomes(sources, items)
-    if sources[0].get("stance") != "support":
+    if len(sources) > MAX_REPORTS or sources[0].get("stance") != "support":
         return None
     stances, choices = set(), []
     last, feedback = 0, None
@@ -251,12 +253,18 @@ def _independent(groups):
 
 def _members(conn, params, ranked):
     """Fetch every member of each candidate, with one extra row to detect oversized groups."""
-    members = defaultdict(set)
+    members, ordinary = defaultdict(set), set()
     for row in conn.execute(
-            "SELECT g.key,c.event_id FROM unnest(%s::text[]) g(key) CROSS JOIN LATERAL ("
-            "SELECT event_id FROM memory_message_cues WHERE tenant_id=%s AND owner_id=%s AND brain_id=%s "
-            "AND experience->>'criterion_key'=g.key LIMIT %s) c", (ranked, *params, MAX_REPORTS + 1)):
+            "SELECT g.key,c.event_id,c.outcome FROM unnest(%s::text[]) g(key) CROSS JOIN LATERAL ("
+            "SELECT event_id,experience ? 'outcome_root' AS outcome FROM memory_message_cues "
+            "WHERE tenant_id=%s AND owner_id=%s AND brain_id=%s "
+            "AND experience->>'criterion_key'=g.key LIMIT %s) c", (ranked, *params, MAX_OUTCOME_SOURCES + 1)):
         members[row["key"]].add(row["event_id"])
+        if not row["outcome"]:
+            ordinary.add(row["key"])
+    for key in ordinary:
+        if len(members[key]) > MAX_REPORTS:
+            del members[key]
     return members
 
 
@@ -266,7 +274,7 @@ def include_review_evidence(service, conn, principal, brain, rows, previous):
     if not criteria:
         return {}
     members = _members(conn, service._params(principal, brain["id"]), sorted(criteria))
-    missing = {i for ids in members.values() if 2 <= len(ids) <= MAX_REPORTS for i in ids}
+    missing = {i for ids in members.values() if 2 <= len(ids) <= MAX_OUTCOME_SOURCES for i in ids}
     missing.difference_update(row["document"]["event_id"] for row in rows)
     if missing:
         scopes = {_scope(row["document"]) for row in rows}
@@ -276,6 +284,14 @@ def include_review_evidence(service, conn, principal, brain, rows, previous):
     return members
 
 
+class ReviewedOutcome(NamedTuple):
+    choice: int
+    text: str
+    cue: str
+    sequence: int
+    setting: dict | None
+
+
 def reviewed_outcomes(members, groups):
     """Only an intact, visible chain can supply a result to compare in another review."""
     if not members:
@@ -283,7 +299,7 @@ def reviewed_outcomes(members, groups):
     verified = _independent(groups)
     outcomes = {}
     for key, ids in members.items():
-        if not 2 <= len(ids) <= MAX_REPORTS or not ids <= verified.keys():
+        if not 2 <= len(ids) <= MAX_OUTCOME_SOURCES or not ids <= verified.keys():
             continue
         if not all("outcome_root" in verified[i][1] for i in ids):
             continue
@@ -292,7 +308,8 @@ def reviewed_outcomes(members, groups):
             for ref in view["sources"]:
                 if ref["mode"] == "outcome":
                     event, _, cue = verified[ref["event_id"]]
-                    results.append((ref["choice"], event["observed"]["content"]["text"], cue))
+                    results.append(ReviewedOutcome(ref["choice"], event["observed"]["content"]["text"],
+                                                   cue, ref["sequence"], ref.get("setting")))
             outcomes[key] = results
     return outcomes
 
@@ -307,7 +324,7 @@ def order_for_feedback(members, candidates, ranked, groups):
     if dormant:
         verified = _independent(groups)
         for key in sorted(dormant, key=lambda k: roots[k][0], reverse=True):
-            if not 2 <= len(members[key]) <= MAX_REPORTS or not _view(key, members[key], verified):
+            if not 2 <= len(members[key]) <= MAX_OUTCOME_SOURCES or not _view(key, members[key], verified):
                 del roots[key]
             else:
                 ranked.append(roots[key])
@@ -342,7 +359,7 @@ def examples(service, conn, principal, brain, workspace):
     if not keys:
         return []
     members = _members(conn, params, keys)
-    ranked = [key for key in keys if 2 <= len(members[key]) <= MAX_REPORTS][:MAX_REPORTS]
+    ranked = [key for key in keys if 2 <= len(members[key]) <= MAX_OUTCOME_SOURCES][:MAX_REPORTS]
     if not ranked:
         return []
     ids = set().union(*(members[key] for key in ranked))
@@ -369,7 +386,7 @@ def read(service, conn, principal, brain, keys, groups, rows, remaining):
     views, context = [], None
     for key in ranked:
         ids = members[key]
-        if not 2 <= len(ids) <= MAX_REPORTS:
+        if not 2 <= len(ids) <= MAX_OUTCOME_SOURCES:
             continue
         missing = ids - direct
         if not missing:

@@ -232,10 +232,10 @@ def _discovery_order(candidates, queries, rows, previous, outcomes, search=None)
         # A new task may share only a consequence with a past choice.
         # Count each term at most once per candidate, even after repeated reports.
         evidence = set()
-        for target, text, cue in outcomes.get(fields.get("criterion_key"), ()):
-            if target == root["sequence"]:
-                evidence.update(_terms(text))
-                evidence.update(_terms(cue))
+        for effect in outcomes.get(fields.get("criterion_key"), ()):
+            if effect.choice == root["sequence"]:
+                evidence.update(_terms(effect.text))
+                evidence.update(_terms(effect.cue))
         effects[latest] = evidence
         frequency[_scope(root)].update(terms | evidence)
 
@@ -363,8 +363,13 @@ def prior_reports(service, conn, principal, brain, fresh, through, *, previous=N
             if not history:
                 continue
             if fields["outcome_root"] == event["sequence"]:
-                fields = dict(fields, first_outcome=history[0][1],
-                              later_outcomes=[{"choice": seq, "text": text} for seq, text, _ in history[1:]])
+                fields = dict(fields, first_outcome=history[0].text,
+                              later_outcomes=[{"choice": r.choice, "text": r.text} for r in history[1:]])
+                conditions = [{"result": r.sequence, "position": n, **r.setting}
+                              for n, r in enumerate(history, 1) if r.setting]
+                if conditions:
+                    fields["conditions"] = conditions
+                    fields["setting_roots"] = {c["root"] for c in conditions if c["root"] == c["result"]}
         session = _scope(event), event["scope"]["conversation_id"]
         if (session in result_sessions and not fields.get("review_pair") and fields["mode"] in ("use", "switch")
                 and ("criterion_key" not in fields or "outcome_root" in fields)):
@@ -394,7 +399,10 @@ def prior_reports(service, conn, principal, brain, fresh, through, *, previous=N
         if fields.get("criterion_proof"):
             identity.append(fields["criterion_proof"])
         if "outcome_root" in fields:
-            identity.append([(target, text) for target, text, _ in outcomes[fields["criterion_key"]]])
+            history = outcomes[fields["criterion_key"]]
+            identity.append([(r.choice, r.text) for r in history])
+            if settings := [(r.sequence, r.setting) for r in history if r.setting]:
+                identity.append(settings)
         offered[seq] = event, fields, digest(identity)
     return offered
 

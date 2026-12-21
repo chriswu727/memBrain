@@ -286,6 +286,7 @@ def pending(service, principal, brain_id, *, limit=20, max_characters=6000, item
             review["supports_criteria"] = True
             review["supports_decision_feedback"] = True
             review["supports_choice_outcomes"] = True
+            review["supports_outcome_conditions"] = True
             for item, row in zip(items, rows):
                 if item["text"] == row["text"] and item["event_id"] not in overruled:
                     item["experience_source"] = source_key(params, item["event_id"], item["sequence"])
@@ -319,7 +320,9 @@ def _offer_prior(review, earlier, room, item_characters):
             continue  # Only the first choice can introduce the group.
         later = fields.get("later_outcomes", [])
         choices = list(dict.fromkeys([seq, *(r["choice"] for r in later)]))
-        if len(choices) > slots or any(i not in earlier for i in choices):
+        # One long outcome history may occupy the whole page. Do not split
+        # off its last choices or expand the quotation budget.
+        if (len(choices) > slots and slots != 4) or any(i not in earlier for i in choices):
             continue
         texts = [earlier[i][0]["observed"]["content"]["text"] for i in choices]
         if "first_outcome" in fields:
@@ -338,12 +341,14 @@ def _offer_prior(review, earlier, room, item_characters):
                 row["reason"] = meta["reason"]
             if "first_outcome" in meta:
                 row.update(outcome_root=True, first_outcome=meta["first_outcome"])
+                if meta.get("conditions"):
+                    row["conditions"] = meta["conditions"]
                 if later:
                     row["later_outcomes"] = later
             review.setdefault(kind, []).append(row)
         room -= size
         slots -= len(choices)
-        if not slots or not room:
+        if slots <= 0 or not room:
             break
 
 
