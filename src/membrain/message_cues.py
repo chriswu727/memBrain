@@ -148,6 +148,7 @@ def write(service, principal, brain_id, items, *, model_version=None, reviewed_t
                 found[row["id"]] = (row["revision"], by_source[(row["producer_ref"], row["source_key"])])
     keep = {event: value for event, value in found.items() if value[1] is not None}
     embedded = _vectors(service, [text for _, text in keep.values()]) if keep else None
+    predictions = []
     written = indexed = 0
     with service.database.transaction(principal) as conn:
         brain = service._brain(conn, principal, brain_id)
@@ -212,7 +213,10 @@ def write(service, principal, brain_id, items, *, model_version=None, reviewed_t
                 indexed += affected
                 if affected and experience["mode"] in linked:
                     linked[experience["mode"]].append(sequences[event])
-    return {**({"experiences_indexed": indexed} if requested else {}),
+                    if "prediction" in experience:
+                        predictions.append(sequences[event])
+    return {**({"linked_predictions": sorted(predictions)} if predictions else {}),
+            **({"experiences_indexed": indexed} if requested else {}),
             **({"linked_feedback": sorted(linked["feedback"])} if "feedback" in requested_links else {}),
             **({"linked_outcomes": sorted(linked["outcome"])} if "outcome" in requested_links else {}),
             "written": written, "skipped": len(by_event) + len(by_source) + len(by_sequence) - written,

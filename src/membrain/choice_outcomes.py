@@ -50,10 +50,16 @@ def _condition(text, setting, seq):
     return claim if _setting(text, claim, seq) == setting else None
 
 
+def _valid_prediction(prediction, setting, choice):
+    return (isinstance(prediction, dict) and set(prediction) == {"through", "direction", "via"}
+            and prediction["direction"] in KINDS and prediction["via"] in ("use_history", "use_current", "use_target")
+            and type(prediction["through"]) is int and setting and setting["root"] <= prediction["through"] < choice)
+
+
 def result_fields(event, claim, boundaries):
     from .decision_criteria import _direct_feedback, feedback_span
 
-    if (not isinstance(claim, dict) or set(claim) - {"kind", "choice", "quote", "compare_to", "condition"}
+    if (not isinstance(claim, dict) or set(claim) - {"kind", "choice", "quote", "compare_to", "condition", "prediction"}
             or claim.get("kind") not in KINDS or type(claim.get("choice")) is not int
             or not 0 < claim["choice"] < event["sequence"]):
         return None
@@ -66,6 +72,10 @@ def result_fields(event, claim, boundaries):
             if not (setting := _setting(claim["quote"], claim["condition"], event["sequence"])):
                 return None
             fields["setting"] = setting
+        if "prediction" in claim:
+            if not _valid_prediction(claim["prediction"], fields.get("setting"), claim["choice"]):
+                return None
+            fields["prediction"] = claim["prediction"]
         return fields
 
 
@@ -76,7 +86,8 @@ def _key(event, fields):
 def _proof(event, fields):
     return digest([_key(event, fields), fields["criterion_key"], fields["outcome_root"], fields["mode"],
                    fields.get("choice"), fields["stance"], fields.get("reason"), *[fields.get(k) for k in FIELDS],
-                   *([fields["setting"]] if "setting" in fields else [])])
+                   *([fields["setting"]] if "setting" in fields else []),
+                   *([fields["prediction"]] if "prediction" in fields else [])])
 
 
 def _bind(event, fields, key, root):
@@ -94,6 +105,8 @@ def valid_result(event, fields, boundaries):
                  kind=fields.get("stance"), choice=fields.get("choice"))
     if "setting" in fields:
         claim["condition"] = _condition(claim["quote"], fields["setting"], event["sequence"])
+    if "prediction" in fields:
+        claim["prediction"] = fields["prediction"]
     expected = result_fields(event, claim, boundaries)
     if not expected:
         return False
@@ -154,6 +167,9 @@ def attach(conn, params, outcomes, checked, proposals, prior, submitted, links, 
             elif settings.get(first) != key:
                 if root not in prior or first not in prior[root][1].get("setting_roots", ()):
                     continue
+        if "prediction" in fields and (root not in prior or "compare_to" not in claim
+                                       or fields["setting"]["root"] not in prior[root][1].get("setting_roots", ())):
+            continue
         if "criterion_key" not in meta:
             if target in prior:
                 bound[target] = (choice, meta)
@@ -176,7 +192,8 @@ def attach(conn, params, outcomes, checked, proposals, prior, submitted, links, 
 def link_proof(choice, result, kind):
     """The same endpoints and outcome must travel together on the wire."""
     return digest([VERSION, [[r[k] for k in ("event_id", "revision", "sequence")] for r in (choice, result)], kind,
-                   *([result["setting"]] if "setting" in result else [])])
+                   *([result["setting"]] if "setting" in result else []),
+                   *([result["prediction"]] if "prediction" in result else [])])
 
 
 def classify(sources, items):
@@ -195,7 +212,7 @@ def classify(sources, items):
             return None
         last = seq
         if mode in ("use", "switch") and ref.get("stance") == "choice":
-            if "setting" in ref:
+            if "setting" in ref or "prediction" in ref:
                 return None
             choices[seq] = ref
             continue
@@ -212,6 +229,8 @@ def classify(sources, items):
                 return None
             if "same_as" not in condition:
                 settings.add(seq)
+        if "prediction" in ref and not _valid_prediction(ref["prediction"], ref.get("setting"), target):
+            return None
         seen.add(target)
         kinds.add(kind)
     if not seen or seen != choices.keys():
@@ -303,6 +322,10 @@ def lessons(sources, items):
         else:
             check["basis"] = "insufficient_trials"
             summary = f"{kind} lacks independent confirmation. Check before relying on it"
+        from .prediction_feedback import feedback
+
+        reports = [r for r in sources if r.get("setting", {}).get("root") == root]
+        summary = feedback(reports, choices, items, check, summary)
         checks.append(check)
         advice.append(f"{labels[root]}: {summary}.")
     guidance = ("Within this example, match conditions before transfer. If they overlap or are unclear, check first. "
@@ -325,6 +348,8 @@ def view(key, reports):
                 return None
             if "setting" in fields:
                 ref["setting"] = fields["setting"]
+            if "prediction" in fields:
+                ref["prediction"] = fields["prediction"]
             ref.update(choice=target, reason=fields["reason"], link=link_proof(choices[target], ref, fields["stance"]))
         else:
             if event["sequence"] == fields["outcome_root"] and _key(event, fields) != key:

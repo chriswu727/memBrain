@@ -125,8 +125,12 @@ def create_server(client: MemoryClient | None, *, directory=None, require_turn_c
             return {"adapter": capabilities, "service": await asyncio.to_thread(client.capabilities),
                     "recording_capture_required": False}
 
+    predictions = None
     if directory is not None:
+        from membrain.prediction_feedback import Predictions
         from membrain.workspace import label
+
+        predictions = Predictions()
 
         # The host starts its server in the session's directory: lines from other projects are marked.
         workspace = label(os.getcwd())
@@ -141,11 +145,14 @@ def create_server(client: MemoryClient | None, *, directory=None, require_turn_c
             The host judges fit to the cited setting. Use unknown if uncertain. Compare the same strategy
             (option) against its alternative (baseline) on the reported effect. Supply only real, authorized
             measurements. If a relevant condition is measurable, include environment and each trial's
-            condition in the same units. No trial is run or saved."""
+            condition in the same units. No trial is run or saved. To score a routine prediction later,
+            include the current recording_capture in check. Only on the same connection, pass the returned
+            prediction beside id in the later memory_consolidate entry for the actual outcome."""
             from membrain.decision_context import for_host
 
             try:
-                return await asyncio.to_thread(for_host, client, workspace, connection=decision_connection, check=check)
+                return await asyncio.to_thread(for_host, client, workspace, connection=decision_connection,
+                                               check=check, predictions=predictions, directory=directory)
             except (MemoryActionError, httpx.HTTPError, ValueError) as error:
                 if pending is not None and isinstance(error, httpx.ConnectError):
                     raise
@@ -310,7 +317,8 @@ def create_server(client: MemoryClient | None, *, directory=None, require_turn_c
 
             if directory is not None and host.paused(directory):
                 return {"error": host.CONSOLIDATION_PAUSED}
-            return host.consolidate(client, cues, reviewed_through, handed_out=handed_out, search=search)
+            return host.consolidate(client, cues, reviewed_through, handed_out=handed_out, search=search,
+                                    predictions=predictions)
         finally:
             review_lock.release()
 
