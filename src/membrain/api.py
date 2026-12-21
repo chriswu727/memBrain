@@ -117,6 +117,17 @@ class MessageCueItem(RuntimeBody):
     cues: Annotated[list[Annotated[str, Field(min_length=1, max_length=200)]], Field(max_length=6)]
 
 
+class ExperienceQuery(RuntimeBody):
+    id: RuntimeRevision
+    phrases: Annotated[list[Annotated[str, Field(min_length=1, max_length=80)]], Field(min_length=1, max_length=4)]
+
+
+class ExperienceSearch(RuntimeBody):
+    search: Annotated[list[ExperienceQuery], Field(min_length=1, max_length=4)]
+    limit: Annotated[int, Field(ge=1, le=100)]
+    max_characters: Annotated[int, Field(ge=200, le=50_000)]
+
+
 class MessageCuesWrite(RuntimeBody):
     items: Annotated[list[MessageCueItem], Field(max_length=200)]
     model_version: Annotated[str, Field(min_length=1, max_length=200)] | None = None
@@ -560,6 +571,17 @@ def create_app(settings: Settings | None = None, service=None, jobs=None, *, aft
         return await run_in_threadpool(message_cues.write, service, principal, brain_id, body["items"],
                                        model_version=body.get("model_version"),
                                        reviewed_through_sequence=body.get("reviewed_through_sequence"))
+
+    @app.post("/v1/brains/{brain_id}/message-cues/compare")
+    async def compare_experiences(brain_id: str, request: Request, principal: Principal = Depends(authenticate)):
+        from . import message_cues
+
+        # Keep private search phrases out of URLs and access logs.
+        body = await runtime_body(request, ExperienceSearch)
+        search = {item["id"]: item["phrases"] for item in body["search"]}
+        return await run_in_threadpool(message_cues.pending, service, principal, brain_id, limit=body["limit"],
+                                       max_characters=body["max_characters"], whole_conversations=True,
+                                       include_prior=True, search=search)
 
     @app.get("/v1/brains/{brain_id}/message-cues/pending")
     def pending_message_cues(brain_id: str, limit: int = Query(20, ge=1, le=100),

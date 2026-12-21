@@ -329,6 +329,13 @@ class MemoryClient:
         return self._request("POST", f"v1/brains/{quote(brain, safe='')}/source-messages",
                              json={"messages": [dict(ref) for ref in references]})
 
+    def compare_experiences(self, search: Sequence[Mapping[str, Any]], *, limit: int = 20,
+                            max_characters: int = 6000) -> JsonObject:
+        """Re-read pending messages with prior evidence ranked by transient host phrases."""
+        brain = self._scope()["brain_ref"]
+        return self._request("POST", f"v1/brains/{quote(brain, safe='')}/message-cues/compare",
+                             json={"search": list(search), "limit": limit, "max_characters": max_characters})
+
     def pending_message_cues(self, *, limit: int = 20, max_characters: int = 6000,
                              whole_conversations: bool = False, include_prior: bool = False) -> JsonObject:
         """The user's messages not yet reviewed for cues, oldest first, with the ``through_sequence`` to pass back to
