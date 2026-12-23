@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 TARGETS = [ROOT / "plugins" / "membrain" / "constraints.txt",
            ROOT / "integrations" / "openclaw" / "membrain" / "constraints.txt"]
 PROJECT = "membrain-ai"
-EXTRAS = ("embedded",)  # The launchers install membrain-ai[embedded].
+EXTRAS = ("embedded", "semantic")  # The launchers install membrain-ai[embedded,semantic].
 HEADER = ("# Generated from uv.lock by scripts/write_constraints.py; do not edit.\n"
           "# The launchers install memBrain with these versions, the ones its tests ran (uv tool install --constraints).\n")
 

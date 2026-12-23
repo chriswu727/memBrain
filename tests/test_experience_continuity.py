@@ -105,7 +105,8 @@ def test_claims_must_reference_the_right_visible_reports(brain):
 
 
 @pytest.mark.skipif(not embedded_database.available(), reason="embedded database required")
-def test_mcp_single_hit_reconstructs_each_stage_and_forgetting_undoes_it(tmp_path):
+def test_mcp_single_hit_reconstructs_each_stage_and_forgetting_undoes_it(tmp_path, monkeypatch):
+    monkeypatch.setenv("MEMBRAIN_SEMANTIC", "0")  # A test installation downloads no model.
     directory = tmp_path / "brain"
     try:
         host.start(directory)

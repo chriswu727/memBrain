@@ -63,9 +63,14 @@ def _similarity(vectors, a, b):
     return 1 - dist(vectors[a], vectors[b]) ** 2 / 2
 
 
+def enabled(provider) -> bool:
+    """Whether this provider may compare purposes: never the plugin's own model, which is for recall only."""
+    return provider is not None and not getattr(provider, "recall_only", False)
+
+
 def pairs(provider, groups):
     """Return only isolated pairs. Multiple possible matches leave the evidence separate."""
-    if not provider or not 2 <= len(groups) <= MAX_PURPOSES:
+    if not enabled(provider) or not 2 <= len(groups) <= MAX_PURPOSES:
         return []
     options = []
     for a, b in combinations(sorted(groups), 2):

@@ -523,12 +523,18 @@ onSubmit($("search-form"), async () => {
   const query = $("search-text").value.trim();
   const results = $("results");
   results.replaceChildren();
-  const budget = { max_context_tokens: 16000, max_model_calls: 0, max_embedding_calls: 0, max_expansion_steps: 2,
+  const budget = { max_context_tokens: 16000, max_model_calls: 0, max_embedding_calls: 1, max_expansion_steps: 2,
     max_wall_time_ms: 5000, max_cost_microunits: 0, currency: "USD", token_counting: "conservative_estimate",
     tokenizer_id: null };
-  const response = await action("recall", { query, budget, intent: "explore", cue_event_ids: [], additional_cues: [],
+  const payload = { query, intent: "explore", cue_event_ids: [], additional_cues: [],
     read_fence: { minimum_durable_sequence: 0, consistency: "read_your_writes", snapshot_revision: null },
-    evidence_cutoff: { mode: "through_sequence", through_sequence: 2 ** 53 } });
+    evidence_cutoff: { mode: "through_sequence", through_sequence: 2 ** 53 } };
+  let response;
+  try {
+    response = await action("recall", { ...payload, budget });
+  } catch {
+    response = await action("recall", { ...payload, budget: { ...budget, max_embedding_calls: 0 } });
+  }
   const sources = [];
   for (const item of response.result.items) {
     for (const ref of item.memory.evidence_refs || []) {
@@ -1265,8 +1271,13 @@ guard($("copy-setup"), async () => {
   try { await navigator.clipboard.writeText($("setup-command").textContent); notify("Install command copied."); }
   catch { notify("Select and copy the install command above."); }
 });
+guard($("prepare-model"), async () => {
+  await api("/v1/local/semantic-model", {});
+  notify("Preparing recall by meaning. Keyword search keeps working; this page will update automatically.");
+  await loadServiceStatus();
+});
 
-function showConnection(brain, local, hostRecall) {
+function showConnection(brain, local) {
   if (!local) { $("first-use").hidden = true; return; }
   $("first-use").hidden = false;
   const received = brain.recorded_messages > 0;
@@ -1283,12 +1294,19 @@ function showConnection(brain, local, hostRecall) {
   $("setup-recording").textContent = received
     ? `${brain.recorded_messages} message(s) recorded${producer ? `; latest from ${producer}` : ""}${brain.last_message_at ? ` on ${day(brain.last_message_at)}` : ""}.`
     : "No messages yet. Say something to your agent; after it replies, refresh: the message appears under Conversations, and anything it saves for later under Notes.";
-  $("setup-semantic").textContent = hostRecall
-    ? "The local index matches search terms and any cues your agent supplies."
-    : "The local index matches search terms. Agent cues are unconfirmed.";
-  for (const [id, ready] of [["setup-service", local.ready], ["setup-recording", received], ["setup-semantic", hostRecall]]) {
+  const semantic = local.semantic_recall;
+  $("setup-semantic").textContent = semantic === "ready"
+    ? `Enabled. ${brain.embedding_pending ? `${brain.embedding_pending} memory item(s) still preparing.` : "Finds related wording across languages."}`
+    : semantic === "downloading" ? "Downloading the local model (about 135 MB). Keyword search already works."
+    : semantic === "download_failed" ? "The download failed. Check your connection and retry below; keyword search still works."
+    : semantic === "activating" ? "The model is downloaded and is being enabled. Keyword search already works."
+    : semantic === "unavailable" ? "Local model support is missing. Reinstall using the documented semantic extra."
+    : "Optional local model; no API key or usage charge. Keyword search already works.";
+  for (const [id, ready] of [["setup-service", local.ready], ["setup-recording", received], ["setup-semantic", semantic === "ready"]]) {
     $(id).parentElement.dataset.ready = String(Boolean(ready));
   }
+  $("prepare-model").hidden = ["ready", "activating", "downloading", "unavailable"].includes(semantic);
+  $("prepare-model").textContent = semantic === "download_failed" ? "Retry model download" : "Enable recall by meaning";
 }
 
 async function loadServiceStatus() {
@@ -1298,14 +1316,17 @@ async function loadServiceStatus() {
       api(`/v1/brains/${encodeURIComponent(state.brain)}/status`), api("/v1/local/memory-status").catch(() => null),
     ]);
     const lag = brain.index_lag;
-    const hostRecall = local?.semantic_recall === "host";
+    const semantic = local?.semantic_recall;
     $("service-heading").textContent = (local && !local.ready) || brain.failed_jobs ? "Memory service needs attention"
       : local?.pending_records ? "Messages waiting for delivery" : lag ? "Indexing your messages"
-      : hostRecall ? "Memory is ready" : "Message index is ready";
-    const recall = hostRecall
-      ? "Your current agent interprets messages" : "Agent interpretation status is unknown";
+      : semantic === "ready" ? "Memory is ready" : "Keyword memory is ready";
+    const recall = semantic === "ready" ? "Keyword and semantic recall enabled"
+      : semantic === "downloading" ? "Keyword recall ready; semantic model downloading"
+      : semantic === "download_failed" ? "Keyword recall ready; model download needs a retry"
+      : semantic === "activating" ? "Keyword recall ready; semantic model activating"
+      : local ? "Keyword recall ready; semantic model not enabled" : "Keyword recall available; local model status unknown";
     $("service-detail").textContent = `${recall}. ${lag ? `${lag} message(s) waiting for indexing.` : "Message index is up to date."} ${local?.pending_records ? `${local.pending_records} queued record(s).` : ""} ${brain.failed_jobs ? `${brain.failed_jobs} background job(s) need attention. Run membrain doctor.` : ""}`;
-    showConnection(brain, local, hostRecall);
+    showConnection(brain, local);
   } catch (error) {
     $("first-use").hidden = true;
     $("service-heading").textContent = "Unable to check memory";

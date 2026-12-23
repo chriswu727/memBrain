@@ -21,7 +21,7 @@ LAUNCHERS = [PACKAGE / name for name in (
     "hooks/codex-hooks.json", "bin/membrain-hook", "bin/membrain-hook.cmd")] + [
     ROOT / "integrations" / "openclaw" / "membrain" / "index.js",
     ROOT / "integrations" / "astrbot" / "astrbot_plugin_membrain" / "requirements.txt"]
-REQUIREMENT = "membrain-ai[embedded]"
+REQUIREMENT = "membrain-ai[embedded,semantic]"
 PINNED = re.compile(re.escape(REQUIREMENT) + r"(?: @ https://github\.com/chriswu727/membrain/archive/[^\s\"'}]+\.zip"
                     r"|==[0-9][0-9A-Za-z.+-]*)", re.IGNORECASE)
 

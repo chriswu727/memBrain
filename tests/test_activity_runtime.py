@@ -10,25 +10,37 @@ from membrain.mcp_server import create_server
 
 
 def test_plugin_never_inherits_operator_embedding_settings(tmp_path, monkeypatch):
+    from membrain import experience_comparisons, local_embeddings
+
     profile = local_profile.ensure_profile(tmp_path / "profile")
     fingerprint = desktop._fingerprint(profile)
     monkeypatch.setenv("MEMBRAIN_ACTIVITY_INFERENCE", "1")
     monkeypatch.setenv("MEMBRAIN_SEMANTIC", "1")
     monkeypatch.setenv("MEMORY_EMBEDDING_LOCAL_DIRECTORY", str(tmp_path))
-    assert profile.settings().embedding_local_directory is None
+    settings = profile.settings()
+    # Only the plugin's own model directory, and only when its runtime is installed; never the operator's.
+    own = str(local_embeddings.model_directory(profile.directory))
+    assert settings.embedding_local_directory == (own if local_embeddings.runtime_available() else None)
     assert "MEMORY_EMBEDDING_LOCAL_DIRECTORY" not in desktop._environment()
     assert desktop._fingerprint(profile) == fingerprint
+    # That model finds messages; it never decides that two reports describe one task.
+    assert settings.embedding_recall_only
+    provider = local_embeddings.LocalEmbeddingProvider(tmp_path, recall_only=settings.embedding_recall_only)
+    assert not experience_comparisons.enabled(provider) and not experience_comparisons.enabled(None)
+    assert experience_comparisons.enabled(local_embeddings.LocalEmbeddingProvider(tmp_path))
+    assert experience_comparisons.pairs(provider, {"a": None, "b": None}) == []
 
 
 @pytest.mark.skipif(not embedded_database.available(), reason="embedded database required")
 @pytest.mark.parametrize("linked", [False, True])
-def test_agent_supplied_link_is_required_for_a_cross_language_change(tmp_path, linked):
+def test_agent_supplied_link_is_required_for_a_cross_language_change(tmp_path, linked, monkeypatch):
+    monkeypatch.setenv("MEMBRAIN_SEMANTIC", "0")  # No model download in a test; the link is the agent's either way.
     directory = tmp_path / "brain"
     texts = ["I used charcoal for figure drawing.", "我改用粉笔来画人体速写。"]
     roles = [dict(purpose="figure drawing", action="used", value="charcoal", mode="use"),
              dict(purpose="画人体速写", action="改用", value="粉笔", mode="switch")]
     try:
-        assert host.start(directory)["semantic_recall"] == "host"
+        assert host.start(directory)["semantic_recall"] in ("not_downloaded", "unavailable")
         with host.ready_client(directory) as client:
             server = create_server(client, directory=directory)
             for n, text in enumerate(texts):

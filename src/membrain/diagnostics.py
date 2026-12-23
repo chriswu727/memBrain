@@ -6,6 +6,17 @@ from urllib.parse import urlsplit
 
 from . import embedded_database, host
 
+# What each semantic-recall state means for recall, and what to do about it (None: nothing to do).
+SEMANTIC = {
+    "ready": ("ready", None),
+    "downloading": ("downloading in the background; recall matches words until it finishes.", None),
+    "download_failed": ("download_failed; recall matches words only.",
+                        "Run membrain plugin fetch-model when network access is available; set HF_ENDPOINT to "
+                        "download from a Hugging Face mirror."),
+    "unavailable": ("unavailable: this runtime was installed without the semantic extra; recall matches words only.",
+                    "Reinstall membrain-ai with its embedded and semantic extras."),
+}
+NOT_DOWNLOADED = ("{state}; recall matches words only.", "Run membrain plugin fetch-model when network access is available.")
 STARTING = "A start or stop is in progress. Run membrain doctor again in a minute."
 
 
@@ -75,11 +86,9 @@ def diagnose(directory: Path) -> dict:
     elif engine == "docker":
         add("database_engine", "pass" if shutil.which("docker") else "error", "Docker",
             None if shutil.which("docker") else "Install and start Docker, then run membrain plugin start.")
-    if status.get("semantic_recall") == "host":
-        add("semantic_recall", "pass", "Your current agent interprets messages. "
-            "The local index matches search terms and any cues your agent supplies.")
-    else:
-        add("semantic_recall", "warning", "Agent interpretation status is unknown.")
+    semantic = status["semantic_recall"]
+    detail, fix = SEMANTIC.get(semantic, NOT_DOWNLOADED)
+    add("semantic_recall", "pass" if semantic == "ready" else "warning", detail.format(state=semantic), fix)
     pending = status["pending_records"]
     add("queue", "warning" if pending else "pass", f"{pending} records waiting for delivery.",
         "Run membrain plugin start to replay filtered records." if pending else None)
@@ -88,7 +97,7 @@ def diagnose(directory: Path) -> dict:
         parent = parent.parent
     free = shutil.disk_usage(parent).free
     add("disk", "warning" if free < 1024**3 else "pass", f"{free // 1024**2} MiB free.",
-        "Free disk space before importing more history." if free < 1024**3 else None)
+        "Free disk space before importing more history or downloading the model." if free < 1024**3 else None)
     if status.get("ready"):
         try:
             with host.ready_client(directory) as client:
