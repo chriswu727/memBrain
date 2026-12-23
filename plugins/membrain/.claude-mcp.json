@@ -8,7 +8,7 @@
         "--python",
         "3.12",
         "--from",
-        "${MEMBRAIN_PACKAGE:-membrain-ai[embedded] @ https://github.com/chriswu727/membrain/archive/8b6322e05cef9b7169693211e14826adbb29ed6e.zip}",
+        "${MEMBRAIN_PACKAGE:-membrain-ai[embedded,semantic] @ https://github.com/chriswu727/membrain/archive/8b6322e05cef9b7169693211e14826adbb29ed6e.zip}",
         "membrain",
         "plugin",
         "mcp"

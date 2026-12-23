@@ -5,7 +5,7 @@
 ## 启动
 
 ```sh
-uv tool install --python 3.12 'membrain-ai[embedded] @ https://github.com/chriswu727/memBrain/archive/refs/heads/main.zip'
+uv tool install --python 3.12 'membrain-ai[embedded,semantic] @ https://github.com/chriswu727/memBrain/archive/refs/heads/main.zip'
 membrain proxy --upstream https://api.deepseek.com/v1
 ```
 

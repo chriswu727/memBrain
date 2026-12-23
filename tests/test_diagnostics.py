@@ -6,7 +6,8 @@ import pytest
 from membrain import diagnostics, host
 
 
-def test_doctor_does_not_create_an_installation(tmp_path):
+def test_doctor_does_not_create_an_installation(tmp_path, monkeypatch):
+    monkeypatch.setenv("MEMBRAIN_SEMANTIC", "0")
     directory = tmp_path / "not-installed"
     result = diagnostics.diagnose(directory)
     assert not result["ok"] and not directory.exists()
@@ -14,21 +15,20 @@ def test_doctor_does_not_create_an_installation(tmp_path):
     assert service["state"] == "error" and "plugin start" in service["fix"]
 
 
-def test_doctor_reports_host_recall_and_queue_recovery_without_printing_content(tmp_path, monkeypatch):
-    monkeypatch.setattr(host, "installation_status", lambda directory: {**STOPPED, "pending_records": 3})
+def test_doctor_reports_model_and_queue_recovery_without_printing_content(tmp_path, monkeypatch):
+    monkeypatch.setattr(host, "installation_status", lambda directory: {
+        "ready": False, "state": "stopped", "semantic_recall": "not_downloaded", "pending_records": 3})
     result = diagnostics.diagnose(tmp_path)
     checks = {check["name"]: check for check in result["checks"]}
     assert not result["ok"]
     assert checks["queue"]["state"] == "warning" and "3 records" in checks["queue"]["detail"]
-    recall = checks["semantic_recall"]
-    assert recall["state"] == "pass" and recall["fix"] is None
-    assert "agent interprets messages" in recall["detail"]
-    assert "search terms" in recall["detail"] and "cues" in recall["detail"]
+    assert "fetch-model" in checks["semantic_recall"]["fix"]
 
 
-def test_status_and_doctor_ignore_the_status_file_of_the_removed_extraction_model(tmp_path):
+def test_status_and_doctor_ignore_the_status_file_of_the_removed_extraction_model(tmp_path, monkeypatch):
     """An installation that ran the separate note-extraction model kept its outcomes in plugin/extraction.json. That
     model was removed: the file stays on disk, untouched, and is no longer reported or checked."""
+    monkeypatch.setenv("MEMBRAIN_SEMANTIC", "0")
     state = tmp_path / "plugin"
     state.mkdir()
     old = {"turns_read": 4, "notes_saved": 2, "turns_failed": 3, "turns_skipped": 0, "failed_since_success": 3,
@@ -41,7 +41,7 @@ def test_status_and_doctor_ignore_the_status_file_of_the_removed_extraction_mode
     assert json.loads((state / "extraction.json").read_text()) == old
 
 
-STOPPED = {"ready": False, "state": "stopped", "semantic_recall": "host", "pending_records": 0,
+STOPPED = {"ready": False, "state": "stopped", "semantic_recall": "ready", "pending_records": 0,
            "base_url": "http://127.0.0.1:45255"}
 
 
@@ -112,12 +112,18 @@ def test_doctor_names_the_port_another_program_holds(tmp_path, monkeypatch):
     assert service["state"] == "error" and "port 45255" in service["fix"] and "plugin start" in service["fix"]
 
 
-@pytest.mark.parametrize("state", [None, "unavailable", "ready", "download_failed", "not_downloaded"])
-def test_doctor_does_not_infer_host_recall_from_missing_or_legacy_status(tmp_path, monkeypatch, state):
-    status = {**STOPPED, "semantic_recall": state}
-    if state is None:
-        del status["semantic_recall"]
-    monkeypatch.setattr(host, "installation_status", lambda directory: status)
+@pytest.mark.parametrize("state,expected", [
+    ("ready", ("pass", "ready", None)),
+    ("downloading", ("warning", "downloading in the background; recall matches words until it finishes.", None)),
+    ("download_failed", ("warning", "download_failed; recall matches words only.", "HF_ENDPOINT")),
+    ("unavailable", ("warning", None, "semantic extras")),
+    ("not_downloaded", ("warning", "not_downloaded; recall matches words only.", "fetch-model")),
+])
+def test_doctor_says_what_each_semantic_state_means_and_advises_only_what_helps(tmp_path, monkeypatch, state,
+                                                                               expected):
+    monkeypatch.setattr(host, "installation_status", lambda directory: {**STOPPED, "semantic_recall": state})
     check = checks_of(diagnostics.diagnose(tmp_path))["semantic_recall"]
-    assert check["state"] == "warning" and "unknown" in check["detail"]
-    assert check["fix"] is None
+    level, detail, fix = expected
+    assert check["state"] == level
+    assert detail is None or check["detail"] == detail
+    assert check["fix"] is None if fix is None else fix in check["fix"]

@@ -14,11 +14,11 @@ memBrain 让 Claude Code、Codex 和其他受支持的 Agent 在你自己的电�
 claude plugin install membrain --marketplace chriswu727/membrain
 ```
 
-然后开启一个新会话。插件会在后台安装运行时和数据库。运行时就绪之前发送的消息不会保存（[首次运行](#what-is-and-is-not-verified)）。
+然后开启一个新会话。插件会在后台安装运行时和数据库，随后一次性下载本地嵌入模型（约 135 MB）。运行时就绪之前发送的消息不会保存（[首次运行](#what-is-and-is-not-verified)）。
 
 **有何不同**
 
-- **Claude Code 和 Codex 共用一份本地记忆**：两者使用你电脑上的同一个嵌入式数据库，无需云账号、无需 API key，memBrain 也没有自己的模型。
+- **Claude Code 和 Codex 共用一份本地记忆**：两者使用你电脑上的同一个嵌入式数据库，无需云账号、无需 API key。memBrain 不运行自己的语言模型；它唯一的模型是一个小型本地嵌入模型，用来按语义找到消息。
 - **你的话和助手的话分开保存**：自动召回默认不带上助手以前的回复，除非你问起。
 - **能看到一条记忆依据的是什么**：本地记忆页面（`membrain plugin ui`）会显示一条笔记来自哪些消息、替换了哪条笔记。
 - **可以在页面上删除，也可以让 Agent 忘掉它**，两种方式都会告诉你哪些内容会一并带走，例如 Agent 的回复和依据这条消息的笔记。
@@ -29,7 +29,7 @@ claude plugin install membrain --marketplace chriswu727/membrain
 
 - **首次运行。** 早期版本在一次由驱动程序扮演 Claude Code 的 Linux 沙盒测试中测得：网络较快时约 70 秒后记忆工具开始给出结果，20 Mbit/s 时约 90 秒；期间输入的消息排队后得以保存，Claude 被告知了此前有几条没有保存（[记录](evaluations/first-run-fix-2026-11-19.md)）。
 - **在真实宿主上安装。** 在 Linux 上的真实 Claude Code 2.1.322 中，这条安装命令从空白配置开始顺利完成：第一轮说明记忆仍在安装，下一轮就用上了记忆，新会话也能据此回答（仅一次运行，且这台机器上已缓存了数据库引擎和依赖包；[记录](evaluations/forget-and-first-install-on-a-real-host-2026-11-21.md#3-the-documented-install-command-from-a-clean-seat)）。Codex、WorkBuddy 以及 macOS、Windows 上的文档安装方式尚未在真实宿主上运行过。
-- **网络。** 插件安装和更新时需要联网。日常运行在本地，无需独立模型。Agent 收到的记忆内容会随对话一起发给它自己的模型服务。[网络审查](docs/reference.md#what-leaves-your-machine)覆盖的是早期 Linux 版本。
+- **网络。** 插件安装和更新时需要联网，另外会一次性下载本地嵌入模型。除此之外在本地运行。Agent 收到的记忆内容会随对话一起发给它自己的模型服务。[网络审查](docs/reference.md#what-leaves-your-machine)覆盖的是早期 Linux 版本，当时同样会下载这个模型；当前版本尚未重新审查。
 - **两个宿主。** 跨会话记忆已在每个宿主上分别验证；在 Claude Code 和 Codex 之间接续使用的情形尚未验证。
 - **来源。** 在一次[真实宿主检查](evaluations/host-recheck-2026-11-19.md)中，用户请 Claude Code 展示自己是在哪里说的，它运行了打开页面上这条笔记的命令（仅一次运行）。页面还会把承诺、感受、心情触发和人格变更链接回它们依据的笔记或消息；边界目前没有保存来源。
 - **删除。** 消息、笔记、承诺、感受和搜索结果都可以在页面上逐条删除；单个人格版本或人格修改建议目前还不能单独删除。
@@ -64,18 +64,18 @@ claude plugin install membrain --marketplace chriswu727/membrain
 
 - 在本地记录每条消息和 Claude 的最终回复；
 - 让 Claude 为持久事实（健康限制、人物及其昵称、计划及是否已完成、它做过的承诺、偏好等）记下简短笔记，并在每个会话开始时注入这些笔记、近期待办和用户最近的消息；
-- 在每次回复前，根据关键词和 Claude 整理时写下的检索线索，召回相关的早期消息；
+- 在每次回复前召回相关的早期消息：按关键词和 Claude 整理时写下的检索线索匹配，本地嵌入模型安装后还会跨语言按语义匹配；
 - 为 Claude 提供记忆工具，用于主动检索、记录简短笔记以及按用户要求删除。
 
 随插件提供的宿主安装入口会下载固定到已验证完整 Git 提交的源码压缩包，不需要 Git 命令。需要自定义版本时，可在 shell 启动入口设置 `MEMBRAIN_PACKAGE`，或修改 MCP 配置中的 `--from` 参数。
 
 第一个会话会在后台安装运行时和嵌入式 PostgreSQL 数据库；运行时能够运行后才开始记录。运行时就绪之前，会话开始时 Claude 会被告知记忆尚未就绪、就绪后会自动开始，以便告诉你（[措辞](docs/reference.md#when-the-runtime-cannot-run)）；uv 仍在安装时，钩子等待 uv 的锁最多 2 秒（uv 0.9.30 及以后版本），而不是一直等到 Claude Code 把它们停掉。在此之前发送的消息不会保留，避免 shell 将未经隐私过滤的原文写入队列；运行时看到的第一条消息会告诉 Claude 这次对话中有多少条更早的消息没有保留。运行时安装完成后，数据库服务启动期间或不可用时，消息经隐私过滤后写入本地队列；工具服务器会立即应答，在记忆就绪之前它的工具会说明 memBrain 仍在启动（[沙盒记录](evaluations/first-run-fix-2026-11-19.md)，2026-11-19，含修复前后）。2026-11-21 在真实 Claude Code 上，安装从空白配置开始完成：第一轮说明记忆仍在安装，下一轮就用上了记忆（[记录](evaluations/forget-and-first-install-on-a-real-host-2026-11-21.md#3-the-documented-install-command-from-a-clean-seat)；同一台机器上两次运行，没有单独检查队列）。
 
-理解经历的是你正在用的 Agent。调用 `memory_consolidate` 时，它可以逐条对照最初的原文，把不同会话、不同语言中描述同一任务的经历关联起来。同一批消息里的多次变化可以一次整理。多个任务争用有限位置时，插件会参考过去的检索线索和不同阶段的原话，优先把可能相关的原文交给 Agent 核对。搜索命中一条时，最多可以找回 16 条明确关联的经历，或 8 条任务表述相同的经历。如果用户同时使用过几种工具，停用其中一种只影响被点名的工具。一次例外会单独标出。即使搜索只命中旧记录，也能提示后来出现的不同选择。重新采用过去的选择，需要后续两个不同会话的支持。你可以核对原文和日期。证据含糊、不完整或篇幅超出预算时，插件可能不展示推断。插件不下载或加载模型。缺少合适的检索线索时，仍可能找不到相关经历。
+理解经历的是你正在用的 Agent。调用 `memory_consolidate` 时，它可以逐条对照最初的原文，把不同会话、不同语言中描述同一任务的经历关联起来。同一批消息里的多次变化可以一次整理。多个任务争用有限位置时，插件会参考过去的检索线索和不同阶段的原话，优先把可能相关的原文交给 Agent 核对。搜索命中一条时，最多可以找回 16 条明确关联的经历，或 8 条任务表述相同的经历。如果用户同时使用过几种工具，停用其中一种只影响被点名的工具。一次例外会单独标出。即使搜索只命中旧记录，也能提示后来出现的不同选择。重新采用过去的选择，需要后续两个不同会话的支持。你可以核对原文和日期。证据含糊、不完整或篇幅超出预算时，插件可能不展示推断。插件的本地嵌入模型只用来找到消息，不负责理解。缺少合适的检索线索时，仍可能找不到相关经历。
 
 运行一次 `membrain plugin import`，可以把 Claude Code、Hermes 或 OpenClaw 已经记住的关于你的内容导入 memBrain（加 `--dry-run` 先预览；Codex 的记忆描述的是项目而不是你本人，只有加 `--all` 才会导入）。运行 `membrain plugin ui` 可打开本地记忆页面（支持中文和英文），查看和删除已记住的内容、核对每条笔记的来源，暂停记录，或下载便于迁移的记忆归档。`membrain plugin ui --note <id>` 会直接打开到某一条笔记，显示它取代了哪条笔记以及它来自哪些消息，每条消息都能打开所在的对话；当你请 Claude 给你看某条记忆从哪里来时，每个会话开头的笔记块会告诉它运行这个命令。在 2026-11-18 的真实宿主试验中，这个命令只写在技能说明里，宿主从未打开技能说明，还告诉用户无法展示那段对话；把这句话放进笔记块之后，宿主运行了这个命令，并告诉用户页面上显示了什么（[2026-11-19 的复查](evaluations/host-recheck-2026-11-19.md)，一次运行）。归档有[容量限制](docs/reference.md)；较大的记忆库可以使用[安装备份与恢复](architecture/desktop-recovery.md)。页面提供独立的人物和计划视图、原始消息来源，以及服务、索引和召回就绪状态；页面不提供记忆内容的文字输入：要添加或更正，直接告诉 Claude。运行 `membrain doctor` 可诊断启动、队列和磁盘问题，并获得具体恢复命令。memBrain 不需要自己的模型服务或 API key，由 Claude 完成理解和解释。记忆保存在你的用户数据目录（例如 Linux 上的 `~/.local/share/membrain`），由你的各个会话共享。记忆也由你的所有项目共享：每条消息都会记下其会话所在项目文件夹的名称（从不记录路径；git worktree 记为主仓库的名称），笔记的项目取自写下它所依据的消息；来自其他项目的笔记或消息送到会话时会标注该项目的名称（`in Tidepool`），区块装不下时最先让位。不会因为在哪里说过而隐藏任何内容。此项改动之前记录的消息没有项目，显示方式不变。这已在本地安装上通过钩子测试，钩子交给宿主的内容也已回放给宿主模型（Harbor 会话从 4 次回复中 4 次提到 Tidepool 的 SQLite，变为 4 次都用自己的 MySQL）；尚未在真实宿主会话中试过（[记录](evaluations/workspaces-2026-11-19.md)）。设计、验证和限制详见[插件模式](architecture/plugin-mode.md)。
 
-其他 MCP 宿主可以添加一个 stdio 服务器，运行 `uvx --python 3.12 --from "membrain-ai[embedded] @ git+https://github.com/chriswu727/membrain" membrain plugin mcp`（没有安装 `uvx` 时，用 `uv tool run` 加相同参数）。这样可以使用记忆工具，但不会自动记录。
+其他 MCP 宿主可以添加一个 stdio 服务器，运行 `uvx --python 3.12 --from "membrain-ai[embedded,semantic] @ git+https://github.com/chriswu727/membrain" membrain plugin mcp`（没有安装 `uvx` 时，用 `uv tool run` 加相同参数）。这样可以使用记忆工具，但不会自动记录。
 
 **Codex。** 同一个插件也可以在 OpenAI Codex 中使用：
 
@@ -97,7 +97,7 @@ codex plugin add membrain@membrain
 **Hermes Agent。** memBrain 也可以作为 Hermes Agent 的记忆后端。把它安装到 Hermes 的 Python 环境并选用：
 
 ```sh
-uv pip install --python ~/.hermes/hermes-agent/.venv/bin/python 'membrain-ai[embedded] @ git+https://github.com/chriswu727/membrain'
+uv pip install --python ~/.hermes/hermes-agent/.venv/bin/python 'membrain-ai[embedded,semantic] @ git+https://github.com/chriswu727/membrain'
 hermes config set memory.provider membrain   # 或：hermes memory setup
 ```
 
@@ -121,7 +121,7 @@ hermes config set memory.provider membrain   # 或：hermes memory setup
 ## 为什么选择 memBrain
 
 - **可追溯，不改写。** 每条记忆都保留是谁说的、什么时候说的。召回的内容会标明是历史数据，模型能区分“你说过的话”和“它曾经的建议”。
-- **本地、私有。** 一条命令即可在本机安装嵌入式数据库；无需 Docker、云账号或额外的模型 key，由你正在使用的宿主模型负责理解。召回的内容会随对话一起发给 Agent 使用的模型服务（[详情](docs/reference.md#what-leaves-your-machine)）。
+- **本地、私有。** 一条命令即可在本机安装嵌入式数据库；无需 Docker、云账号或额外的模型 key，由你正在使用的宿主模型负责理解。memBrain 只在安装或更新自身时、以及一次性下载本地嵌入模型时对外连接；模型运行库 ONNX Runtime 默认会向 Microsoft 发送使用报告，memBrain 会把它关闭。召回的内容会随对话一起发给 Agent 使用的模型服务（[详情](docs/reference.md#what-leaves-your-machine)）。
 - **不打扰宿主。** 钩子出错时直接放行：记忆不可用时，Agent 照常回复。运行时安装完成后，记录会先经过隐私过滤再排队，服务恢复后写入。
 - **可审计的遗忘。** 删除会被登记，从旧备份恢复后也不会“复活”。
 - **明确的记录控制。** 插件和聊天代理会在保存对话前识别 `Off the record: ...`、`请不要记录这一段：...` 等直接开头的指令，不依赖模型调用工具。识别范围有限，其他说法请使用暂停控件。`desktop chat` 和 `open_agent` 会话对单个会话分支应用同样的指令，并提供明确的 `/off-record` 和 `/on-record`。这项本地策略不覆盖直接 SDK 写入或直接构造的 `BrainRuntime`，也不会删除聊天宿主的历史。[适用范围与限制](docs/reference.md#chat-adapter-identity-compatibility)。
@@ -139,12 +139,12 @@ hermes config set memory.provider membrain   # 或：hermes memory setup
 membrain plugin setup
 ```
 
-命令会启动本地记忆并打开引导页面。页面区分“服务运行中”和“确实收到 Agent 消息”，并说明如何在新会话中检查回忆。在首次运行时安装完成前发送的消息会跳过；依赖自动记录前，请先检查页面。这个页面用来查看：保存了什么、每条笔记来自哪里，以及删除任何内容，另有几个针对整个记忆的控制（暂停、导出、全部清除）。页面上没有文字输入：要添加或更正什么，直接告诉你的 Agent。并非每个宿主都能通过对话完成每种修改（Hermes 没有人格和遗忘工具，OpenClaw 没有遗忘工具，AstrBot 的遗忘命令会清除全部内容，OpenAI 兼容代理不写入任何内容）；见[各宿主能修改什么](docs/host-compatibility.md#what-the-user-can-change-by-talking)。在 Claude Code、Codex、WorkBuddy 和 CodeBuddy 上，让 Agent 忘掉某件事，一次工具调用就会把它清除：一条笔记会连同它取代的笔记和它出自的消息一起清除，但如果某条消息还支撑着另一条笔记，Agent 会指出这条消息并先问你；Agent 会被告知按日期列出的确切清除内容。这已在本地服务上通过钩子和工具服务器测试，并在真实 Claude Code 上的一次五轮检查中生效（[记录](evaluations/forget-and-first-install-on-a-real-host-2026-11-21.md#1-forget-what-i-told-you-now-forgets)，[详情](docs/reference.md#the-hosts-forget-tool)）；其他宿主没有运行过。在进行中的会话里，笔记更正和移除会在下一次回复前刷新已保存笔记的上下文；未变化的笔记不会重复注入。更正会被标明是更正：Agent 保存一条取代旧笔记的新笔记后，Agent 看到的笔记会注明被取代那条笔记的日期，但绝不复述它的内容；被当前笔记推翻的你的消息，在 Agent 收到的历史和召回消息里、在它的记忆搜索里，以及页面的搜索和对话里，都会标明“已被取代”；Agent 的记忆搜索会把匹配的当前笔记列在消息之前。在页面上，被更正的笔记会按从新到旧列出它取代的笔记，并把它出自的消息与被取代笔记所依据的消息分开列出，每条都注明所在的对话。删除当前笔记会同时删除它取代的笔记。这些内容每次都从存储的记录读取，所以删除一条笔记或一条消息，会把它从所有显示过的地方去掉。只有当 Agent 把更正保存为取代旧笔记的新笔记时，消息才会被标明；不会通过读消息文字来猜测某条消息是不是在更正另一条。这会更新 Agent 的上下文，但无法撤回宿主模型已经看到的文本。
+命令会启动本地记忆并打开引导页面。页面区分“服务运行中”和“确实收到 Agent 消息”，本地嵌入模型下载失败时可重试，并说明如何在新会话中检查回忆。在首次运行时安装完成前发送的消息会跳过；依赖自动记录前，请先检查页面。这个页面用来查看：保存了什么、每条笔记来自哪里，以及删除任何内容，另有几个针对整个记忆的控制（暂停、导出、全部清除）。页面上没有文字输入：要添加或更正什么，直接告诉你的 Agent。并非每个宿主都能通过对话完成每种修改（Hermes 没有人格和遗忘工具，OpenClaw 没有遗忘工具，AstrBot 的遗忘命令会清除全部内容，OpenAI 兼容代理不写入任何内容）；见[各宿主能修改什么](docs/host-compatibility.md#what-the-user-can-change-by-talking)。在 Claude Code、Codex、WorkBuddy 和 CodeBuddy 上，让 Agent 忘掉某件事，一次工具调用就会把它清除：一条笔记会连同它取代的笔记和它出自的消息一起清除，但如果某条消息还支撑着另一条笔记，Agent 会指出这条消息并先问你；Agent 会被告知按日期列出的确切清除内容。这已在本地服务上通过钩子和工具服务器测试，并在真实 Claude Code 上的一次五轮检查中生效（[记录](evaluations/forget-and-first-install-on-a-real-host-2026-11-21.md#1-forget-what-i-told-you-now-forgets)，[详情](docs/reference.md#the-hosts-forget-tool)）；其他宿主没有运行过。在进行中的会话里，笔记更正和移除会在下一次回复前刷新已保存笔记的上下文；未变化的笔记不会重复注入。更正会被标明是更正：Agent 保存一条取代旧笔记的新笔记后，Agent 看到的笔记会注明被取代那条笔记的日期，但绝不复述它的内容；被当前笔记推翻的你的消息，在 Agent 收到的历史和召回消息里、在它的记忆搜索里，以及页面的搜索和对话里，都会标明“已被取代”；Agent 的记忆搜索会把匹配的当前笔记列在消息之前。在页面上，被更正的笔记会按从新到旧列出它取代的笔记，并把它出自的消息与被取代笔记所依据的消息分开列出，每条都注明所在的对话。删除当前笔记会同时删除它取代的笔记。这些内容每次都从存储的记录读取，所以删除一条笔记或一条消息，会把它从所有显示过的地方去掉。只有当 Agent 把更正保存为取代旧笔记的新笔记时，消息才会被标明；不会通过读消息文字来猜测某条消息是不是在更正另一条。这会更新 Agent 的上下文，但无法撤回宿主模型已经看到的文本。
 
 **为没有插件的其他 MCP 宿主使用：** 安装 [uv](https://docs.astral.sh/uv/)，设置本地服务，然后[通过 MCP 连接](#mcp)：
 
 ```sh
-uv tool install --python 3.12 'membrain-ai[embedded] @ https://github.com/chriswu727/membrain/archive/refs/heads/main.zip'
+uv tool install --python 3.12 'membrain-ai[embedded,semantic] @ https://github.com/chriswu727/membrain/archive/refs/heads/main.zip'
 membrain desktop setup
 ```
 
@@ -152,7 +152,7 @@ membrain desktop setup
 
 旧版内置数据库首次升级时，会先保存原引擎和冷备份，再修改数据库目录，因此需要额外的可用磁盘空间。数据库维护、应用初始化和恢复检查全部成功后，API 才会启动。采用新引擎后，旧版程序会拒绝该配置；请让已安装的工具和 MCP 配置使用相同的软件包来源。升级失败会阻止就绪，并保留现有数据和恢复文件。
 
-**数据存储在本地，memBrain 不需要自己的模型服务。** 召回会匹配原文和宿主提供的线索中的关键词。理解和解释由宿主的 AI 完成。由 memBrain 自带模型驱动的后台学习已移除；在早期版本中配置过这种模型的安装仍可正常加载，并在没有它的情况下运行（见[参考文档](docs/reference.md#desktop-setup)）。
+**数据存储在本地，memBrain 不需要自己的模型服务。** 召回按关键词和宿主提供的线索匹配，本地嵌入模型安装后还会按语义匹配。理解和解释由宿主的 AI 完成。由 memBrain 自带模型驱动的后台学习已移除；在早期版本中配置过这种模型的安装仍可正常加载，并在没有它的情况下运行（见[参考文档](docs/reference.md#desktop-setup)）。
 
 <a id="automatic-integration"></a>
 <a id="python-integration"></a>
@@ -201,7 +201,7 @@ flowchart LR
 | 工作记忆与长期记忆 | 将有界的近期上下文与持久保存的情节、语义和程序性记忆表示结合。 |
 | 选择性遗忘 | 根据记忆年龄、表示形式、保留优先级和已记录的使用情况调整可访问性。重要记忆可以受到保护。降低可访问性与删除数据是不同操作。 |
 | 按需展开细节 | 可以先呈现旧记忆经过核验的简短表达，在出现具体线索或明确检查来源时展开完整细节。原始记录仍然保存；是否生成简短表达由配置的模型选择。 |
-| 线索引导的回忆 | 通过词面检索、宿主写下的线索和有边界的上下文关联查找候选记忆。相关的简短回复也可通过相邻来源被找到。 |
+| 线索引导的回忆 | 通过词面检索、宿主写下的线索、本地语义嵌入和有边界的上下文关联查找候选记忆。相关的简短回复也可通过相邻来源被找到。 |
 | [从使用经历中学习](evaluations/activity-review/README.md) | 整理消息时，宿主可以结合整条消息核对候选经历，也可以自行标注原文。主动查询时可查看跨会话的变化线索及其来源。宿主仍可能误读语境。 |
 | [从结果中学习](docs/reference.md#choice-outcomes) | 即使过了几天才提到使用效果，宿主 Agent 也能在整理时把结果关联到原先的选择，比较不同任务中相似的效果。保持 MCP 连接的 Agent 可以用另一种语言或说法补查任务和效果，核对原文及后来遇到的问题。补查本身不会建立关联。宿主还可以引用结果适用的条件。同样条件下出现反例时，插件会暂停沿用这条经验。后续独立尝试可以支持修正建议，原来的反例仍可查阅。Agent 可以核对当前条件，判断是否沿用经验，或先比较当下的实测结果再选择。它还可以把预测和后来报告的结果对照，停止依赖反复误导判断的小试。 |
 | [选择背后的理由](docs/reference.md#decision-criteria) | 当你在不同会话中为不同任务做出不同选择时，Agent 可以引用你明确说过的理由。若这些理由指向相同的考量，插件可连同出处、已关联的反例和例外一起提示，供你核对。你可以直接说明哪些判断成立、只适用于什么情况，或指出自己已改变想法、原推测有误。宿主复核后，插件会引用你的原话更新判断。即使新任务与旧经历没有共同关键词，安装了 MCP 插件的 Agent 也能在给出建议时查阅这些取舍。 |
@@ -278,7 +278,7 @@ membrain desktop start
 
 当前候选版本支持**本地同步文本 Agent**，提供宿主插件和适配器、HTTP API、Python 和 TypeScript 客户端以及 MCP 工具。核心记忆行为独立于聊天框架。桌面端到端验证目前覆盖 **macOS、uv 和 Docker** 的组合。
 
-[插件模式](architecture/plugin-mode.md)已在 **Linux x86_64** 上完成端到端验证。嵌入式数据库分别以 root 和普通用户身份，通过了真实的启动、重启、备份、恢复和激活检查。在隔离配置的 Claude Code 2.1.311 中，插件从本地插件市场安装成功；使用模拟模型 API 时，插件记录了消息和回复，新会话发给模型的请求中包含上一个会话的记录。这项检查覆盖的是集成流程，不是回答质量。当时自动召回只做关键词匹配。在一台 Windows 11 机器上，嵌入式数据库、本地服务、hook 启动脚本（Git Bash 与 `cmd.exe`）、代理以及 AstrBot 和 OpenClaw 插件都已实际运行；这次运行发现并修复了两个安装问题，它们会让所有新的 Windows 安装以及 AstrBot 首次启动失败。Claude Code 和 Codex 尚未在 Windows 上运行。模型激活候选版本已在真实 Mac 上通过 17 项独立安装检查，包括嵌入式数据库。较早的 `6656720`（固定到 `a01903a`）通过 49 项检查的结果仍作为[历史证据](evaluations/maturity-install-mac-2026-11-03.json)保留。之后的 CPU 候选版本 `91271f5`（固定到 `9d8509c`）也在 macOS 上通过了完整安装验收的全部 49 项检查（[检查清单](evaluations/maturity-install-mac-cpu3-2026-11-03.json)），覆盖全新安装、升级、伙伴状态、代理以及备份与恢复。这只验证了当时的运行时；该版本尚未达到 R5 并发召回延迟目标。之后的 `d4d7126` 已通过 R5 门槛，但之后 `e749a24` 的全屏对照再次超标，[发布清单](docs/releasing.md)中的这项门槛重新打开，之后运行时 `f1fc97b` 的 36 个窗口已全部达标。新的图谱隐私候选版本 `b994ec8` 已通过全新安装及文件一致性检查，但完整对照中有三个八脑窗口失败（最高 659.56 ms），因此该运行时未通过 R5。此前运行时 `f5e265c` 随后已通过全部 36 个窗口，详见[当前验收](evaluations/maturity-month-qualification-2026-11-07.md)。最新[真实模型成熟度验收](evaluations/maturity-fifth-attempt-2026-11-07.md)整体未通过 R4（插件模式通过，提取模式存在一个记忆系统导致的隐私错误）；C5 无效且未评分。新的实现验证和剩余门槛见[临时成熟度证据](evaluations/maturity-free-checks-2026-11-03.md)。
+[插件模式](architecture/plugin-mode.md)已在 **Linux x86_64** 上完成端到端验证。嵌入式数据库分别以 root 和普通用户身份，通过了真实的启动、重启、备份、恢复和激活检查。在隔离配置的 Claude Code 2.1.311 中，插件从本地插件市场安装成功；使用模拟模型 API 时，插件记录了消息和回复，新会话发给模型的请求中包含上一个会话的记录。这项检查覆盖的是集成流程，不是回答质量。当时自动召回只做关键词匹配；现在安装本地嵌入模型后还会按语义匹配。在一台 Windows 11 机器上，嵌入式数据库、本地服务、hook 启动脚本（Git Bash 与 `cmd.exe`）、代理以及 AstrBot 和 OpenClaw 插件都已实际运行；这次运行发现并修复了两个安装问题，它们会让所有新的 Windows 安装以及 AstrBot 首次启动失败。Claude Code 和 Codex 尚未在 Windows 上运行。模型激活候选版本已在真实 Mac 上通过 17 项独立安装检查，包括嵌入式数据库。较早的 `6656720`（固定到 `a01903a`）通过 49 项检查的结果仍作为[历史证据](evaluations/maturity-install-mac-2026-11-03.json)保留。之后的 CPU 候选版本 `91271f5`（固定到 `9d8509c`）也在 macOS 上通过了完整安装验收的全部 49 项检查（[检查清单](evaluations/maturity-install-mac-cpu3-2026-11-03.json)），覆盖全新安装、升级、伙伴状态、代理以及备份与恢复。这只验证了当时的运行时；该版本尚未达到 R5 并发召回延迟目标。之后的 `d4d7126` 已通过 R5 门槛，但之后 `e749a24` 的全屏对照再次超标，[发布清单](docs/releasing.md)中的这项门槛重新打开，之后运行时 `f1fc97b` 的 36 个窗口已全部达标。新的图谱隐私候选版本 `b994ec8` 已通过全新安装及文件一致性检查，但完整对照中有三个八脑窗口失败（最高 659.56 ms），因此该运行时未通过 R5。此前运行时 `f5e265c` 随后已通过全部 36 个窗口，详见[当前验收](evaluations/maturity-month-qualification-2026-11-07.md)。最新[真实模型成熟度验收](evaluations/maturity-fifth-attempt-2026-11-07.md)整体未通过 R4（插件模式通过，提取模式存在一个记忆系统导致的隐私错误）；C5 无效且未评分。新的实现验证和剩余门槛见[临时成熟度证据](evaluations/maturity-free-checks-2026-11-03.md)。
 
 在一个全新的十会话场景上进行的[盲评 A/B 诊断](evaluations/v1-2026-10-27-ab-baselines.md)中，默认记忆运行时得 4.5 分（满分 12），无记忆基线得 2 分，直接放入完整历史的朴素做法得 11.5 分。记忆组消耗的 token 约为完整历史组的三十倍，并需要 58 次人工干预。它失分的主要原因是召回没有取回相关事实。在这样的小规模下，完整历史是更强的基线；更长的历史尚未测试。使用相同模型和用例对插件路径进行的[第二次盲评](evaluations/v1-2026-10-27-plugin-path-ab.md)中，插件在该场景得 10.5 分，完整历史得 11 分。在一个包含粘贴代码和日志的 34 会话长版本上，插件先得 7.5 分，针对问题改进历史注入和召回后得 12 分，完整历史得 11.5 分，插件消耗的 token 约为完整历史的四分之一。这些都是单次运行，且改进是在同一场景上设计的。由另一个智能体编写的[两个全新场景](evaluations/v1-2026-10-27-fresh-scenarios.md)对此做了检验：在第一个场景的长版本上，当时已合并的插件（含本地语义召回）只得 6 分，完整历史得 11 分。随后的重新设计（由宿主模型维护笔记、按整条消息召回）在预留的第二个场景长版本上得 11.5 分，与完整历史相同，而之前的插件只得 5.5 分，token 消耗约为完整历史的三分之一。这只是使用一个宿主模型（DeepSeek V4 Pro）的单次运行。
 

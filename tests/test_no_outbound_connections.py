@@ -1,4 +1,4 @@
-"""The memBrain plugin contacts nothing but itself, including on first use.
+"""memBrain contacts nothing but itself and, once, the model host.
 
 On 2026-11-19 a sandboxed first run found that every process loading ONNX Runtime 1.29 or later (the local
 embedding model's runtime) reported itself to mobile.events.data.microsoft.com about ten seconds after the import,
@@ -6,10 +6,13 @@ and that processes ending sooner (`membrain doctor`, `plugin status`) left a dev
 queued under the user's cache directory for the service to send at its next start (evaluations/network-audit-2026-11-19.md). ``membrain/__init__.py`` now sets
 ``ORT_DISABLE_TELEMETRY=1`` before anything can load it.
 
-The tour below runs a fresh installation and, if available, a restart with legacy model files present.
-It exercises the service, hooks, CLI and MCP tools, and doctor in a network namespace that records every
-name looked up and every connection attempted (tests/network_sandbox.py). No external host is allowed.
-It needs Linux with unprivileged user namespaces, unshare, ip and the embedded database.
+The tour below starts a real installation and runs, each in its own process as a host runs them, the service (with
+the local model when MEMBRAIN_TEST_EMBEDDING_MODEL names an installation holding it), the session-start, user-prompt
+and stop hooks, a tool call from the command line and one through the MCP tool server, and the doctor, inside a
+network namespace that records every name looked up and every connection attempted (tests/network_sandbox.py). The
+only outside name allowed, and expected, is the model host: a new installation starts the one-time model download
+(refused here). It needs Linux with unprivileged user namespaces, ``unshare`` and ``ip``, and the embedded database;
+it takes under a minute.
 """
 import json
 import os
@@ -26,6 +29,7 @@ from membrain import embedded_database
 if __name__ != "__main__":  # The tour below runs as a script with -I, without the tests on its path.
     import network_sandbox
 
+MODEL_HOST = "huggingface.co"
 TELEMETRY_CACHE = Path(".cache") / "Microsoft" / "DeveloperTools" / ".onnxruntime"
 MODEL = os.environ.get("MEMBRAIN_TEST_EMBEDDING_MODEL")
 
@@ -61,7 +65,7 @@ def test_the_sandbox_records_a_lookup_and_a_connection_attempt(tmp_path):
     assert [(attempt["name"], attempt["port"]) for attempt in seen["attempts"]] == [("collector.example.org", 443)]
 
 
-def test_a_real_installation_contacts_nothing_but_itself(tmp_path):
+def test_a_real_installation_contacts_nothing_but_itself_and_the_model_host(tmp_path):
     if not network_sandbox.available():
         pytest.skip("unprivileged network namespaces are not available here")
     if not embedded_database.available():
@@ -73,11 +77,11 @@ def test_a_real_installation_contacts_nothing_but_itself(tmp_path):
     done = json.loads(steps.read_text(encoding="utf-8"))
     assert seen["exit"] == 0, done
     assert all(step["code"] == 0 for step in done["steps"]), done
-    assert done["semantic_recall"] == "host", done
+    assert done["semantic_recall"] == ("ready" if MODEL else "download_failed"), done
     assert done["mcp_replies"] == 3, done
     outside = sorted({lookup["name"] for lookup in seen["lookups"]} | {attempt["name"] or attempt["address"]
                                                                         for attempt in seen["attempts"]})
-    assert outside == [], seen
+    assert outside == [MODEL_HOST], seen
     assert not (home / TELEMETRY_CACHE).exists()
 
 
@@ -96,7 +100,7 @@ def _tour(directory: Path, steps_file: Path, model: str) -> None:
                       "error": done.stderr.decode("utf-8", "replace")[-500:] if done.returncode else ""})
         return done.stdout.decode("utf-8", "replace")
 
-    membrain("plugin", "start")  # A fresh installation must stay offline.
+    membrain("plugin", "start")  # a new installation: starts the service and the one-time model download
     if model:
         for source in (Path(model) / "models").rglob("*"):
             if source.is_file():
@@ -107,7 +111,7 @@ def _tour(directory: Path, steps_file: Path, model: str) -> None:
                     os.link(source, target)
                 except OSError:
                     shutil.copyfile(source, target)
-        membrain("desktop", "restart")  # Legacy files must not activate a model on restart.
+        membrain("desktop", "restart")  # every later start warms the model up
     session = {"session_id": "network-tour", "cwd": str(directory)}
     membrain("plugin", "hook", "session-start", stdin={**session, "source": "startup"})
     membrain("plugin", "hook", "user-prompt", stdin={**session, "prompt_id": "p1",

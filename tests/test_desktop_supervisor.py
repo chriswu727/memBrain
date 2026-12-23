@@ -125,27 +125,64 @@ def test_log_refuses_hard_link(supervisor, tmp_path):
     assert original.read_text() == "keep me"
 
 
-def test_retired_download_endpoint_authenticates_and_refuses_the_request(supervisor):
+def test_model_retry_requires_authentication_and_starts_only_the_local_download(supervisor, monkeypatch):
+    from membrain import host
+
+    monkeypatch.setattr(host, "semantic_state", lambda directory: "download_failed")
+    launched = []
+    monkeypatch.setattr(host, "_fetch_in_background", launched.append)
     with TestClient(supervisor.app(), base_url="http://127.0.0.1") as client:
         assert client.post("/v1/local/semantic-model").status_code == 401
+        assert launched == []
         headers = {"Authorization": "Bearer " + supervisor.profile.api_key}
-        assert client.post("/v1/local/semantic-model", headers=headers).status_code == 410
+        assert client.post("/v1/local/semantic-model", headers=headers).status_code == 200
+        assert launched == [supervisor.profile.directory]
+        monkeypatch.setattr(host, "semantic_state", lambda directory: "unavailable")
+        assert client.post("/v1/local/semantic-model", headers=headers).status_code == 409
+        assert len(launched) == 1
 
 
-def test_status_reports_host_interpretation_and_never_activates_cached_files(supervisor, monkeypatch):
-    from membrain import local_embeddings
+def test_downloaded_model_activates_in_place_and_is_never_reported_as_needing_a_restart(tmp_path, monkeypatch):
+    import hashlib
 
-    profile = supervisor.profile
-    monkeypatch.setattr(supervisor, "snapshot", lambda: {"ready": True})
+    import membrain.recovery_authority
+    from membrain import host, local_embeddings
+    from membrain.storage import Database
+
+    monkeypatch.setenv("MEMBRAIN_RECALL_PROCESSES", "0")
+    monkeypatch.setattr(Database, "check_compatibility", lambda *args, **kwargs: None)
+    monkeypatch.setattr(membrain.recovery_authority, "configure_authority", lambda *args: None)
     monkeypatch.setattr(local_embeddings, "runtime_available", lambda: True)
-    monkeypatch.setattr(local_embeddings, "installed", lambda directory: local_embeddings.model_directory(directory))
-    assert supervisor.settings.embedding_local_directory is None
-    # A status file left by the retired note-extraction model is ignored.
-    (profile.directory / "plugin").mkdir(exist_ok=True)
-    (profile.directory / "plugin" / "extraction.json").write_text('{"failed_since_success": 3}')
+    contents = {"onnx/model_quantized.onnx": b"model" * 10, "tokenizer.json": b"{}"}
+    monkeypatch.setattr(local_embeddings, "FILES", {
+        name: (hashlib.sha256(data).hexdigest(), len(data)) for name, data in contents.items()})
+    profile = ensure_profile(tmp_path / "profile")
+    supervisor = LocalSupervisor(profile, logging.getLogger("desktop-test"))
+    # The provider is configured before the model exists, so the configuration does not change when it arrives.
+    assert supervisor.settings.embedding_local_directory == str(local_embeddings.model_directory(profile.directory))
+    monkeypatch.setattr(supervisor, "snapshot", lambda: {"ready": True})
+    launched = []
+    monkeypatch.setattr(host, "_fetch_in_background", launched.append)
     with TestClient(supervisor.app(), base_url="http://127.0.0.1") as client:
-        headers = {"Authorization": "Bearer " + profile.api_key}
-        status = client.get("/v1/local/memory-status", headers=headers).json()
-        assert status["semantic_recall"] == "host"
-        assert "note_extraction" not in status
-        assert client.app.state.service.embedding_provider is None
+        headers = {"Authorization": "Bearer " + supervisor.profile.api_key}
+
+        def semantic():
+            return client.get("/v1/local/memory-status", headers=headers).json()["semantic_recall"]
+
+        service = client.app.state.service
+        assert semantic() == "not_downloaded" and service.embedding_provider is None
+        with monkeypatch.context() as patched:
+            # Reported installed before this service's provider has seen the files: activating, not restart.
+            patched.setattr(host, "semantic_state", lambda directory: "ready")
+            assert semantic() == "activating"
+        for name, data in contents.items():
+            target = local_embeddings.model_directory(profile.directory) / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+        assert semantic() == "ready" and service.embedding_provider is not None
+        assert client.post("/v1/local/semantic-model", headers=headers).json() == {"semantic_recall": "ready"}
+        assert launched == []
+        # A status file the removed note-extraction model left behind is ignored, not reported.
+        (profile.directory / "plugin").mkdir(exist_ok=True)
+        (profile.directory / "plugin" / "extraction.json").write_text('{"failed_since_success": 3}')
+        assert "note_extraction" not in client.get("/v1/local/memory-status", headers=headers).json()

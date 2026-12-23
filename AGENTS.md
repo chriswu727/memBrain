@@ -10,7 +10,7 @@ Preserve non-English text when it is intentional multilingual input, a language-
 
 ## Product boundary
 
-memBrain is an agent plugin. The current host (for example, Codex or Claude Code) supplies semantic judgments during normal use. The plugin stores authorized observations, checks evidence and permissions, reconstructs changes and returns cited context. Do not bundle weights, download or load a model in a plugin, require a model key, or start another inference session. Keep operator-configured standalone integrations out of the plugin path. Distinguish tests with scripted host judgments from evidence of real host behavior.
+memBrain is an agent plugin. The current host (for example, Codex or Claude Code) supplies semantic judgments during normal use. The plugin stores authorized observations, checks evidence and permissions, reconstructs changes and returns cited context. The one exception to the next rule is the local embedding model (multilingual-e5-small, about 135 MB), which the plugin downloads once and uses only to find messages by meaning; it generates nothing and makes no judgment. Otherwise do not bundle weights, download or load a model in a plugin, require a model key, or start another inference session. Never add a local language model. Keep operator-configured standalone integrations out of the plugin path. Distinguish tests with scripted host judgments from evidence of real host behavior.
 
 The memory runtime is independent of third-party chat frameworks. Optional host adapters call the public API or SDK; the core must not import a chat framework or require one to run. Memory state and algorithms belong to the core. See `architecture/autonomous-runtime.contract.json` for lifecycle responsibilities and integration requirements.
 

@@ -20,6 +20,8 @@ class Settings:
     recall_processes: int = field(default_factory=lambda: _environment_integer("MEMBRAIN_RECALL_PROCESSES", 4))
     allowed_hosts: tuple[str, ...] = ("localhost", "127.0.0.1", "testserver")
     embedding_local_directory: str | None = None
+    # A plugin's model only finds messages; linking two reports of one task is the host agent's judgment.
+    embedding_recall_only: bool = False
     recovery_registry_path: Path | None = None
     recovery_registry_id: str | None = None
     recovery_installation_id: str | None = None
@@ -110,5 +112,6 @@ def configured_service(settings: Settings, *, principals=None):
         if settings.embedding_local_directory is not None:
             from .local_embeddings import LocalEmbeddingProvider
 
-            embedding = resources.enter_context(LocalEmbeddingProvider(Path(settings.embedding_local_directory)))
+            embedding = resources.enter_context(LocalEmbeddingProvider(
+                Path(settings.embedding_local_directory), recall_only=settings.embedding_recall_only))
         yield MemoryService(database, embedding_provider=embedding)

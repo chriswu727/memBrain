@@ -1,7 +1,13 @@
-"""Optional embeddings for an explicitly configured standalone service, never the agent plugin.
+"""Local multilingual embeddings that need no API key: the one model memBrain runs, used only to find messages.
 
-Operators can supply a local multilingual-e5-small directory. The standalone test helper
-downloads revision-pinned files and verifies SHA-256. ONNX Runtime telemetry is disabled.
+The model (multilingual-e5-small, int8 ONNX export, MIT licence) runs in-process with ONNX Runtime. It turns text
+into vectors so recall can find a message by meaning as well as by its words; it generates nothing and makes no
+judgment, which stays with the host agent. Its files are downloaded once into the installation directory, pinned
+to a revision and verified by SHA-256. Without the optional ``semantic`` extra or before the download finishes,
+recall stays lexical. A local profile configures the provider before the download; it reports ready once the
+verified files are in place and then loads on first use, so a running service starts using the model without a
+restart. ONNX Runtime's reporting to Microsoft is switched off (``_onnxruntime``), so the download from the model
+host is the only connection this module makes.
 """
 from __future__ import annotations
 
@@ -126,7 +132,9 @@ class LocalEmbeddingProvider:
     model loads on the first request, under a lock.
     """
 
-    def __init__(self, directory: Path, *, threads: int = 2, max_batch_size: int = 64):
+    def __init__(self, directory: Path, *, threads: int = 2, max_batch_size: int = 64,
+                 recall_only: bool = False):
+        self.recall_only = recall_only  # Read by experience_comparisons.enabled.
         self._directory = Path(directory)
         self._threads = threads
         self._max_batch_size = max_batch_size

@@ -50,6 +50,7 @@ HISTORY_CHARACTERS = 8500
 SESSION_CONTEXT_CHARACTERS = 9500  # Claude Code keeps at most 10,000 characters of hook context.
 HISTORY_LINE_OVERHEAD = 16  # "- [YYYY-MM-DD] " and a newline
 HISTORY_ITEM_CHARACTERS = 300
+DOWNLOAD_STALE_SECONDS = 3600
 SESSION_MARKER_SECONDS = 14 * 24 * 3600
 ABANDONED_TURN_SECONDS = 30 * 60  # A staged message with no reply after this is stored on its own.
 _STATEMENT = re.compile(r"^(user|assistant|tool|operator|system) \S+ \(([a-z_]+)\): (.*)$", re.DOTALL)
@@ -955,7 +956,11 @@ def start(directory: Path) -> dict:
             result = desktop.start(directory)
     with open_client(directory, start_service=False, timeout=30) as client:
         result["spool_replayed"] = flush(client, directory)
-    result["semantic_recall"] = semantic_state(directory)
+    state = semantic_state(directory)
+    if state == "not_downloaded" and os.environ.get("MEMBRAIN_SEMANTIC", "1") != "0":
+        _fetch_in_background(directory)
+        state = semantic_state(directory)
+    result["semantic_recall"] = state
     result.update(host_recording.control_status(directory))
     return result
 
@@ -973,9 +978,75 @@ def installation_status(directory: Path) -> dict:
     return result
 
 
+# Semantic model -----------------------------------------------------------------------------------------------
+
 def semantic_state(directory: Path) -> str:
-    """Keep the status field for older clients. No model discovery, download or activation."""
-    return "host"
+    """Where the local embedding model stands. It only finds messages by meaning; the host agent interprets them."""
+    from .local_embeddings import installed, runtime_available
+
+    if not runtime_available():
+        return "unavailable"
+    if installed(directory):
+        return "ready"
+    if _download_active(directory):
+        return "downloading"
+    return "download_failed" if (Path(directory) / "plugin" / "model-download-error.json").exists() else "not_downloaded"
+
+
+def _download_marker(directory: Path) -> Path:
+    return state_directory(directory) / "model-download"
+
+
+def _download_active(directory: Path) -> bool:
+    try:
+        return time.time() - (Path(directory) / "plugin" / "model-download").stat().st_mtime < DOWNLOAD_STALE_SECONDS
+    except OSError:
+        return False
+
+
+def _fetch_in_background(directory: Path) -> None:
+    marker = _download_marker(directory)
+    try:
+        descriptor = os.open(marker, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError:
+        if _download_active(directory):
+            return
+        marker.unlink(missing_ok=True)  # A stale attempt (crashed or interrupted); try again.
+        try:
+            descriptor = os.open(marker, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        except FileExistsError:
+            return
+    os.close(descriptor)
+    (marker.parent / "model-download-error.json").unlink(missing_ok=True)
+    try:
+        _detached(["plugin", "fetch-model", "--directory", str(directory)])
+    except OSError as error:
+        _write_state(marker.parent / "model-download-error.json", {"time": time.time(), "type": type(error).__name__})
+        marker.unlink(missing_ok=True)
+
+
+def fetch_model(directory: Path) -> dict:
+    """Download the local embedding model; a running service starts using it in place.
+
+    The service was configured with the model's provider before the download, and the provider becomes ready once
+    the verified files are in place. Restarting here would break reads, writes and sessions in flight, so this never
+    restarts the service.
+    """
+    from .local_embeddings import download
+
+    try:
+        download(directory)
+        (state_directory(directory) / "model-download-error.json").unlink(missing_ok=True)
+        log(directory, "semantic model installed")
+        state = semantic_state(directory)
+        return {"semantic_recall": state, "service_restarted": False, "activated": state == "ready"}
+    except Exception as error:
+        _write_state(state_directory(directory) / "model-download-error.json",
+                     {"time": time.time(), "type": type(error).__name__})
+        log(directory, f"semantic model download failed: {type(error).__name__}")
+        raise
+    finally:
+        _download_marker(directory).unlink(missing_ok=True)
 
 
 # Privacy ------------------------------------------------------------------------------------------------------

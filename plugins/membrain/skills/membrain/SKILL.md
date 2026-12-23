@@ -33,7 +33,7 @@ Raw messages pile up and only part of them fits in a session, so durable facts m
 
 ## Indexing earlier messages
 
-memBrain has no model of its own: you do the part of remembering that needs understanding. When the session notice says earlier messages have not been indexed, then once in the conversation, before you write your reply to the user's first message:
+memBrain has no language model of its own: you do the part of remembering that needs understanding. When the session notice says earlier messages have not been indexed, then once in the conversation, before you write your reply to the user's first message:
 
 1. Call `memory_consolidate` without arguments. It returns a batch of the user's earlier messages, each with an `id`, and instructions.
 2. For each message that states a lasting fact about a person, think of one to four short cue phrases naming whom the fact is about and what kind of fact it is ("Sam hobbies and activities", "Sam's sister's job"), in the words someone would use to ask about it later. Name the category; do not restate the detail. Skip greetings, requests and reactions.
@@ -86,7 +86,7 @@ A new user's companion starts with one of sixteen personality types (the four-le
 
 ## Searching on purpose
 
-Automatic recall matches words in original messages and any cues you supplied. It can miss records that are only related by implication (a seafood menu and a shellfish allergy). When the request depends on personal context and nothing relevant was injected, call the `memory_recall` tool before answering:
+Automatic recall matches the current message by keywords, by any cues you supplied and, once the local embedding model is installed, by meaning. It can still miss records that are only related by implication (a seafood menu and a shellfish allergy). When the request depends on personal context and nothing relevant was injected, call the `memory_recall` tool before answering:
 
 - Query with a few concrete keywords: names, places, activities, body parts, projects, dates (for example `knee physio running`, `Anika wedding toast`). Avoid phrasing like "do you remember"; it narrows the search to prior-record checks.
 - One or two searches are usually enough. Do not search for small talk or self-contained tasks.

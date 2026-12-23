@@ -743,9 +743,9 @@ def groups_for_read(service, conn, principal, brain, rows, note_overrides, *, si
         owners[fields["group"]].add(key)
         if fields.get("review_pair"):
             pairs.add(key)
-    from .experience_comparisons import MAX_PURPOSES
+    from .experience_comparisons import MAX_PURPOSES, enabled
 
-    compare = not singletons and 2 <= len(groups) <= MAX_PURPOSES and service.embedding_provider is not None
+    compare = not singletons and 2 <= len(groups) <= MAX_PURPOSES and enabled(service.embedding_provider)
     candidates = {key for key, group in groups.items()
                   if singletons or compare or len(group) > 1 or key in pairs
                   or (criteria and group[0]["experience"].get("criterion_key"))}

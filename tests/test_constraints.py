@@ -26,8 +26,8 @@ def test_the_constraints_pin_every_package_the_launchers_install_at_its_locked_v
              if not line.startswith("#")]
     pinned = dict(line.split("==") for line in lines)
     assert all(locked[name] == version for name, version in pinned.items())
-    assert {"fastapi", "psycopg-binary", "postgresql-binaries", "pgserver"} <= set(pinned)
-    assert not {"onnxruntime", "tokenizers", "numpy", "huggingface-hub", "hf-xet"} & set(pinned)
+    # The runtime, both launcher extras and what they pull in; not the project itself, not development tools.
+    assert {"fastapi", "psycopg-binary", "postgresql-binaries", "onnxruntime", "tokenizers", "numpy"} <= set(pinned)
     assert not {"membrain-ai", "pytest", "ruff", "playwright"} & set(pinned)
 
 

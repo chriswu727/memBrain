@@ -8,6 +8,12 @@ from membrain import desktop, embedded_database, host, plugin
 from membrain.local_profile import load_profile
 
 
+@pytest.fixture(autouse=True)
+def no_model_download(monkeypatch):
+    # plugin start would otherwise fetch the 135 MB embedding model and restart the service mid-test.
+    monkeypatch.setenv("MEMBRAIN_SEMANTIC", "0")
+
+
 def _memory(statement, conversation="earlier", recorded="2026-10-03T08:00:00Z", world="real_world"):
     return {"memory": {"statement": statement, "scope": {"conversation_id": conversation},
                        "system_time": {"recorded_at": recorded}, "world": world}}
@@ -333,36 +339,50 @@ def test_lexical_prefix_query_reaches_stored_word_forms():
     assert list(_prefixes(["run", "marry", "5k", "go"])) == ["'run':*", "'marry':*", "'marri':*", "'5k'", "'go'"]
 
 
-@pytest.mark.parametrize("legacy_switch", [None, "0", "1"])
-def test_plugin_start_never_discovers_or_downloads_a_model(tmp_path, monkeypatch, legacy_switch):
-    from contextlib import nullcontext
+def test_start_fetches_the_semantic_model_in_the_background_once(tmp_path, monkeypatch):
+    from membrain import local_embeddings
 
-    from membrain import desktop_connection, host_recording, local_embeddings
+    monkeypatch.setattr(local_embeddings, "runtime_available", lambda: True)
+    assert plugin.semantic_state(tmp_path) == "not_downloaded"
+    launched = []
+    monkeypatch.setattr(host.subprocess, "Popen", lambda args, **options: launched.append(args))
+    host._fetch_in_background(tmp_path)
+    host._fetch_in_background(tmp_path)
+    assert len(launched) == 1 and launched[0][-3:] == ["fetch-model", "--directory", str(tmp_path)]
+    assert plugin.semantic_state(tmp_path) == "downloading"
+    stale = host._download_marker(tmp_path)
+    os.utime(stale, (0, 0))
+    host._fetch_in_background(tmp_path)
+    assert len(launched) == 2
+    monkeypatch.setattr(local_embeddings, "runtime_available", lambda: False)
+    assert plugin.semantic_state(tmp_path) == "unavailable"
 
-    monkeypatch.delenv("CLAUDE_PLUGIN_DATA", raising=False)
-    monkeypatch.delenv("PLUGIN_DATA", raising=False)
-    monkeypatch.setattr(host_recording, "control_status", lambda directory: {})
-    if legacy_switch is None:
-        monkeypatch.delenv("MEMBRAIN_SEMANTIC", raising=False)
-    else:
-        monkeypatch.setenv("MEMBRAIN_SEMANTIC", legacy_switch)
-    marker = host.state_directory(tmp_path) / "model-download"
-    marker.write_text("legacy")
-    os.utime(marker, (0, 0))
-    monkeypatch.setattr(desktop, "status", lambda directory: {"state": "ready"})
-    monkeypatch.setattr(desktop, "start", lambda directory: {"state": "ready"})
-    monkeypatch.setattr(desktop_connection, "open_client", lambda *a, **kw: nullcontext())
-    monkeypatch.setattr(host, "flush", lambda *a: 0)
 
-    def unexpected(*args, **kwargs):
-        pytest.fail("plugin startup must not probe or download a model")
+@pytest.mark.parametrize("state", ["ready", "degraded", "restart_required", "stopped"])
+def test_fetched_model_never_restarts_the_service_and_clears_the_marker(tmp_path, monkeypatch, state):
+    from membrain import local_embeddings
 
-    monkeypatch.setattr(host, "_detached", unexpected)
-    for name in ("runtime_available", "installed", "download"):
-        monkeypatch.setattr(local_embeddings, name, unexpected)
-    assert plugin.start(tmp_path)["semantic_recall"] == "host"
-    assert marker.read_text() == "legacy"
-    assert not hasattr(plugin, "fetch_model")
+    (tmp_path / "profile.json").write_text("{}")
+    monkeypatch.setattr(local_embeddings, "download", lambda directory: directory)
+    monkeypatch.setattr(local_embeddings, "runtime_available", lambda: True)
+    monkeypatch.setattr(local_embeddings, "installed", lambda directory: directory)
+    lifecycle = []
+    monkeypatch.setattr(desktop, "status", lambda directory: {"state": state})
+    for name in ("restart", "stop", "start"):
+        monkeypatch.setattr(desktop, name, lambda directory, name=name: lifecycle.append(name))
+    host._download_marker(tmp_path).touch()
+    # The running service activates the model in place; a restart would break requests in flight (#29).
+    assert plugin.fetch_model(tmp_path) == {"semantic_recall": "ready", "service_restarted": False, "activated": True}
+    assert lifecycle == [] and not host._download_marker(tmp_path).exists()
+
+    def failing(directory):
+        raise local_embeddings.LocalEmbeddingError("offline")
+
+    monkeypatch.setattr(local_embeddings, "download", failing)
+    host._download_marker(tmp_path).touch()
+    with pytest.raises(local_embeddings.LocalEmbeddingError):
+        plugin.fetch_model(tmp_path)
+    assert not host._download_marker(tmp_path).exists()
 
 
 def test_hook_recall_asks_for_one_query_embedding():

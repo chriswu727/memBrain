@@ -88,7 +88,8 @@ def test_the_factory_builds_only_the_local_embedding_model(cognitive_env, monkey
     monkeypatch.setattr(storage.Database, "check_compatibility", lambda *args, **kwargs: None)
 
     class Local:
-        def __init__(self, directory):
+        def __init__(self, directory, *, recall_only=False):
+            assert not recall_only  # Only a plugin profile limits its model to recall.
             opened.append(directory)
 
         def __enter__(self):

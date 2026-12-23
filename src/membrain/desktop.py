@@ -607,13 +607,23 @@ class LocalSupervisor:
             authenticate(authorization)
             path = self.profile.directory / "plugin" / "spool.jsonl"
             pending = host.host_queue.pending(path)
-            return {**self.snapshot(), "semantic_recall": host.semantic_state(self.profile.directory),
-                    "pending_records": pending}
+            semantic = host.semantic_state(self.profile.directory)
+            if semantic == "ready" and getattr(app.state.service, "embedding_provider", None) is None:
+                # Installed but not yet picked up by this service's provider; it activates in place.
+                semantic = "activating"
+            return {**self.snapshot(), "semantic_recall": semantic, "pending_records": pending}
 
         @app.post("/v1/local/semantic-model")
-        def retired_model_endpoint(authorization: str | None = Header(default=None)):
+        def prepare_semantic_model(authorization: str | None = Header(default=None)):
+            from . import host
+
             authenticate(authorization)
-            raise HTTPException(410, "Your agent interprets memory. The plugin no longer downloads models.")
+            state = host.semantic_state(self.profile.directory)
+            if state == "unavailable":
+                raise HTTPException(409, "Local model support is missing. Reinstall with the semantic extra.")
+            if state != "ready":
+                host._fetch_in_background(self.profile.directory)
+            return {"semantic_recall": host.semantic_state(self.profile.directory)}
 
         @app.get("/v1/local/status")
         def local_status(authorization: str | None = Header(default=None)):
